@@ -141,8 +141,8 @@ public class ElectricalCableDescriptor extends GenericCableDescriptor {
             //list.add("Low resistor => low power lost");
             list.add(tr("Nominal Ratings:"));
             list.add("  " + tr("Voltage: %1$V", Utils.plotValue(electricalNominalVoltage)));
-            list.add("  " + tr("Current: %1$A", Utils.plotValue(electricalNominalPower / electricalNominalVoltage)));
-            list.add("  " + tr("Power: %1$W", Utils.plotValue(electricalNominalPower)));
+            list.add("  " + tr("Current: %1$A", Utils.plotValue(electricalNominalPower * mods.eln.config.LiveBalance.current.cable / electricalNominalVoltage)));
+            list.add("  " + tr("Power: %1$W", Utils.plotValue(electricalNominalPower * mods.eln.config.LiveBalance.current.cable)));
             list.add("  " + tr("Serial resistance: %1$\u2126", Utils.plotValue(electricalRs * 2)));
         }
     }

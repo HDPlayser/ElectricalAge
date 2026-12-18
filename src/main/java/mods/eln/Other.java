@@ -9,9 +9,9 @@ public class Other {
     public static boolean ccLoaded = false;
     public static boolean teLoaded = false;
 
-    public static double wattsToEu;
-    public static double wattsToOC;
-    public static double wattsToRf;
+    public static volatile double wattsToEu;
+    public static volatile double wattsToOC;
+    public static volatile double wattsToRf;
 
     public static final String modIdIc2 = "IC2";
     public static final String modIdOc = "OpenComputers";

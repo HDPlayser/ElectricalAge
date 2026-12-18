@@ -75,6 +75,7 @@ enum class OneWayDcDcMode {
     BOOST,
     BUCK,
     BOOST_BUCK,
+    CONSTANT,
     ISOLATION
 }
 
@@ -110,8 +111,9 @@ class OneWayDcDcDescriptor(
         const val MIN_VARIABLE_RATIO = 1.0 / 50.0
     }
 
+    val regulated get() = mode == OneWayDcDcMode.CONSTANT
     val variable: Boolean
-        get() = mode == OneWayDcDcMode.BOOST || mode == OneWayDcDcMode.BUCK || mode == OneWayDcDcMode.BOOST_BUCK
+        get() = regulated || mode == OneWayDcDcMode.BOOST || mode == OneWayDcDcMode.BUCK || mode == OneWayDcDcMode.BOOST_BUCK
 
     val isolated: Boolean
         get() = mode == OneWayDcDcMode.ISOLATION
@@ -135,7 +137,11 @@ class OneWayDcDcDescriptor(
     override fun addInformation(itemStack: ItemStack, entityPlayer: EntityPlayer, list: MutableList<String>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
         Collections.addAll(list, *tr("Moves power from the input side\nto the output side only.").split("\n").toTypedArray())
-        if (variable) {
+        if (regulated) {
+            list.add(tr("Without a signal cable the output follows the fixed voltage."))
+            list.add(tr("Connect a signal cable at the front to vary the voltage from minimum to maximum."))
+            list.add(tr("Use a Copper Thermal Cable at the back to prevent overheating under load."))
+        } else if (variable) {
             Collections.addAll(list, *tr("The output voltage ratio is controlled\nfrom a signal input.").split("\n").toTypedArray())
         }
         if (isolated) {
@@ -222,6 +228,10 @@ class OneWayDcDcElement(
     val primaryReferenceLoad = NbtElectricalLoad("primaryReferenceLoad")
     val secondaryReferenceLoad = NbtElectricalLoad("secondaryReferenceLoad")
     val control = NbtElectricalGateInput("control")
+    internal val regulator = if (oneWayDescriptor.regulated) BuckBoostControl() else null
+    private val heat = NbtThermalLoad("converterHeat")
+    internal fun targetVoltage() = regulator!!.target(node!!.lrduCubeMask[front, LRDU.Down], control.normalized)
+    internal fun temperature() = heat.temperatureCelsius + getAmbientTemperatureCelsius()
 
     val inputSink = VoltageSource("inputSink")
     val outputSource = VoltageSource("outputSource")
@@ -263,6 +273,12 @@ class OneWayDcDcElement(
         if (oneWayDescriptor.variable) electricalLoadList.add(control)
         electricalComponentList.add(inputSink)
         electricalComponentList.add(outputSource)
+        if (regulator != null) {
+            // Thermal resistance to cable and ambient (K/W), heat capacity (J/K).
+            heat.set(0.02, 1.0, 500.0)
+            thermalLoadList.add(heat)
+            thermalFastProcessList.add(IProcess { heat.movePowerTo(regulator.loss(movedPower)) })
+        }
         thermalLoadList.add(primaryThermalLoad)
         thermalLoadList.add(secondaryThermalLoad)
         slowProcessList.add(primaryThermalProcess)
@@ -299,7 +315,7 @@ class OneWayDcDcElement(
             front.left() -> primaryLoad
             front.right() -> secondaryLoad
             front -> if (oneWayDescriptor.isolated) primaryReferenceLoad else if (oneWayDescriptor.variable) control else null
-            front.back() -> if (oneWayDescriptor.isolated) secondaryReferenceLoad else if (oneWayDescriptor.variable) control else null
+            front.back() -> if (oneWayDescriptor.isolated) secondaryReferenceLoad else if (oneWayDescriptor.variable && regulator == null) control else null
             else -> null
         }
     }
@@ -310,12 +326,13 @@ class OneWayDcDcElement(
             front.left() -> primaryThermalLoad
             front.right() -> secondaryThermalLoad
             front -> if (oneWayDescriptor.isolated) primaryThermalLoad else null
-            front.back() -> if (oneWayDescriptor.isolated) secondaryThermalLoad else null
+            front.back() -> if (regulator != null) heat else if (oneWayDescriptor.isolated) secondaryThermalLoad else null
             else -> null
         }
     }
 
     override fun thermoMeterString(side: Direction): String {
+        if (regulator != null && side == front.back()) return plotAmbientCelsius("T", heat.temperatureCelsius)
         return when (side) {
             front.left() -> plotAmbientCelsius("T", primaryThermalLoad.temperatureCelsius)
             front.right() -> plotAmbientCelsius("T", secondaryThermalLoad.temperatureCelsius)
@@ -332,6 +349,7 @@ class OneWayDcDcElement(
         return when (side) {
             front.left(), front.right() -> NodeBase.maskElectricalPower
             front, front.back() -> when {
+                regulator != null && side == front.back() -> NodeBase.maskThermal
                 oneWayDescriptor.isolated -> NodeBase.maskElectricalPower
                 oneWayDescriptor.variable -> NodeBase.maskElectricalInputGate
                 else -> 0
@@ -434,8 +452,26 @@ class OneWayDcDcElement(
             } else {
                 1.0 + (normalized - 0.5) * 2.0 * (OneWayDcDcDescriptor.MAX_VARIABLE_RATIO - 1.0)
             }
-            OneWayDcDcMode.ISOLATION -> 1.0
+            OneWayDcDcMode.CONSTANT, OneWayDcDcMode.ISOLATION -> 1.0
         }
+    }
+
+    override fun readFromNBT(nbt: NBTTagCompound) {
+        super.readFromNBT(nbt)
+        regulator?.read(nbt)
+    }
+
+    override fun writeToNBT(nbt: NBTTagCompound) {
+        super.writeToNBT(nbt)
+        regulator?.write(nbt)
+    }
+
+    override fun networkUnserialize(stream: DataInputStream): Byte {
+        val id = super.networkUnserialize(stream)
+        if (regulator == null || id.toInt() !in 0..2) return id
+        regulator.set(id.toInt(), stream.readDouble())
+        needPublish()
+        return unserializeNulldId
     }
 
     override fun networkSerialize(stream: DataOutputStream) {
@@ -456,6 +492,7 @@ class OneWayDcDcElement(
             }
             stream.writeFloat(load)
             stream.writeBoolean(inventory.getStackInSlot(OneWayDcDcContainer.CasingSlotId) != null)
+            regulator?.values?.forEach(stream::writeDouble)
         } catch (e: IOException) {
             e.printStackTrace()
         }
@@ -479,6 +516,11 @@ class OneWayDcDcElement(
         info[tr("Construction")] = dcDcConstructionWaila(constructionStatus)
         info[tr("Ratio")] = Utils.plotValue(activeRatio)
         info[tr("Transferred power")] = Utils.plotPower("", movedPower)
+        if (regulator != null) {
+            info[tr("Target voltage")] = Utils.plotVolt("", targetVoltage())
+            info[tr("Conversion losses")] = Utils.plotPower("", regulator.loss(movedPower))
+            info[tr("Converter temperature")] = plotAmbientCelsius("", heat.temperatureCelsius)
+        }
         info[tr("Primary winding")] = windingStatus(
             inventory.getStackInSlot(OneWayDcDcContainer.primaryCableSlotId),
             -inputSink.current,
@@ -519,6 +561,8 @@ class OneWayDcDcElement(
     }
 
     override fun readConfigTool(compound: NBTTagCompound, invoker: EntityPlayer) {
+        regulator?.read(compound)
+        if (regulator != null) needPublish()
         if (ConfigCopyToolDescriptor.readGenDescriptor(compound, "primary", inventory, OneWayDcDcContainer.primaryCableSlotId, invoker))
             inventoryChange(inventory)
         if (ConfigCopyToolDescriptor.readGenDescriptor(compound, "secondary", inventory, OneWayDcDcContainer.secondaryCableSlotId, invoker))
@@ -528,6 +572,7 @@ class OneWayDcDcElement(
     }
 
     override fun writeConfigTool(compound: NBTTagCompound, invoker: EntityPlayer) {
+        regulator?.write(compound)
         ConfigCopyToolDescriptor.writeGenDescriptor(compound, "primary", inventory.getStackInSlot(OneWayDcDcContainer.primaryCableSlotId))
         ConfigCopyToolDescriptor.writeGenDescriptor(compound, "secondary", inventory.getStackInSlot(OneWayDcDcContainer.secondaryCableSlotId))
         ConfigCopyToolDescriptor.writeGenDescriptor(compound, "core", inventory.getStackInSlot(OneWayDcDcContainer.ferromagneticSlotId))
@@ -660,7 +705,21 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
             return
         }
         if (inputTh.voltage <= 0.0) {
-            idleSources()
+            if (element.regulator != null) idleSources(inputTh.voltage, outputTh.voltage) else idleSources()
+            return
+        }
+
+        val regulator = element.regulator
+        if (regulator != null) {
+            val transfer = regulator.solve(inputTh, outputTh, element.targetVoltage(), element.temperature())
+            if (transfer == null) {
+                idleSources(inputTh.voltage, outputTh.voltage)
+                return
+            }
+            element.activeRatio = transfer.outputSourceVoltage / transfer.inputSourceVoltage
+            element.inputSink.setVoltage(transfer.inputSourceVoltage)
+            element.outputSource.setVoltage(transfer.outputSourceVoltage)
+            element.movedPower = transfer.power
             return
         }
 
@@ -766,7 +825,8 @@ internal object OneWayDcDcMath {
         inputTh: OneWayDcDcThevenin,
         outputTh: OneWayDcDcThevenin,
         ratio: Double,
-        maxOutputVoltage: Double
+        maxOutputVoltage: Double,
+        efficiency: Double = 1.0
     ): OneWayDcDcTransfer? {
         if (!inputTh.voltage.isFinite() || !outputTh.voltage.isFinite()) return null
         if (!inputTh.resistance.isFinite() || !outputTh.resistance.isFinite()) return null
@@ -786,7 +846,7 @@ internal object OneWayDcDcMath {
         } else {
             inputTh.voltage * inputTh.voltage / (4.0 * inputResistance)
         }
-        outputPower = outputPower.coerceAtMost(inputMaxPower).coerceAtLeast(0.0)
+        outputPower = outputPower.coerceAtMost(inputMaxPower * efficiency).coerceAtLeast(0.0)
         if (outputPower <= 0.0) return null
 
         val outputSourceVoltage = sourceVoltageForPower(
@@ -796,14 +856,14 @@ internal object OneWayDcDcMath {
             maxVoltage = targetOutputVoltage
         )
         val actualOutputPower = outputPowerAtSource(outputTh.voltage, outputResistance, outputSourceVoltage)
-            .coerceAtMost(inputMaxPower)
+            .coerceAtMost(inputMaxPower * efficiency)
             .coerceAtLeast(0.0)
         if (actualOutputPower <= 0.0) return null
 
         val inputSourceVoltage = sinkVoltageForPower(
             theveninVoltage = inputTh.voltage,
             resistance = inputResistance,
-            power = actualOutputPower
+            power = actualOutputPower / efficiency
         )
 
         return OneWayDcDcTransfer(inputSourceVoltage, outputSourceVoltage, actualOutputPower)
@@ -842,6 +902,7 @@ class OneWayDcDcRender(
     override val inventory = TransparentNodeElementInventory(4, 64, this)
 
     private val oneWayDescriptor = descriptor as OneWayDcDcDescriptor
+    internal val regulator = if (oneWayDescriptor.regulated) BuckBoostControl() else null
     private val load = SlewLimiter(0.5f)
     private var primaryStackSize = 0
     private var secondaryStackSize = 0
@@ -891,6 +952,9 @@ class OneWayDcDcRender(
             cableRenderType = drawCable(front!!.down(), primaryReferenceRender(), priRefConn, cableRenderType)
             cableRenderType = drawCable(front!!.down(), secondaryReferenceRender(), secRefConn, cableRenderType)
         }
+        if (regulator != null) {
+            cableRenderType = drawCable(front!!.down(), getAdjacentCableRender(front!!.back(), LRDU.Down), secRefConn, cableRenderType)
+        }
         if (oneWayDescriptor.variable) {
             cableRenderType = drawCable(front!!.down(), Eln.instance.stdCableRenderSignal, controlConn, cableRenderType)
         }
@@ -934,13 +998,14 @@ class OneWayDcDcRender(
                     front!!.left() -> priConn.set(lrdu, true)
                     front!!.right() -> secConn.set(lrdu, true)
                     front -> if (oneWayDescriptor.isolated) priRefConn.set(lrdu, true) else controlConn.set(lrdu, true)
-                    front!!.back() -> if (oneWayDescriptor.isolated) secRefConn.set(lrdu, true) else controlConn.set(lrdu, true)
+                    front!!.back() -> if (oneWayDescriptor.isolated || regulator != null) secRefConn.set(lrdu, true) else controlConn.set(lrdu, true)
                     else -> controlConn.set(lrdu, true)
                 }
             }
             cableRenderType = null
             load.target = stream.readFloat()
             hasCasing = stream.readBoolean()
+            regulator?.values?.let { values -> for (i in values.indices) values[i] = stream.readDouble() }
         } catch (e: IOException) {
             e.printStackTrace()
         }
@@ -952,6 +1017,10 @@ class OneWayDcDcRender(
             if (side == front!!.right()) return secondaryRender()
             if (side == front && oneWayDescriptor.isolated) return primaryReferenceRender()
             if (side == front!!.back() && oneWayDescriptor.isolated) return secondaryReferenceRender()
+            if (regulator != null) {
+                if (side == front) return Eln.instance.stdCableRenderSignal
+                if (side == front!!.back()) return getAdjacentCableRender(side, lrdu)
+            }
             if (side == front && oneWayDescriptor.variable && !grounded) return Eln.instance.stdCableRenderSignal
             if (side == front!!.back() && oneWayDescriptor.variable && !grounded) return Eln.instance.stdCableRenderSignal
         }
@@ -1020,6 +1089,40 @@ class OneWayDcDcGui(
     val render: OneWayDcDcRender,
     variable: Boolean
 ) : GuiContainerEln(OneWayDcDcContainer(player, inventory, variable)) {
+    private val fields = mutableListOf<mods.eln.gui.GuiTextFieldEln>()
+
+    override fun initGui() {
+        super.initGui()
+        val settings = render.regulator ?: return
+        fields.clear()
+        val hints = listOf(tr("Fixed output voltage without a signal cable (V)"),
+            tr("Output voltage at minimum signal (V)"), tr("Output voltage at maximum signal (V)"))
+        for (i in hints.indices) {
+            val field = newGuiTextField(if (i == 0) 7 else 122, if (i == 2) 47 else 17, 47, 10)
+            field.setText(settings.values[i].toString().removeSuffix(".0"))
+            field.setComment(arrayOf(hints[i]))
+            field.setObserver(this)
+            fields.add(field)
+        }
+    }
+
+    override fun postDraw(f: Float, x: Int, y: Int) {
+        super.postDraw(f, x, y)
+        if (render.regulator == null) return
+        drawString(7, 6, tr("Fixed (V)"))
+        drawString(122, 6, tr("Min (V)"))
+        drawString(122, 36, tr("Max (V)"))
+    }
+
+    override fun textFieldNewValue(textField: mods.eln.gui.GuiTextFieldEln, value: String) {
+        val settings = render.regulator ?: return
+        val index = fields.indexOf(textField)
+        if (index < 0) return
+        val voltage = value.replace(',', '.').toDoubleOrNull()
+        if (voltage != null && settings.set(index, voltage)) render.clientSendDouble(index.toByte(), voltage)
+        textField.setText(settings.values[index].toString().removeSuffix(".0"))
+    }
+
     override fun newHelper(): GuiHelperContainer {
         val descriptor = render.transparentNodeDescriptor as OneWayDcDcDescriptor
         return GuiHelperContainer(this, 176, 194 - 33 + 20, 8, 84 + 194 - 166 - 33 + 20, descriptor.guiTexture)

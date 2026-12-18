@@ -1,0 +1,69 @@
+package mods.eln.sixnode.plc
+
+import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
+
+internal data class Suggestion(val label: String, val template: String = label) {
+    val name = label.substringBefore('(')
+}
+
+internal class PlcCompletion(private val text: String, cursor: Int, force: Boolean = false) {
+    private val before = text.take(cursor)
+    private val word = before.takeLastWhile { it.isLetterOrDigit() || it == '_' }
+    private val start = cursor - word.length
+    private val end = cursor + text.drop(cursor).takeWhile { it.isLetterOrDigit() || it == '_' }.length
+    private val context = text.take(start).trimEnd()
+    val choices = suggestions(force)
+
+    private fun suggestions(force: Boolean): List<Suggestion> {
+        if ("//" in before.substringAfterLast('\n')) return emptyList()
+        val color = portSuffix.containsMatchIn(context)
+        if (!force && !color && word.isEmpty()) return emptyList()
+        val candidates = when {
+            color -> colors
+            portArgument.containsMatchIn(context) -> ports
+            else -> {
+                val symbols = declaration.findAll(comments.replace(text, ""))
+                    .map { Suggestion(it.groupValues[1]) }.toList()
+                val local = callbackArgs.findAll(comments.replace(before, "")).lastOrNull()
+                    ?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }
+                    ?.split(',')?.map { Suggestion(it.trim()) }.orEmpty()
+                (local + symbols + builtins).distinctBy { it.name }
+            }
+        }
+        return candidates.filter { it.name.startsWith(word, ignoreCase = true) && (force || it.name != word || it.template != word) }
+    }
+
+    /** Replace the entire identifier, preserving an argument list already present. */
+    fun apply(choice: Suggestion): Pair<String, Int>? {
+        val template = if (text.getOrNull(end) == '(') choice.name else choice.template
+        val insertion = template.replace("|", "")
+        if (text.length - (end - start) + insertion.length > SOURCE_LIMIT) return null
+        val position = template.indexOf('|').takeIf { it >= 0 } ?: insertion.length
+        return text.replaceRange(start, end, insertion) to (start + position)
+    }
+
+    companion object {
+        private val portSuffix = Regex("""\b[A-D]\s*\.$""")
+        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|analog|digital|release|onChange|onRead)\s*\($""")
+        private val comments = Regex("""//[^\n]*""")
+        private val declaration = Regex("""\b(?:function|let|var|const)\s+([A-Za-z_]\w*)""")
+        private val callbackArgs = Regex("""(?:\bfunction\s*\w*\s*\(([\w,\s]*)\)|\(([\w,\s]*)\)\s*=>|(\w+)\s*=>)\s*\{[^}]*$""")
+        private val colors = SignalBusChannel.values().map { Suggestion(it.name.lowercase()) }.sortedBy { it.name }
+        private val ports = "ABCD".map { Suggestion(it.toString()) }
+        private val builtins = listOf(
+            Suggestion("AttachEventHandler(A, callback)", "AttachEventHandler(A, (value, previous) => {\n    |\n});"),
+            Suggestion("AttachReadHandler(A, callback)", "AttachReadHandler(A, value => {\n    |\n});"),
+            Suggestion("setInterval(callback, ms)", "setInterval(() => {\n    |\n}, 1000);"),
+            Suggestion("setTimeout(callback, ms)", "setTimeout(() => {\n    |\n}, 1000);"),
+            Suggestion("clearInterval(id)", "clearInterval(|);"),
+            Suggestion("clearTimeout(id)", "clearTimeout(|);"),
+            Suggestion("read(A)", "read(|)"),
+            Suggestion("analog(D, value)", "analog(D, |);"),
+            Suggestion("digital(D, value)", "digital(D, |);"),
+            Suggestion("release(D)", "release(|);"),
+            Suggestion("if(condition)", "if (|) {\n    \n}"),
+            Suggestion("function", "function |(value, previous) {\n    \n}")
+        ) + listOf("let", "var", "const", "true", "false", "value", "previous", "ticks",
+            "start", "tick", "after", "every", "onChange", "onRead").map { Suggestion(it) }
+    }
+}

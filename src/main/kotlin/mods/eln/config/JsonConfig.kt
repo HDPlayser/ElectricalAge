@@ -52,7 +52,7 @@ class JsonConfig @JvmOverloads constructor(
     private val jsonFile = File(configDirectory, "$baseName.json")
     private val exampleJsonFile = File(configDirectory, "$baseName.example.json")
     private val migratedCfgFile = File(configDirectory, "$baseName.migrated.cfg")
-    private val values = linkedMapOf<String, Any>()
+    @Volatile private var values = linkedMapOf<String, Any>()
     private val runtimeValues = linkedMapOf<String, Any>()
     private val pathComments = linkedMapOf<String, String>()
     private val groupComments = linkedMapOf<String, String>()
@@ -227,6 +227,27 @@ class JsonConfig @JvmOverloads constructor(
         populateDefaults()
     }
 
+    // Publish a complete menu edit without clearing the running world's caches.
+    fun applyOptions(changes: Map<String, Any>) {
+        if (changes.isEmpty()) return
+        val updated = LinkedHashMap(values)
+        for ((path, value) in changes) {
+            require(value.javaClass == defaultFor(path).javaClass)
+            require(value !is Double || (value.isFinite() && value > 0))
+            updated[path] = value
+        }
+        values = updated
+        refreshBalance()
+        save()
+    }
+
+    private fun refreshBalance() {
+        LiveBalance.current = LiveBalance(this)
+        Other.wattsToEu = getDoubleOrElse("balance.integrationConversion.wattsToEu", 1.0 / 3.0)
+        Other.wattsToOC = getDoubleOrElse("balance.integrationConversion.wattsToOc", 1.0 / 3.0 / 2.5)
+        Other.wattsToRf = getDoubleOrElse("balance.integrationConversion.wattsToRf", 1.0 / 3.0 * 4)
+    }
+
     fun defaultFor(path: String): Any = specs.first { it.path.joinToString(".") == path }.defaultValue
 
     fun save() {
@@ -263,9 +284,7 @@ class JsonConfig @JvmOverloads constructor(
             }
         }
 
-        Other.wattsToEu = getDoubleOrElse("balance.integrationConversion.wattsToEu", 1.0 / 3.0)
-        Other.wattsToOC = getDoubleOrElse("balance.integrationConversion.wattsToOc", 1.0 / 3.0 / 2.5)
-        Other.wattsToRf = getDoubleOrElse("balance.integrationConversion.wattsToRf", 1.0 / 3.0 * 4)
+        refreshBalance()
         Eln.mqttEnabled = getBooleanOrElse("integrations.mqtt.enabled", false)
         Eln.simMetricsEnabled = getBooleanOrElse("integrations.mqtt.simMetrics.enabled", false)
         Eln.simMetricsMqttServer = getStringOrElse("integrations.mqtt.simMetrics.server", "")

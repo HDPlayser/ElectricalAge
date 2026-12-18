@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.windturbine;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.Eln;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Direction;
@@ -176,7 +177,7 @@ public class WindTurbineElement extends TransparentNodeElement {
             }
 
             double droopedTarget = Math.max(0.0,
-                noLoadVoltage - Math.abs(powerSource.getCurrent()) * descriptor.regulatorDroopResistance);
+                noLoadVoltage - Math.abs(powerSource.getCurrent()) * descriptor.regulatorDroopResistance / LiveBalance.current.wind);
             double commandedVoltage;
             if (th.isHighImpedance()) {
                 regulatorCurrentLimitRequest = 0.0;
@@ -185,7 +186,7 @@ public class WindTurbineElement extends TransparentNodeElement {
                 regulatorCurrentLimitRequest = 0.0;
                 commandedVoltage = th.voltage;
             } else {
-                regulatorCurrentLimitRequest = descriptor.regulatorCurrentLimit;
+                regulatorCurrentLimitRequest = descriptor.regulatorCurrentLimit * LiveBalance.current.wind;
                 double currentLimitedVoltage = th.voltage + regulatorCurrentLimitRequest * th.resistance;
                 commandedVoltage = Math.min(droopedTarget, currentLimitedVoltage);
             }

@@ -1,6 +1,8 @@
 @file:Suppress("NAME_SHADOWING")
 package mods.eln.node.transparent
 
+import mods.eln.Eln
+import mods.eln.gridnode.electricalpole.ElectricalPoleDescriptor
 import mods.eln.generic.GenericItemBlockUsingDamage
 import mods.eln.misc.Coordinate
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
@@ -24,6 +26,8 @@ class TransparentNodeItem(b: Block?) : GenericItemBlockUsingDamage<TransparentNo
         var z = z
         if (world.isRemote) return false
         val descriptor = getDescriptor(stack)
+        if (descriptor is ElectricalPoleDescriptor && descriptor.isShunt &&
+            !Eln.config.getBooleanOrElse("world.poles.directPlacementEnabled", true)) return false
         val direction = fromIntMinecraftSide(side)!!.inverse
         val front = descriptor!!.getFrontFromPlace(direction, player)
         val v = intArrayOf(descriptor.spawnDeltaX, descriptor.spawnDeltaY, descriptor.spawnDeltaZ)

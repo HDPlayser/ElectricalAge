@@ -344,7 +344,7 @@ class UtilityCableElement(
                 electricalLoadList.add(it)
             }
         }
-        heaters = conductorLoads.map { ElectricalLoadHeatThermalLoad(it, thermalLoad).also { heater ->
+        heaters = conductorLoads.map { ElectricalLoadHeatThermalLoad(it, thermalLoad, cable = true).also { heater ->
             heater.limitTemperatureRate(this.descriptor.thermalSelfHeatingRateLimit)
             thermalSlowProcessList.add(heater)
         } }

@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.windturbine;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.ghost.GhostGroup;
 import mods.eln.misc.*;
 import mods.eln.misc.Obj3D.Obj3DPart;
@@ -156,7 +157,7 @@ public class WindTurbineDescriptor extends TransparentNodeDescriptor {
         list.add(tr("Generates energy from wind."));
         list.add(tr("Rotor diameter: %1$m", Utils.plotValue(rotorDiameter)));
         list.add(tr("Nominal voltage: %1$V", Utils.plotValue(nominalVoltage)));
-        list.add(tr("Generator rating: %1$W", Utils.plotValue(nominalPower)));
+        list.add(tr("Generator rating: %1$W", Utils.plotValue(nominalPower * LiveBalance.current.wind)));
         list.add(tr("Nominal wind: %1$m/s", Utils.plotValue(nominalWind)));
         list.add(tr("Nominal speed: %1$rad/s", Utils.plotValue(nominalRotorRads)));
         list.add(tr("Wind area:"));

@@ -97,7 +97,7 @@ public class WaterTurbineElement extends TransparentNodeElement {
         waterCoord = descriptor.getWaterCoordonate(node.coordinate.world());
         waterCoord.applyTransformation(front, node.coordinate);
         powerSource.setMaximumVoltage(descriptor.maxVoltage);
-        powerSource.setMaximumCurrent(descriptor.nominalPower * 5 / descriptor.maxVoltage);
+        powerSource.setMaximumCurrent(descriptor.outputPower() * 5 / descriptor.maxVoltage);
         connect();
     }
 
@@ -134,7 +134,7 @@ public class WaterTurbineElement extends TransparentNodeElement {
 
         super.networkSerialize(stream);
         try {
-            stream.writeFloat((float) (powerSource.getPower() / descriptor.nominalPower));
+            stream.writeFloat((float) (powerSource.getPower() / descriptor.outputPower()));
         } catch (IOException e) {
 
             e.printStackTrace();

@@ -769,6 +769,7 @@ tile.arc_clay_block.name=铝块
 tile.arc_metal_block.name=钢块
 
 # src/main/kotlin/mods/eln/client/ElnOptions.kt
+Applies_immediately_in_singleplayer._Servers_use_their_own_settings.=Applies immediately in singleplayer. Servers use their own settings.
 Battery_capacity_multiplier=Battery capacity multiplier
 Cable_and_component_explosions=Cable and component explosions
 Cable_capacity_multiplier=Cable capacity multiplier
@@ -778,7 +779,6 @@ Destruction_by_overheating=Destruction by overheating
 Destruction_by_overvoltage=Destruction by overvoltage
 Direct_pole_placement=Direct pole placement
 EU_per_watt=EU per watt
-Electrical_Age=Electrical Age
 Free_cables_in_creative_mode=Free cables in creative mode
 Fuel_generator_output_multiplier=Fuel generator output multiplier
 Heat_turbine_output_multiplier=Heat turbine output multiplier
@@ -786,7 +786,6 @@ OpenComputers_energy_per_watt=OpenComputers energy per watt
 Other_machine_explosions=Other machine explosions
 RF_per_watt=RF per watt
 Resistor_heat_damage=Resistor heat damage
-Restart_Minecraft_to_apply_all_changes._Server_settings_take_priority.=Restart Minecraft to apply all changes. Server settings take priority.
 Shaft,_crank_and_turbine_explosions=Shaft, crank and turbine explosions
 Shaft_overspeed_damage=Shaft overspeed damage
 Solar_panel_output_multiplier=Solar panel output multiplier
@@ -1677,6 +1676,7 @@ Auto_Miner.name=自动挖矿机(800V)
 Capacity_Oriented_Battery.name=电池(大容量)
 Christmas_Tree.name=圣诞树
 Clutch.name=离合器
+Constant_Buck_Boost_Converter.name=Constant Buck Boost Converter
 Cost_Oriented_Battery.name=电池(更廉价)
 Crank_Shaft.name=曲轴
 Current_Oriented_Battery.name=电池(大电流)
@@ -1967,12 +1967,13 @@ Write_-_driven_by_MQTT=写入 - 由MQTT驱动
 Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable signal ports with 16 bus channels each.
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
-No_program=No program
+Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
 PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
 PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
 Program_too_long_(4096_characters).=Program too long (4096 characters).
 Running=Running
 Syntax_error_on_line_%1$=Syntax error on line %1$
+Tab_to_insert__|__Esc_to_dismiss=Tab to insert  |  Esc to dismiss
 Unsaved_changes=Unsaved changes
 
 # src/main/kotlin/mods/eln/sixnode/powersocket/PowerSocketDescriptor.kt
@@ -2037,11 +2038,23 @@ Nixie_tube_has_been_textured_realistically=辉光管具有拟真材质
 Signal_input_doesn't_require_power,_and_interfaces_are_tailored_to_gameplay=信号输入不需要能量，接口根据游戏情况量身定制
 
 # src/main/kotlin/mods/eln/transparentnode/OneWayDcDc.kt
+Connect_a_signal_cable_at_the_front_to_vary_the_voltage_from_minimum_to_maximum.=Connect a signal cable at the front to vary the voltage from minimum to maximum.
+Conversion_losses=Conversion losses
+Converter_temperature=Converter temperature
+Fixed_(V)=Fixed (V)
+Fixed_output_voltage_without_a_signal_cable_(V)=Fixed output voltage without a signal cable (V)
 Front_and_back_connections_are_isolated\nground_references_for_each_side.=Front and back connections are isolated\nground references for each side.
+Max_(V)=Max (V)
+Min_(V)=Min (V)
 Moves_power_from_the_input_side\nto_the_output_side_only.=Moves power from the input side\nto the output side only.
+Output_voltage_at_maximum_signal_(V)=Output voltage at maximum signal (V)
+Output_voltage_at_minimum_signal_(V)=Output voltage at minimum signal (V)
+Target_voltage=Target voltage
 The_output_voltage_ratio_is_controlled\nfrom_a_signal_input.=The output voltage ratio is controlled\nfrom a signal input.
 This_DC/DC_uses_an_ideal_power_sink_and_source_to_move_power_in_one_direction.=This DC/DC uses an ideal power sink and source to move power in one direction.
 Transferred_power=Transferred power
+Use_a_Copper_Thermal_Cable_at_the_back_to_prevent_overheating_under_load.=Use a Copper Thermal Cable at the back to prevent overheating under load.
+Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal cable the output follows the fixed voltage.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=冷 -> 热 = 消耗热量

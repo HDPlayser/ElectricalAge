@@ -40,7 +40,7 @@ class ElectricalPoleElement(node: TransparentNode, descriptor: TransparentNodeDe
 
     var electricalLoad = NbtElectricalLoad("electricalLoad")
     var thermalLoad = NbtThermalLoad("thermalLoad")
-    internal var heater = ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad)
+    internal var heater = ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad, cable = true)
     internal var thermalWatchdog = ambientAwareThermalWatchdog(ThermalLoadWatchDog(thermalLoad))
     internal var voltageWatchdog = VoltageStateWatchDog(electricalLoad)
     internal var secondaryMaxCurrent = 0f

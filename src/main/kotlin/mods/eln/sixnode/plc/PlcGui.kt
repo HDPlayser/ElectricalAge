@@ -30,6 +30,13 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     private var error = 0
     private var firstLine = 0
     private var offset = 0
+    private var completion: PlcCompletion? = null
+    private var choice = 0
+
+    private fun suggest(force: Boolean) {
+        choice = 0
+        completion = PlcCompletion(code, cursor, force).takeIf { it.choices.isNotEmpty() }
+    }
     private val row get() = code.take(cursor).count { it == '\n' }
     private val column get() = code.take(cursor).substringAfterLast('\n').length
 
@@ -65,12 +72,29 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 drawRect(cx, top - 1, cx + 1, top + 9, -1)
             }
         }
+        completion?.let { menu ->
+            val count = minOf(6, menu.choices.size)
+            val start = (choice - count + 1).coerceAtLeast(0)
+            val popupWidth = minOf(width - 24, 12 + menu.choices.maxOf { font.getStringWidth(it.label) })
+            val left = minOf(width - popupWidth - 12, 40 + font.getStringWidth(lines[row].substring(offset, column)))
+            val caret = 28 + (row - firstLine) * 11
+            val top = if (caret + 13 + count * 11 < height - 23) caret + 12 else caret - count * 11 - 3
+            drawRect(left, top - 1, left + popupWidth, top + count * 11 + 1, 0xFF425870.toInt())
+            for (i in 0 until count) {
+                val yPos = top + i * 11
+                drawRect(left + 1, yPos, left + popupWidth - 1, yPos + 11,
+                    if (start + i == choice) 0xFF255B83.toInt() else 0xFF142434.toInt())
+                font.drawString(font.trimStringToWidth(menu.choices[start + i].label, popupWidth - 10),
+                    left + 5, yPos + 2, 0xE2F0FF)
+            }
+        }
         val status = when {
+            completion != null -> tr("Tab to insert  |  Esc to dismiss")
             error < 0 -> tr("Program too long (4096 characters).")
             error > 0 -> tr("Syntax error on line %1$", error)
             code != render.source -> tr("Unsaved changes")
             render.fault -> tr("PLC stopped (arithmetic error or overload).")
-            code.isBlank() -> tr("No program")
+            code.isBlank() -> tr("Ctrl+Space for suggestions")
             else -> tr("Running")
         }
         font.drawString(status, 12, height - 20, if (error != 0 || render.fault) 0xFF8877 else 0x85DBAC)
@@ -88,6 +112,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     }
 
     override fun mouseClicked(x: Int, y: Int, button: Int) {
+        completion = null
         if (button != 0 || y < 28 || y >= height - 21) return
         val lines = code.split('\n')
         val line = minOf(lines.lastIndex, firstLine + (y - 28) / 11)
@@ -99,9 +124,29 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
 
     override fun keyTyped(c: Char, key: Int) {
         error = 0
+        val menu = completion
+        if (menu != null) {
+            val size = menu.choices.size
+            when (key) {
+                Keyboard.KEY_UP -> { choice = (choice + size - 1) % size; return }
+                Keyboard.KEY_DOWN -> { choice = (choice + 1) % size; return }
+                Keyboard.KEY_ESCAPE -> { completion = null; return }
+                Keyboard.KEY_TAB, Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> {
+                    val result = menu.apply(menu.choices[choice])
+                    completion = null
+                    if (result == null) error = -1 else {
+                        code = result.first
+                        cursor = result.second
+                    }
+                    return
+                }
+            }
+            completion = null
+        }
         if (key == Keyboard.KEY_ESCAPE) { mc.thePlayer.closeScreen(); return }
         if (isCtrlKeyDown()) {
             when (key) {
+                Keyboard.KEY_SPACE -> if (!selected) suggest(true)
                 Keyboard.KEY_A -> selected = true
                 Keyboard.KEY_C -> setClipboardString(code)
                 Keyboard.KEY_V -> insert(getClipboardString().replace("\r", "").replace("\t", "    ").filter { it == '\n' || it in ' '..'~' })
@@ -129,5 +174,6 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
             else -> if (c in ' '..'~') insert(c.toString()) else return
         }
         selected = false
+        if (c.isLetterOrDigit() || c == '_' || c == '.' || key == Keyboard.KEY_BACK) suggest(false)
     }
 }

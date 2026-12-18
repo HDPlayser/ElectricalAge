@@ -677,6 +677,11 @@ object CraftingRecipes {
             Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic")
         )
         addRecipe(
+            findItemStack("Constant Buck Boost Converter"), " B ", "TCT", 'C',
+            findItemStack("One-way Boost/Buck vDC/DC Converter"), 'T', findItemStack("Copper Thermal Cable"),
+            'B', Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic")
+        )
+        addRecipe(
             findItemStack("One-way Boost/Buck vDC/DC Converter"), " B ", "DVD", " B ", 'V',
             findItemStack("Variable DC-DC Converter"), 'D', findItemStack("Signal Diode"), 'B',
             Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic")

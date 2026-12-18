@@ -2,6 +2,11 @@ package mods.eln.config
 
 import com.google.gson.JsonParser
 import mods.eln.Eln
+import mods.eln.Other
+import mods.eln.sim.mna.component.CurrentSource
+import mods.eln.sim.mna.component.Resistor
+import mods.eln.sim.mna.state.VoltageState
+import mods.eln.transparentnode.solarpanel.SolarPanelPowerProcess
 import mods.eln.fluid.FuelRegistry
 import java.io.FileReader
 import java.nio.file.Files
@@ -11,6 +16,40 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JsonConfigTest {
+    @Test
+    fun menuUpdatesExistingPanelAndConvertersWithoutReloading() {
+        val file = Files.createTempDirectory("eln-live-options").resolve("Eln.cfg").toFile()
+        val config = JsonConfig(file).apply { load() }
+        val previous = LiveBalance.current
+        val rates = listOf(Other.wattsToEu, Other.wattsToOC, Other.wattsToRf)
+        try {
+            val a = VoltageState()
+            val b = VoltageState()
+            val source = CurrentSource("panel", a, b)
+            val panel = SolarPanelPowerProcess(a, b, source, Resistor(a, b), 37.0, 30.0, 8.0, 8.6)
+            panel.lightFactor = 1.0
+            val solar = "balance.generators.solarPanelPowerFactor"
+            val rf = "balance.integrationConversion.wattsToRf"
+            val shaft = "gameplay.hazards.shaftExplosions"
+            config.setRuntimeBoolean("runtime.test", true)
+            for (factor in listOf(2.0, 0.5, 1.0)) {
+                config.applyOptions(mapOf(solar to factor, rf to factor, shaft to (factor > 1)))
+                panel.rootSystemPreStepProcess()
+                assertEquals(8.6 * factor, source.current, 1e-9)
+                assertEquals(8.0 * factor, panel.getGeneratedCurrent(30.0), 1e-9)
+                assertEquals(factor, Other.getWattsToRf())
+                assertEquals(factor > 1, config.getBooleanOrElse(shaft, false))
+                assertTrue(config.getBooleanOrElse("runtime.test", false))
+                assertEquals(factor, JsonConfig(file).apply { load() }.getDoubleOrElse(solar, 0.0))
+            }
+        } finally {
+            LiveBalance.current = previous
+            Other.wattsToEu = rates[0]
+            Other.wattsToOC = rates[1]
+            Other.wattsToRf = rates[2]
+        }
+    }
+
     @Test
     fun migratesLegacyCfgIntoNestedJson() {
         val dir = Files.createTempDirectory("eln-json-config-test").toFile()

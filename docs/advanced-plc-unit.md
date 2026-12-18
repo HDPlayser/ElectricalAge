@@ -1,0 +1,146 @@
+# Advanced PLC Unit
+
+Mit der Advanced PLC Unit lassen sich vier Anschlüsse einzeln oder als Bus verwenden. Für das formlose Rezept einen Signalprozessor, ein Signal-Buskabel und einen einfachen Schaltkreis kombinieren. Die PLC benötigt im Betrieb kein Redstone im Inventar.
+
+## In einer Minute zum ersten Programm
+
+1. Einen Sensor an den roten Anschluss A und eine Lampe an den schwarzen Anschluss D anschließen. Für beide reicht ein normales Signalkabel.
+2. Die PLC mit Rechtsklick öffnen. Diesen Code einfügen und mit **Strg+S** starten.
+
+```js
+AttachEventHandler(A, value => {
+    digital(D, value >= 0.5);
+});
+```
+
+3. Ab der halben Signalspannung schaltet die Lampe ein. Für einen proportionalen Ausgang die Zeile durch `analog(D, value);` ersetzen.
+
+**Strg+A** wählt alles aus, **Strg+C** kopiert das ganze Programm, **Strg+V** fügt ein. Mit Pfeiltasten, Pos1, Ende und Mausklick den Cursor bewegen. **Esc** schließt ohne weitere Übernahme. Beim Syntaxfehler bleibt das bisherige Programm aktiv. Ein leeres Programm speichern, um die PLC abzuschalten.
+
+## Vorschläge im Editor
+
+Mit **Strg+Leertaste** die Liste öffnen oder einfach anfangen zu tippen. Bei `set` erscheinen die Timer, bei `A.` alle Busfarben und bei `A.light_` nur noch die hellen Farben. Nach `read(` zeigt Strg+Leertaste die vier Ports. Die Liste enthält auch im Programm deklarierte Variablen und Funktionen.
+
+Mit **↑ / ↓** auswählen, mit **Tab** oder **Enter** einfügen, mit **Esc** verwerfen. Ein zweites Esc schließt den Editor. Bei einem Timer oder Ereignis fügt der Editor den ganzen Block ein und setzt den Cursor in den Funktionskörper. Port, Dauer und Beispielwerte anschließend anpassen.
+
+## JavaScript-Schreibweise
+
+Anweisungen außerhalb von Blöcken laufen einmal beim Start im ersten asynchronen Durchlauf. Danach folgen die Ereignisse. Dieses Beispiel wartet nach der letzten Änderung eine Viertelsekunde, bevor es den Messwert ausgibt. Gleichzeitig blinkt eine zweite Busader zehn Sekunden lang.
+
+```js
+let pending;
+let light = false;
+digital(D.blue, false);
+
+function update(level, oldLevel) {
+    clearTimeout(pending);
+    pending = setTimeout(() => analog(D.red, level), 250);
+}
+AttachEventHandler(A.green, update);
+
+const blink = setInterval(() => {
+    light = !light;
+    digital(D.blue, light);
+}, 500);
+
+setTimeout(() => {
+    clearInterval(blink);
+    digital(D.blue, false);
+}, 10000);
+```
+
+- `AttachEventHandler(A.green, callback)` reagiert auf die erste Messung und Änderungen. Die Parameter sind der aktuelle und der vorige Messwert. `AttachReadHandler(A.green, callback)` reagiert auf explizite Lesezugriffe. Beide Registrierungen gehören auf die oberste Ebene.
+- Als Callback funktionieren eine benannte Funktion, `function(x) { ... }`, `(x, alt) => { ... }` und kurze Formen wie `x => analog(D, x)`. Verschachtelte Timer behalten die übergebenen Messwerte.
+- `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
+- Zeiten werden auf volle 50-ms-Ticks aufgerundet, mindestens ein Tick. Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
+- Die PLC unterstützt einen Ausschnitt von JavaScript. Benannte Funktionen dienen als Callbacks. Variablen sind programmweit sichtbar, auch bei `var` und `const`. Nur Callback-Parameter sind lokal. Die bisherige Blocksyntax bleibt verfügbar und verwendet weiterhin Ticks.
+
+## Anschlüsse und Busfarben
+
+| Port | Pin am Gehäuse | Lage relativ zur Vorderseite |
+| --- | --- | --- |
+| A | Rot | Rechts |
+| B | Grün | Gegenüber |
+| C | Blau | Links |
+| D | Schwarz | Vorne |
+
+Ein normales Kabel immer ohne Farbsuffix ansprechen, z. B. `read(A)`. Am Bus bezeichnet `A.red` die rote Ader an A. Die Pinfarbe hat keinen Einfluss auf die Busfarbe. Die Adern folgen den **Pinseln im Spiel**, in dieser Reihenfolge ab Farbnummer 0:
+
+```text
+black red green brown blue purple cyan light_gray
+gray pink lime yellow light_blue magenta orange white
+```
+
+`light_gray` entspricht dem silbernen Pinsel. Ohne Suffix wird am Bus `black` verwendet. Zum Abzweigen ein mit der gewünschten Farbe gestrichenes Signalkabel an das Buskabel anschließen. Zwischen zwei PLCs für mehrere Farben mindestens ein Buskabel einsetzen.
+
+### Analoge und digitale Werte gleichzeitig
+
+```js
+tick {
+    let level = read(A.red);
+    analog(D.red, level);
+    digital(D.green, level >= 0.8);
+    digital(D.blue, read(B) && level < 0.2);
+    analog(C, 1 - level);
+}
+```
+
+Hier laufen drei Ausgänge über D und ein Einzelsignal über C. Jede der 64 Adern beginnt hochohmig. Schreiben aktiviert den Ausgang. `release(D.red);` gibt ihn wieder zum Lesen frei. Ein Ausgang behält seinen letzten Wert, bis das Programm ihn ändert oder freigibt. Nur einen aktiven Treiber pro Ader verwenden.
+
+## Zeit und Ereignisse
+
+Ein Tick dauert bei 20 TPS 50 ms. Die PLC zählt ab 1. Bei Serververzögerungen läuft ihre Uhr mit der Simulation.
+
+```js
+start { let lamp = false; }
+every(10) {
+    lamp = !lamp;
+    digital(D.yellow, lamp);
+}
+onChange(A.green) {
+    if (value >= 0.5 && previous < 0.5) {
+        digital(D.red, true);
+        after(40) { digital(D.red, false); }
+    }
+}
+```
+
+Gelb wechselt alle zehn Ticks. Eine steigende Flanke schaltet Rot für 40 Ticks ein. Jede weitere steigende Flanke startet denselben Abschalttimer neu.
+
+| Block | Ausführung |
+| --- | --- |
+| `start { ... }` | Einmal im ersten Durchlauf |
+| `tick { ... }` | In jedem Durchlauf |
+| `every(n) { ... }` | An den Ticks n, 2n, 3n usw. |
+| `after(n) { ... }` | Auf oberster Ebene einmal an Tick n. In einem Block n Ticks nach der letzten Aktivierung dieser Codezeile |
+| `onChange(A.red) { ... }` | Beim ersten Messwert und dann ab einer Differenz von 0,000001 zum letzten gemeldeten Wert. `value` ist der neue, `previous` der vorige Wert, anfangs 0 |
+| `onRead(B) { ... }` | Nach einem expliziten `read(B)` im Programm, auch bei unverändertem Wert. `value` enthält den Messwert |
+
+```js
+every(20) { read(B.blue); }
+onRead(B.blue) { analog(C, value); }
+```
+
+Die PLC führt zuerst fällige verschachtelte Timer aus, dann die übrigen passenden Blöcke in Quelltextreihenfolge, zuletzt Leseereignisse. Mehrere Lesezugriffe auf dieselbe Ader ergeben ein Ereignis pro Durchlauf. So können sich zwei Leseereignisse gegenseitig auslösen, ohne endlos zu laufen. Die automatische Eingangsmessung selbst erzeugt kein Leseereignis. Alle Lesezugriffe sehen denselben Tick-Anfangswert. Bei mehreren Schreibzugriffen gewinnt der letzte.
+
+## Sprachumfang
+
+Die Sprache ist eine begrenzte JavaScript-ähnliche PLC-Sprache. Sie erlaubt keine externen Bibliotheken, Schleifen, Dateien, Netzwerkzugriffe oder JVM-Aufrufe.
+
+- Anweisungen enden mit `;`. Blöcke benötigen geschweifte Klammern. Kommentare beginnen mit `//`.
+- `let x = 0;` deklariert eine programmweit sichtbare Variable. `x = x + 1;` ändert sie. Eine Deklaration weist bei jeder Ausführung neu zu. Dauerhafte Zähler daher in `start` initialisieren. `ticks` enthält die aktuelle Ticknummer.
+- `if (Bedingung) { ... } else { ... }`, Zahlen mit Dezimalpunkt, Klammern, `+ - * / %`, `== != < <= > >=`, `! && ||`. Null ist falsch, alle anderen Zahlen sind wahr. `true` und `false` entsprechen 1 und 0.
+- `analog(port, x)` begrenzt auf 0 bis 1 der Signalspannung. `digital(port, x)` schaltet ab 0,5 auf volle Spannung. Für einen Schwellwert bei analogen Eingängen explizit vergleichen.
+- `after` und `every` benötigen positive ganzzahlige Tick-Konstanten. `setTimeout` und `setInterval` akzeptieren auch berechnete Millisekunden. Maximal 4096 Zeichen, 16 verschachtelte Blockebenen und begrenzte Ausdruckstiefe. Portnamen sind Großbuchstaben.
+
+## Ablauf und Grenzen
+
+Pro Servertick liest die PLC alle Eingänge einmal aus. Änderungen zwischen zwei Abtastungen sind nicht erkennbar. Ein gemeinsamer Pool mit zwei bis vier Threads verarbeitet unterschiedliche PLCs parallel. Eine PLC verarbeitet ihre Messungen strikt nacheinander. Nur der Simulationsthread greift auf die elektrischen Komponenten zu.
+
+Jeder Durchlauf liefert ein vollständiges Ausgangsfenster. Pro Tick übernimmt die Simulation höchstens ein fertiges Fenster in Reihenfolge, frühestens im Folgetick. Wenn noch kein Ergebnis vorliegt, gilt das vorherige Fenster weiter. Dadurch können Impulse verzögert ankommen. Bei voller Warteschlange (32 Eingangs- oder Ausgangsfenster), abgewiesener Arbeit oder ungültiger Arithmetik stoppt die PLC und gibt alle Treiber frei. Programm korrigieren und mit Strg+S neu starten.
+
+Die Welt speichert den Quelltext. Nach Laden oder erneutem Speichern beginnen Variablen, Timer und Ausgänge neu. Alte Hintergrundaufträge können keine Werte ins neue Programm schreiben.
+
+## Tests
+
+`./gradlew test --tests "mods.eln.sixnode.plc.*"` prüft Interpreter, Timer, parallele Verarbeitung, Überlast, Portbelegung, Verkabelung und NBT. Für einen zusätzlichen Spieltest zwei PLCs über ein Buskabel verbinden, auf `D.red` und `D.green` unterschiedliche Werte ausgeben und an der zweiten PLC mit `read(A.red)` und `read(A.green)` auf getrennte normale Ausgänge legen. Mit dem Multimeter prüfen, dann drehen und die Welt neu laden.

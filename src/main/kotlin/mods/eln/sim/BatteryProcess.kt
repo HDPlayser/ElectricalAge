@@ -18,6 +18,7 @@ open class BatteryProcess(
     @JvmField
     var Q = 0.0
     var QNominal = 0.0
+        get() = field * mods.eln.config.LiveBalance.current.battery
     var uNominal = 0.0
     @JvmField
     var life = 1.0

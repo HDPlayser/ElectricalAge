@@ -38,8 +38,7 @@ class BatteryDescriptor(
     var thermalWarmLimit: Double,
     var thermalCoolLimit: Double
 ) : TransparentNodeDescriptor(name, BatteryElement::class.java, BatteryRender::class.java) {
-    @JvmField
-    var electricalStdEnergy: Double
+    val electricalStdEnergy get() = electricalStdDischargeTime * electricalStdP * mods.eln.config.LiveBalance.current.battery
     var electricalStdI: Double
     var electricalQ: Double
     @JvmField
@@ -99,7 +98,7 @@ class BatteryDescriptor(
         // Convert old battery absolute charge in Coulomb to to fraction of battery capacity if the capacity is
         // very small and the output voltage is more than a quarter of the nominal voltage.
         if (battery.Q > 1.5 && battery.u > battery.uNominal / 4) {
-            battery.Q /= electricalQ
+            battery.Q /= battery.QNominal
         }
     }
 
@@ -128,7 +127,7 @@ class BatteryDescriptor(
         super.addInformation(itemStack, entityPlayer, list, par4)
         list.add(Utils.plotVolt(tr("Nominal voltage: "), electricalU))
         list.add(Utils.plotPower(tr("Nominal power: "), electricalStdP))
-        list.add(Utils.plotEnergy(tr("Energy capacity: "), electricalStdDischargeTime * electricalStdP))
+        list.add(Utils.plotEnergy(tr("Energy capacity: "), electricalStdEnergy))
         list.add(Utils.plotOhm(tr("Internal resistance: "), electricalRs * 2))
         list.add("")
         list.add(Utils.plotPercent(tr("Actual charge: "), getChargeInTag(itemStack)))
@@ -166,7 +165,7 @@ class BatteryDescriptor(
         val chargeStep = charge / stepNbr
         var chargeIntegrator = 0.0
         var energy = 0.0
-        val QperStep = electricalQ * life * charge / stepNbr
+        val QperStep = electricalQ * mods.eln.config.LiveBalance.current.battery * life * charge / stepNbr
         for (step in 0 until stepNbr) {
             val voltage = UfCharge.getValue(chargeIntegrator) * electricalU
             energy += voltage * QperStep
@@ -221,8 +220,6 @@ class BatteryDescriptor(
 
     init {
         electricalStdI = electricalStdP / electricalU
-        electricalStdEnergy = electricalStdDischargeTime * electricalStdP
-        electricalQ = electricalStdP * electricalStdDischargeTime / electricalU
         electricalQ = 1.0
         val energy = getEnergy(1.0, 1.0)
         electricalQ *= electricalStdEnergy / energy

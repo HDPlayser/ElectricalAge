@@ -38,7 +38,7 @@ public class ElectricalCableElement extends SixNodeElement {
     public NbtElectricalLoad electricalLoad = new NbtElectricalLoad("electricalLoad");
     NbtThermalLoad thermalLoad = new NbtThermalLoad("thermalLoad");
 
-    ElectricalLoadHeatThermalLoad heater = new ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad);
+    ElectricalLoadHeatThermalLoad heater = new ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad, true);
     ThermalLoadWatchDog thermalWatchdog = ambientAwareThermalWatchdog(new ThermalLoadWatchDog(thermalLoad));
     VoltageStateWatchDog voltageWatchdog = new VoltageStateWatchDog(electricalLoad);
 

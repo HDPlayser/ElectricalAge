@@ -32,10 +32,11 @@ public class WaterTurbineSlowProcess implements IProcess, INBTTReady {
             if (waterFactor < 0) {
                 filter.setValue((float) (filter.get() * (1 - 0.5f * time)));
             } else {
-                filter.setTarget((float) (waterFactor * d.nominalPower));
+                filter.setTarget((float) (waterFactor * d.outputPower()));
                 filter.step((float) time);
             }
 
+            turbine.powerSource.setMaximumCurrent(turbine.descriptor.outputPower() * 5 / turbine.descriptor.maxVoltage);
             turbine.powerSource.setPower(filter.get());
         }
     }

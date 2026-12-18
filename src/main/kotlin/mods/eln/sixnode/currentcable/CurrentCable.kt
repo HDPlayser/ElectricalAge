@@ -107,7 +107,7 @@ class CurrentCableDescriptor(
         list.add(tr("Deprecated legacy cable. Prefer AWG/mm utility cables for new builds."))
         list.add(tr("Nominal Ratings:"))
         list.add("  " + tr("Voltage: %1\$V", plotValue(electricalNominalVoltage)))
-        list.add("  " + tr("Current: %1\$A", plotValue(electricalNominalPower / electricalNominalVoltage)))
+        list.add("  " + tr("Current: %1\$A", plotValue(electricalNominalPower * mods.eln.config.LiveBalance.current.cable / electricalNominalVoltage)))
         list.add("  " + tr("Power: %1\$W", plotValue(electricalNominalPower)))
         list.add("  " + tr("Serial resistance: %1$\u2126", plotValue(electricalRs * 2)))
     }
@@ -136,7 +136,7 @@ open class CurrentCableElement(sixNode: SixNode?, side: Direction?, descriptor: 
     var descriptor: CurrentCableDescriptor
     var electricalLoad = NbtElectricalLoad("electricalLoad")
     var thermalLoad = NbtThermalLoad("thermalLoad")
-    var heater = ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad)
+    var heater = ElectricalLoadHeatThermalLoad(electricalLoad, thermalLoad, cable = true)
     var thermalWatchdog = ambientAwareThermalWatchdog(ThermalLoadWatchDog(thermalLoad))
     var voltageWatchdog = VoltageStateWatchDog(electricalLoad)
     var color: Int

@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.waterturbine;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.misc.*;
 import mods.eln.misc.Obj3D.Obj3DPart;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
@@ -59,6 +60,10 @@ public class WaterTurbineDescriptor extends TransparentNodeDescriptor {
     public ElectricalCableDescriptor cable;
     public double nominalPower;
 
+    public double outputPower() {
+        return nominalPower * LiveBalance.current.water;
+    }
+
 
     public double maxVoltage;
 
@@ -116,7 +121,7 @@ public class WaterTurbineDescriptor extends TransparentNodeDescriptor {
 
         list.add(tr("Generates energy using water stream."));
         list.add(tr("Voltage: %1$V", Utils.plotValue(cable.electricalNominalVoltage)));
-        list.add(tr("Power: %1$W", Utils.plotValue(nominalPower)));
+        list.add(tr("Power: %1$W", Utils.plotValue(outputPower())));
     }
 
 

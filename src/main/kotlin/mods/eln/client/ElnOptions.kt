@@ -23,6 +23,7 @@ class ElnGuiFactory : IModGuiFactory {
 
 // Forge 1.7.10's pause menu does not consult the mod GUI factory.
 object ElnOptionsButton {
+
     private class OptionsButton(screen: GuiScreen) :
         GuiButton(0xE17, screen.width - 156, 38, 146, 20, tr("Electrical Age"))
 
@@ -79,23 +80,23 @@ private fun options(): Map<String, Property> {
     )
 }
 
+private fun optionsHint() = tr("Applies immediately in singleplayer. Servers use their own settings.")
+
 class ElnOptions private constructor(parent: GuiScreen, private val settings: Map<String, Property>) :
     GuiConfig(parent, settings.values.map { ConfigElement<Any>(it) }, Eln.MODID, false, false,
-        tr("Electrical Age"), tr("Restart Minecraft to apply all changes. Server settings take priority.")) {
+        tr("Electrical Age"), optionsHint()) {
     constructor(parent: GuiScreen) : this(parent, options())
 
     override fun actionPerformed(button: GuiButton) {
         super.actionPerformed(button)
         if (button.id != 2000) return
-        val changed = settings.filterValues { it.hasChanged() }
-        if (changed.isEmpty()) return
-        for ((path, property) in changed) {
+        val changed = settings.filterValues { it.hasChanged() }.mapValues { (path, property) ->
             when (property.type) {
-                Property.Type.BOOLEAN -> Eln.config.setBoolean(path, property.boolean)
-                Property.Type.DOUBLE -> Eln.config.setDouble(path, property.double)
+                Property.Type.BOOLEAN -> property.boolean
+                Property.Type.DOUBLE -> property.double
                 else -> error(path)
             }
         }
-        Eln.config.save()
+        Eln.config.applyOptions(changed.filterValues { it !is Double || (it.isFinite() && it > 0) })
     }
 }

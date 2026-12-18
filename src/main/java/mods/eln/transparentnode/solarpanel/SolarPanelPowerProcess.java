@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.solarpanel;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.misc.INBTTReady;
 import mods.eln.sim.mna.component.CurrentSource;
 import mods.eln.sim.mna.component.Resistor;
@@ -54,7 +55,7 @@ public class SolarPanelPowerProcess implements IRootSystemPreStepProcess, INBTTR
     }
 
     public double getGeneratedCurrent(double voltage) {
-        return currentAtVoltage(voltage, lightFactor, openCircuitVoltage, optimumVoltage, optimumCurrent, shortCircuitCurrent);
+        return LiveBalance.current.solar * currentAtVoltage(voltage, lightFactor, openCircuitVoltage, optimumVoltage, optimumCurrent, shortCircuitCurrent);
     }
 
     public static double currentAtVoltage(
@@ -100,8 +101,9 @@ public class SolarPanelPowerProcess implements IRootSystemPreStepProcess, INBTTR
 
         double voc = openCircuitVoltage * Math.max(0.05, 0.92 + 0.08 * light);
         double vmp = Math.min(optimumVoltage * Math.max(0.05, 0.92 + 0.08 * light), voc * 0.98);
-        double imp = optimumCurrent * light;
-        double isc = shortCircuitCurrent * light;
+        double factor = LiveBalance.current.solar;
+        double imp = optimumCurrent * light * factor;
+        double isc = shortCircuitCurrent * light * factor;
 
         double slope;
         double intercept;

@@ -392,6 +392,17 @@ object TransparentNodeRegistration {
                 transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
             }
         }
+        run {
+            subId = 8
+            name = TR_NAME(I18N.Type.NONE, "Constant Buck Boost Converter")
+            val desc = OneWayDcDcDescriptor(
+                name, Eln.obj.getObj("onewayboostbuckvdcdc"), Eln.obj.getObj("feromagneticcorea"),
+                Eln.obj.getObj("transformatorCase"), OneWayDcDcMode.CONSTANT,
+                guiTexture = "onewayboostbuckvdcdc.png"
+            )
+            desc.setDefaultIcon("onewayboostbuckvdcdcconverter")
+            transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
+        }
     }
 
     private fun registerHeatFurnace(id: Int) {
@@ -426,7 +437,6 @@ object TransparentNodeRegistration {
     private fun registerTurbine(id: Int) {
         var subId: Int
         var name: String?
-        val heatTurbinePowerFactor = Eln.config.getDoubleOrElse("balance.generators.heatTurbinePowerFactor", 1.0)
 
         val TtoU = FunctionTable(doubleArrayOf(0.0, 0.1, 0.85, 1.0, 1.1, 1.15, 1.18, 1.19, 1.25), 8.0 / 5.0)
         val PoutToPin = FunctionTable(
@@ -439,7 +449,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "48V Turbine")
             val RsFactor = 0.1
             val nominalU = NominalVoltage.V48
-            val nominalP: Double = 1000 * heatTurbinePowerFactor // it was 300 before
+            val nominalP: Double = 1000.0 // it was 300 before
             val nominalDeltaT = 250.0
             val desc =
                 TurbineDescriptor(
@@ -457,7 +467,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "240V Turbine")
             val RsFactor = 0.10
             val nominalU = NominalVoltage.V240
-            val nominalP: Double = 2000 * heatTurbinePowerFactor
+            val nominalP: Double = 2000.0
             val nominalDeltaT = 350.0
             val desc =
                 TurbineDescriptor(
@@ -936,11 +946,10 @@ object TransparentNodeRegistration {
         var subId: Int
         var ghostGroup: GhostGroup
         var name: String?
-        val solarPanelPowerFactor = Eln.config.getDoubleOrElse("balance.generators.solarPanelPowerFactor", 1.0)
         val smallSolarVoc = 37.0
         val smallSolarVmp = 30.0
-        val smallSolarImp = 8.0 * solarPanelPowerFactor
-        val smallSolarIsc = 8.6 * solarPanelPowerFactor
+        val smallSolarImp = 8.0
+        val smallSolarIsc = 8.6
         val largeSeriesPanels = 3.0
         val largeParallelPanels = 2.0
         val largeSolarVoc = smallSolarVoc * largeSeriesPanels
@@ -1104,7 +1113,6 @@ object TransparentNodeRegistration {
     private fun registerBattery(id: Int) {
         var subId: Int
         var name: String
-        val batteryCapacityFactor = Eln.config.getDoubleOrElse("balance.storage.batteryCapacityFactor", 1.0)
         val stdBatteryHalfLife = Eln.config.getDoubleOrElse("runtime.items.batteries.standardHalfLifeTicks", 2.0)
         val heatTIme = 30.0
         val voltageFunctionTable = doubleArrayOf(0.000, 0.9, 1.0, 1.025, 1.04, 1.05, 2.0)
@@ -1123,7 +1131,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Cost Oriented Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, true, voltageFunction, stdU,
-                stdP * 1.2, 0.0, stdP, stdDischargeTime * batteryCapacityFactor, stdEfficiency, stdBatteryHalfLife,
+                stdP * 1.2, 0.0, stdP, stdDischargeTime, stdEfficiency, stdBatteryHalfLife,
                 heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("lowcost")
@@ -1135,7 +1143,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Capacity Oriented Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, true, voltageFunction,
-                stdU, stdP / 2 * 1.2, 0.000, stdP / 2, stdDischargeTime * 8 * batteryCapacityFactor, stdEfficiency,
+                stdU, stdP / 2 * 1.2, 0.000, stdP / 2, stdDischargeTime * 8, stdEfficiency,
                 stdBatteryHalfLife, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("capacity")
@@ -1147,7 +1155,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Voltage Oriented Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, true, voltageFunction,
-                NominalVoltage.V48, stdP * 1.2, 0.000, stdP, stdDischargeTime * batteryCapacityFactor, stdEfficiency,
+                NominalVoltage.V48, stdP * 1.2, 0.000, stdP, stdDischargeTime, stdEfficiency,
                 stdBatteryHalfLife, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("highvoltage")
@@ -1160,7 +1168,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Current Oriented Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, true, voltageFunction, NominalVoltage.V24,
-                stdP * 1.2 * 4, 0.000, stdP * 4, stdDischargeTime / 6 * batteryCapacityFactor, stdEfficiency,
+                stdP * 1.2 * 4, 0.000, stdP * 4, stdDischargeTime / 6, stdEfficiency,
                 stdBatteryHalfLife, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("current")
@@ -1172,7 +1180,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Life Oriented Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, false, voltageFunction,
-                stdU, stdP * 1.2, 0.000, stdP, stdDischargeTime * batteryCapacityFactor, stdEfficiency,
+                stdU, stdP * 1.2, 0.000, stdP, stdDischargeTime, stdEfficiency,
                 stdBatteryHalfLife * 8, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("life")
@@ -1185,7 +1193,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Single-use Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 1.0, false, false, voltageFunction,
-                stdU, stdP * 1.2 * 2, 0.000, stdP * 2, stdDischargeTime / 4 * batteryCapacityFactor, stdEfficiency,
+                stdU, stdP * 1.2 * 2, 0.000, stdP * 2, stdDischargeTime / 4, stdEfficiency,
                 stdBatteryHalfLife * 8, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("coal")
@@ -1196,7 +1204,7 @@ object TransparentNodeRegistration {
             name = TR_NAME(I18N.Type.NONE, "Experimental Battery")
             val desc = BatteryDescriptor(
                 name, "BatteryBig", 0.5, true, false, voltageFunction,
-                NominalVoltage.V120, stdP * 1.2 * 8, 0.025, stdP * 8, stdDischargeTime / 4 * batteryCapacityFactor, stdEfficiency,
+                NominalVoltage.V120, stdP * 1.2 * 8, 0.025, stdP * 8, stdDischargeTime / 4, stdEfficiency,
                 stdBatteryHalfLife * 8, heatTIme, 60.0, -100.0
             )
             desc.setRenderSpec("highvoltage")
@@ -1237,7 +1245,6 @@ object TransparentNodeRegistration {
     private fun registerWindTurbine(id: Int) {
         var subId: Int
         var name: String?
-        val windTurbinePowerFactor = Eln.config.getDoubleOrElse("balance.generators.windTurbinePowerFactor", 1.0)
         val windTurbineCable = UtilityCableDescriptor.allDescriptors()
             .first { it.name == "Copper 14 AWG Cable 600V" }
 
@@ -1249,7 +1256,7 @@ object TransparentNodeRegistration {
                 name,
                 Eln.obj.getObj("WindTurbineMini"),
                 windTurbineCable,
-                2500.0 * windTurbinePowerFactor,
+                2500.0,
                 12.0,
                 NominalVoltage.V240,
                 NominalVoltage.V240 * 1.25,
@@ -1284,7 +1291,7 @@ object TransparentNodeRegistration {
             lowVoltageCableDescriptor,// ElectricalCableDescriptor
             // cable,
             PfW,// PfW
-            160 * windTurbinePowerFactor, 10,// double nominalPower,double nominalWind,
+            160.0, 10,// double nominalPower,double nominalWind,
             LVU * 1.18, 22,// double maxVoltage, double maxWind,
             3,// int offY,
             7, 2, 2,// int rayX,int rayY,int rayZ,
@@ -1310,7 +1317,7 @@ object TransparentNodeRegistration {
                 name,
                 Eln.obj.getObj("SmallWaterWheel"),
                 instance.lowVoltageCableDescriptor,
-                30 * Eln.config.getDoubleOrElse("balance.generators.waterTurbinePowerFactor", 1.0),
+                30.0,
                 NominalVoltage.V24 * 1.18,
                 waterCoord,
                 "eln:water_turbine",
@@ -1326,7 +1333,6 @@ object TransparentNodeRegistration {
 
     private fun registerFuelGenerator(id: Int) {
         var subId: Int
-        val fuelGeneratorPowerFactor = Eln.config.getDoubleOrElse("balance.generators.fuelGeneratorPowerFactor", 1.0)
         val fuelGeneratorTankCapacity = Eln.config.getDoubleOrElse("machines.fuelGenerator.tankCapacitySecondsAtNominalPower", 20.0 * 60.0)
         run {
             subId = 1
@@ -1334,7 +1340,7 @@ object TransparentNodeRegistration {
                 TR_NAME(I18N.Type.NONE, "48V Fuel Generator"),
                 Eln.obj.getObj("FuelGenerator50V"),
                 instance.lowVoltageCableDescriptor,
-                fuelGeneratorPowerFactor * 1200,
+                1200.0,
                 NominalVoltage.V48 * 1.25,
                 fuelGeneratorTankCapacity
             )
@@ -1348,7 +1354,7 @@ object TransparentNodeRegistration {
                     I18N.Type.NONE,
                     "240V Fuel Generator"
                 ), Eln.obj.getObj("FuelGenerator200V"), instance.meduimVoltageCableDescriptor,
-                fuelGeneratorPowerFactor * 6000, NominalVoltage.V240 * 1.25, fuelGeneratorTankCapacity
+                6000.0, NominalVoltage.V240 * 1.25, fuelGeneratorTankCapacity
             )
             descriptor.setDefaultIcon("200vfuelgenerator")
             transparentNodeItem.addDescriptor(subId + (id shl 6), descriptor)

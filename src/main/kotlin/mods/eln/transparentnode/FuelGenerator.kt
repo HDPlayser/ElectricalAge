@@ -30,7 +30,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 
 class FuelGeneratorDescriptor(name: String, internal val obj: Obj3D?, internal val cable: ElectricalCableDescriptor,
-                              internal val nominalPower: Double, internal val maxVoltage: Double,
+                              private val basePower: Double, internal val maxVoltage: Double,
                               tankCapacityInSecondsAtNominalPower: Double)
     : TransparentNodeDescriptor(name, FuelGeneratorElement::class.java, FuelGeneratorRender::class.java) {
     companion object {
@@ -54,7 +54,9 @@ class FuelGeneratorDescriptor(name: String, internal val obj: Obj3D?, internal v
         val VoltageStabilizationGracePeriod = 1.0
     }
 
-    internal val tankEnergyCapacity = tankCapacityInSecondsAtNominalPower * nominalPower;
+    internal val nominalPower get() = basePower * mods.eln.config.LiveBalance.current.fuel
+    private val tankSeconds = tankCapacityInSecondsAtNominalPower
+    internal val tankEnergyCapacity get() = tankSeconds * nominalPower
 
     internal val main = obj?.getPart("main")
     internal val switch = obj?.getPart("switch")
@@ -294,6 +296,7 @@ class FuelGeneratorSlowProcess(internal val generator: FuelGeneratorElement) : I
         }
 
         if (generator.on) {
+            generator.powerSource.setMaximumCurrent(generator.descriptor.nominalPower * 5 / generator.descriptor.maxVoltage)
             generator.powerSource.power = generator.descriptor.nominalPower
         } else {
             generator.powerSource.power = 0.0

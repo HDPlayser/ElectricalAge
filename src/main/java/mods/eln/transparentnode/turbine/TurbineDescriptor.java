@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.turbine;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.Eln;
 import mods.eln.cable.CableRenderDescriptor;
 import mods.eln.misc.FunctionTable;
@@ -115,6 +116,6 @@ public class TurbineDescriptor extends TransparentNodeDescriptor {
         list.add(tr("Nominal usage:"));
         list.add("  " + tr("Temperature difference: %1$°C", Utils.plotValue(nominalDeltaT)));
         list.add("  " + tr("Voltage: %1$V", Utils.plotValue(nominalU)));
-        list.add("  " + tr("Power: %1$W", Utils.plotValue(nominalP)));
+        list.add("  " + tr("Power: %1$W", Utils.plotValue(nominalP * LiveBalance.current.heat)));
     }
 }

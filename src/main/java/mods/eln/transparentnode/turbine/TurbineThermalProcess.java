@@ -1,6 +1,6 @@
 package mods.eln.transparentnode.turbine;
 
-import mods.eln.Eln;
+import mods.eln.config.LiveBalance;
 import mods.eln.sim.IProcess;
 import mods.eln.sim.mna.component.VoltageSource;
 
@@ -40,10 +40,11 @@ public class TurbineThermalProcess implements IProcess {
             turbine.getAmbientTemperatureKelvin()
         );
 
-        double E = src.getPower() * time / Eln.config.getDoubleOrElse("balance.generators.heatTurbinePowerFactor", 1.0);
+        double factor = LiveBalance.current.heat;
+        double E = src.getPower() * time / factor;
 
         double Pout = E / time;
-        double Pin = descriptor.PoutToPin.getValue(Pout) / efficiency;
+        double Pin = descriptor.PoutToPin.getValue(Pout / factor) * factor / efficiency;
         turbine.warmLoad.movePowerTo(-Pin);
         turbine.coolLoad.movePowerTo(Pin);
     }

@@ -23,6 +23,7 @@ import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.util.concurrent.atomic.AtomicReference
 
 class PlcDescriptor(name: String?, model: Obj3D?) : ElectricalMathDescriptor(name, model) {
     init {
@@ -54,6 +55,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
     private var source = ""
     private var runtime: PlcRuntime? = null
+    private val pendingSource = AtomicReference<String?>()
     private var fault = false
 
     init {
@@ -64,6 +66,14 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     }
 
     private fun scan() {
+        pendingSource.getAndSet(null)?.let {
+            try {
+                install(it)
+                needPublish()
+            } catch (_: PlcError) {
+                // Invalid packets never replace the running program.
+            }
+        }
         val engine = runtime ?: return
         val window = engine.tick(DoubleArray(CHANNELS) { pins[it].inputNormalized })
         for ((i, driver) in drivers.withIndex()) {
@@ -90,7 +100,15 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     override fun getElectricalLoad(lrdu: LRDU, mask: Int): ElectricalLoad = pins[base(lrdu)]
 
     override fun newConnectionAt(connection: NodeConnection?, isA: Boolean) {
-        val link = connection ?: return
+        if (connection == null) return
+        connectBus(connection, isA) { pin, load ->
+            val wire = ElectricalConnection(pin, load)
+            Eln.simulator.addElectricalComponent(wire)
+            connection.addConnection(wire)
+        }
+    }
+
+    internal fun connectBus(link: NodeConnection, isA: Boolean, connect: (ElectricalLoad, ElectricalLoad) -> Unit) {
         // Internal SixNode links store element faces directly and reverse callback order.
         val internal = link.N1 === link.N2
         val dir: LRDU
@@ -104,9 +122,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         }
         // The standard connection already carries black (or the single signal).
         for (color in 1..15) {
-            val wire = ElectricalConnection(pins[base(dir) + color], bus.coloredElectricalLoads[color])
-            Eln.simulator.addElectricalComponent(wire)
-            link.addConnection(wire)
+            connect(pins[base(dir) + color], bus.coloredElectricalLoads[color])
         }
     }
 
@@ -125,13 +141,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         val menu = player?.openContainer as? PlcContainer ?: return
         if (menu.plc !== this || !menu.canInteractWith(player) || stream.readByte().toInt() != 1) return
         val text = stream.readUTF()
-        if (text.length > SOURCE_LIMIT) return
-        try {
-            install(text)
-            needPublish()
-        } catch (_: PlcError) {
-            // Invalid packets never replace the running program.
-        }
+        if (text.length <= SOURCE_LIMIT && text.all { it == '\n' || it in ' '..'~' }) pendingSource.set(text)
     }
 
     override fun networkSerialize(stream: DataOutputStream) {

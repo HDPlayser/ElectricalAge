@@ -132,8 +132,7 @@ class PlcTest {
                 """), pool)
             }
             repeat(81) { tick ->
-                val done = CountDownLatch(units.size)
-                // Submit a marker after each scan round and await workers via a barrier below.
+                // All four workers must reach the barrier before checking the next window.
                 units.forEachIndexed { id, unit ->
                     val input = ((id + tick) % 48) / 48.0
                     val window = unit.tick(frame(input))
@@ -144,7 +143,6 @@ class PlcTest {
                         assertEquals(1 - expected, window[52])
                     }
                     assertFalse(unit.failed)
-                    done.countDown()
                 }
                 val barrier = CyclicBarrier(5)
                 repeat(4) { pool.execute { barrier.await(10, TimeUnit.SECONDS) } }

@@ -64,12 +64,12 @@ public class ElectricalMathRender extends SixNodeElementRender {
     }
 
     protected void readProcessorState(DataInputStream stream) throws IOException {
-            expression = stream.readUTF();
-            redstoneRequired = stream.readInt();
-            equationIsValid = stream.readBoolean();
-            beepActive = stream.readBoolean();
-            beepPitch = stream.readFloat();
-            beepVolume = stream.readFloat();
+        expression = stream.readUTF();
+        redstoneRequired = stream.readInt();
+        equationIsValid = stream.readBoolean();
+        beepActive = stream.readBoolean();
+        beepPitch = stream.readFloat();
+        beepVolume = stream.readFloat();
     }
 
     @Override

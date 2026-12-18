@@ -1,0 +1,92 @@
+package mods.eln.sixnode.plc
+
+import mods.eln.Eln
+import mods.eln.misc.Direction
+import mods.eln.misc.LRDU
+import mods.eln.node.NodeConnection
+import mods.eln.node.six.SixNode
+import mods.eln.sim.nbt.NbtElectricalGateOutputProcess
+import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
+import mods.eln.sixnode.electricalcable.ElectricalSignalBusCableElement
+import net.minecraft.nbt.NBTTagCompound
+import kotlin.test.*
+
+class PlcElementTest {
+    private val savedInstance = Eln.instance
+    private val savedCable = savedInstance?.signalCableDescriptor
+    private val cable = ElectricalCableDescriptor("PLC test cable", null, "", true)
+    private val descriptor = PlcDescriptor("PLC test unit", null)
+
+    @BeforeTest fun prepare() {
+        if (Eln.instance == null) Eln.instance = Eln()
+        Eln.instance.signalCableDescriptor = cable
+    }
+
+    @AfterTest fun restore() {
+        Eln.instance.signalCableDescriptor = savedCable
+        Eln.instance = savedInstance
+    }
+
+    @Test fun rotatedPortsAndPersistence() {
+        val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
+        assertEquals(64, unit.electricalLoadList.distinct().size)
+        for (facing in LRDU.values()) {
+            unit.front = facing
+            listOf(facing.right(), facing.inverse(), facing.left(), facing).forEachIndexed { index, dir ->
+                assertSame(unit.electricalLoadList[index * 16], unit.getElectricalLoad(dir, 0))
+            }
+        }
+        val nbt = NBTTagCompound()
+        unit.writeToNBT(nbt)
+        val script = "start { analog(D.red, 0.75); }"
+        nbt.setString("plcSource", script)
+        unit.readFromNBT(nbt)
+        val copy = NBTTagCompound()
+        unit.writeToNBT(copy)
+        assertEquals(script, copy.getString("plcSource"))
+        val drivers = unit.electricalComponentList.map { it as NbtElectricalGateOutputProcess }
+        assertTrue(drivers.all { it.isHighImpedance })
+        for (i in 0..20) {
+            unit.slowProcessList.single().process(0.05)
+            if (!drivers[49].isHighImpedance) break
+            Thread.sleep(5)
+        }
+        assertEquals(0.75, drivers[49].outputNormalized, 1e-8)
+        assertEquals(1, drivers.count { !it.isHighImpedance })
+        copy.setString("plcSource", "")
+        unit.readFromNBT(copy)
+        assertTrue(drivers.all { it.isHighImpedance })
+    }
+
+    @Test fun busWiringForBothEndpointOrdersAndInternalCorners() {
+        val node = SixNode()
+        val remote = SixNode()
+        val side = Direction.ZP
+        val unit = PlcElement(node, side, descriptor)
+        node.sideElementList[side.int] = unit
+        for (dir in LRDU.values()) {
+            val toward = side.applyLRDU(dir)
+            val along = toward.getLRDUGoingTo(side)!!
+            val external = ElectricalSignalBusCableElement(remote, side, cable)
+            remote.sideElementList[side.int] = external
+            val corner = ElectricalSignalBusCableElement(node, toward, cable)
+            node.sideElementList[toward.int] = corner
+            val opposite = toward.inverse
+            val back = opposite.getLRDUGoingTo(side)!!
+            fun verify(link: NodeConnection, first: Boolean, bus: ElectricalSignalBusCableElement) {
+                val base = unit.electricalLoadList.indexOf(unit.getElectricalLoad(dir, 0))
+                var count = 0
+                unit.connectBus(link, first) { pin, load ->
+                    count++
+                    assertSame(unit.electricalLoadList[base + count], pin)
+                    assertSame(bus.coloredElectricalLoads[count], load)
+                }
+                assertEquals(15, count)
+            }
+            verify(NodeConnection(node, toward, along, remote, opposite, back), true, external)
+            verify(NodeConnection(remote, opposite, back, node, toward, along), false, external)
+            verify(NodeConnection(node, side, dir, node, toward, along), false, corner)
+            verify(NodeConnection(node, toward, along, node, side, dir), true, corner)
+        }
+    }
+}

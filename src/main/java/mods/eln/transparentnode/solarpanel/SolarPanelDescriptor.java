@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.solarpanel;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.cable.CableRenderDescriptor;
 import mods.eln.ghost.GhostGroup;
 import mods.eln.misc.*;
@@ -90,7 +91,7 @@ public class SolarPanelDescriptor extends TransparentNodeDescriptor {
     }
 
     public double getStcPower() {
-        return optimumVoltage * optimumCurrent;
+        return optimumVoltage * optimumCurrent * LiveBalance.current.solar;
     }
 
 
@@ -137,8 +138,8 @@ public class SolarPanelDescriptor extends TransparentNodeDescriptor {
         list.add(tr("Produces power from solar radiation."));
         list.add("  " + tr("Open-circuit voltage: %1$V", Utils.plotValue(openCircuitVoltage)));
         list.add("  " + tr("Optimum voltage: %1$V", Utils.plotValue(optimumVoltage)));
-        list.add("  " + tr("Optimum current: %1$A", Utils.plotValue(optimumCurrent)));
-        list.add("  " + tr("Short-circuit current: %1$A", Utils.plotValue(shortCircuitCurrent)));
+        list.add("  " + tr("Optimum current: %1$A", Utils.plotValue(optimumCurrent * LiveBalance.current.solar)));
+        list.add("  " + tr("Short-circuit current: %1$A", Utils.plotValue(shortCircuitCurrent * LiveBalance.current.solar)));
         list.add("  " + tr("STC power: %1$W", Utils.plotValue(getStcPower())));
         if (canRotate) list.add(tr("Can be geared towards the sun."));
     }

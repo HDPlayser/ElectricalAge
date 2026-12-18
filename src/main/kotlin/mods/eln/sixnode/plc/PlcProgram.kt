@@ -2,6 +2,7 @@ package mods.eln.sixnode.plc
 
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
 import kotlin.math.abs
+import kotlin.math.ceil
 
 internal const val SOURCE_LIMIT = 4096
 internal const val CHANNELS = 64
@@ -13,6 +14,38 @@ private fun Boolean.number() = if (this) 1.0 else 0.0
 
 /** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
 private class PlcState {
+    private class Timer(var due: Long, val period: Long, val callback: Action)
+    private val scheduled = linkedMapOf<Double, Timer>()
+    private var nextId = 1.0
+    var locals = emptyMap<String, Double>()
+    var budget = 0
+
+    fun schedule(delay: Double, repeat: Boolean, callback: Action): Double {
+        if (scheduled.size >= 128 || delay > Int.MAX_VALUE) throw ArithmeticException()
+        val ticks = ceil(delay / 50.0).toLong().coerceAtLeast(1)
+        val id = nextId++
+        val captured = locals
+        scheduled[id] = Timer(tick + ticks, if (repeat) ticks else 0L) {
+            locals = captured
+            callback()
+            locals = emptyMap()
+        }
+        return id
+    }
+
+    fun cancel(id: Double) { scheduled.remove(id) }
+
+    fun fireTimers() {
+        // Snapshot IDs only. Earlier callbacks may cancel other timers due this tick.
+        if (scheduled.isEmpty()) return
+        for (id in scheduled.keys.toList()) {
+            val timer = scheduled[id] ?: continue
+            if (tick < timer.due) continue
+            if (timer.period == 0L) scheduled.remove(id) else timer.due += timer.period
+            timer.callback(this)
+        }
+    }
+
     var tick = 0L
     var inputs = DoubleArray(CHANNELS)
     val outputs = DoubleArray(CHANNELS) { Double.NaN }
@@ -24,10 +57,15 @@ private class PlcState {
 
 internal class PlcProgram(source: String) {
     private val state = PlcState()
+    private val functions = mutableMapOf<String, Action>()
+    private val constants = mutableSetOf<String>()
+    private val references = mutableMapOf<String, Int>()
+    private var parameters = emptySet<String>()
     private val handlers = mutableListOf<Action>()
+    private val startup = mutableListOf<Action>()
     private val timers = mutableListOf<Action>()
     private val onRead = Array(CHANNELS) { mutableListOf<Action>() }
-    private val tokens = Regex("""//[^\n]*|\w+|==|!=|>=|<=|&&|\|\||\S""")
+    private val tokens = Regex("""//[^\n]*|\w+|=>|==|!=|>=|<=|&&|\|\||\S""")
         .findAll(source.also { if (it.length > SOURCE_LIMIT) throw PlcError(1) })
         .filterNot { it.value.startsWith("//") }.toList()
     private var pos = 0
@@ -48,9 +86,56 @@ internal class PlcProgram(source: String) {
         return (p[0] - 'A') * 16 + color
     }
 
+    private fun callback(depth: Int, declaration: Boolean = false): Action {
+        val classic = declaration || take("function")
+        val args = mutableListOf<String>()
+        if (take("(")) {
+            if (!take(")")) {
+                do { args.add(next()) } while (take(","))
+                expect(")")
+            }
+        } else {
+            if (classic) fail()
+            val name = next()
+            if (peek() != "=>") {
+                references[name] = pos - 1
+                return { functions.getValue(name).invoke(this) }
+            }
+            args.add(name)
+        }
+        if (args.size > 2 || args.distinct().size != args.size ||
+            args.any { !it.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) }) fail()
+        if (!classic) expect("=>")
+        val outer = parameters
+        parameters = outer + args
+        val body = if (classic || peek() == "{") block(depth + 1)
+            else block(depth + 1, single = true, concise = true)
+        parameters = outer
+        return {
+            val saved = locals
+            locals = saved + args.zip(listOf(value, previous))
+            body()
+            locals = saved
+        }
+    }
+
+    private fun scheduleExpression(name: String, depth: Int): Expr {
+        expect("(")
+        val body = callback(depth)
+        expect(",")
+        val delay = expression()
+        expect(")")
+        return { schedule(delay(), name.equals("setInterval", true), body) }
+    }
+
     init {
         while (peek() != null) {
             when (val event = next()) {
+                "function" -> {
+                    val name = next()
+                    if (name in functions || !name.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*"))) fail()
+                    functions[name] = callback(0, declaration = true)
+                }
                 "start", "tick" -> {
                     val body = block(0)
                     handlers.add { if (event == "tick" || tick == 1L) body() }
@@ -62,12 +147,20 @@ internal class PlcProgram(source: String) {
                     val body = block(0)
                     handlers.add { if (if (event == "after") tick == delay else tick % delay == 0L) body() }
                 }
-                "onChange", "onRead" -> {
+                "onChange", "onRead", "AttachEventHandler", "AttachReadHandler" -> {
                     expect("(")
                     val channel = port()
-                    expect(")")
-                    val body = block(0)
-                    if (event == "onRead") onRead[channel].add(body)
+                    val body = if (event.startsWith("Attach")) {
+                        expect(",")
+                        val action = callback(0)
+                        expect(")")
+                        take(";")
+                        action
+                    } else {
+                        expect(")")
+                        block(0)
+                    }
+                    if (event == "onRead" || event == "AttachReadHandler") onRead[channel].add(body)
                     else {
                         var last = 0.0
                         handlers.add {
@@ -83,15 +176,26 @@ internal class PlcProgram(source: String) {
                         }
                     }
                 }
-                else -> fail()
+                else -> {
+                    pos--
+                    val statement = block(0, single = true)
+                    startup.add(statement)
+                }
             }
+        }
+        for ((name, index) in references) if (name !in functions) {
+            pos = index
+            fail()
         }
     }
 
     fun scan(snapshot: DoubleArray): DoubleArray = with(state) {
         inputs = snapshot
         tick++
+        budget = 8192
         reads.clear()
+        if (tick == 1L) startup.forEach { it() }
+        fireTimers()
         timers.forEach { it() }
         handlers.forEach { it() }
         // Each read dispatches once per channel/scan, including cyclic read dependencies.
@@ -106,11 +210,11 @@ internal class PlcProgram(source: String) {
         outputs.copyOf()
     }
 
-    private fun block(depth: Int): Action {
+    private fun block(depth: Int, single: Boolean = false, concise: Boolean = false): Action {
         if (depth > 16) fail()
-        expect("{")
+        if (!single) expect("{")
         val statements = mutableListOf<Action>()
-        while (!take("}")) {
+        while (if (single) statements.isEmpty() else !take("}")) {
             when (val name = next()) {
                 "after" -> {
                     expect("(")
@@ -131,6 +235,16 @@ internal class PlcProgram(source: String) {
                     statements.add { if (condition() != 0.0) yes() else no() }
                     continue
                 }
+                "setInterval", "setTimeout", "setinterval", "settimeout" -> {
+                    val schedule = scheduleExpression(name, depth)
+                    statements.add { schedule() }
+                }
+                "clearInterval", "clearTimeout", "clearinterval", "cleartimeout" -> {
+                    expect("(")
+                    val id = expression()
+                    expect(")")
+                    statements.add { cancel(id()) }
+                }
                 "analog", "digital", "release", "read" -> {
                     expect("(")
                     val channel = port()
@@ -149,19 +263,33 @@ internal class PlcProgram(source: String) {
                     expect(")")
                 }
                 else -> {
-                    val variable = if (name == "let") next() else name
+                    val declaration = name in listOf("let", "var", "const")
+                    val variable = if (declaration) next() else name
                     if (!variable.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) ||
                         variable in listOf("true","false","value","previous","ticks","read","let","if","digital","analog","release")) fail()
-                    if (name == "let") state.variables[variable] = 0.0
+                    if (variable in constants || variable in parameters) fail()
+                    if (name == "const") {
+                        if (variable in state.variables || peek() != "=") fail()
+                        constants.add(variable)
+                    }
+                    if (declaration) state.variables[variable] = 0.0
                     if (variable !in state.variables) fail()
-                    expect("=")
-                    val expr = expression()
+                    val expr: Expr = if (declaration && peek() == ";") ({ 0.0 }) else {
+                        expect("=")
+                        if (peek() in listOf("setInterval", "setTimeout", "setinterval", "settimeout"))
+                            scheduleExpression(next(), depth)
+                        else expression()
+                    }
                     statements.add { variables[variable] = expr() }
                 }
             }
-            expect(";")
+            if (!concise) expect(";")
         }
-        return { statements.forEach { it() } }
+        return {
+            budget -= statements.size
+            if (budget < 0) throw ArithmeticException()
+            statements.forEach { it() }
+        }
     }
 
     private fun expression(min: Int = 1, depth: Int = 0, begin: Int = pos): Expr {
@@ -183,6 +311,7 @@ internal class PlcProgram(source: String) {
             }
             "true" -> { -> 1.0 }
             "false" -> { -> 0.0 }
+            in parameters -> { -> locals.getValue(token) }
             "value" -> { -> value }
             "previous" -> { -> previous }
             "ticks" -> { -> tick.toDouble() }

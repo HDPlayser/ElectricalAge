@@ -608,17 +608,18 @@ public class Eln {
         BiomeClimateService.auditMissingBiomeProfilesAtStartup();
     }
 
+    // Base ratings for registration. Cable heating applies the live capacity factor.
     public double LVP() {
-        return 1000 * config.getDoubleOrElse("balance.cables.powerFactor", 1.0);
+        return 1000;
     }
     public double MVP() {
-        return 2000 * config.getDoubleOrElse("balance.cables.powerFactor", 1.0);
+        return 2000;
     }
     public double HVP() {
-        return 5000 * config.getDoubleOrElse("balance.cables.powerFactor", 1.0);
+        return 5000;
     }
     public double VVP() {
-        return 15000 * config.getDoubleOrElse("balance.cables.powerFactor", 1.0);
+        return 15000;
     }
 
     private void updateCreativeTabIcons() {

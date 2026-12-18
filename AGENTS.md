@@ -19,6 +19,12 @@ If you learn things about making the Gradle build work in the sandbox, document 
 
 # Sandbox
 
+* If Gradle's Git version lookup fails with "dubious ownership", setting `$env:VERSION="0.0.0-local"` for the local test process bypasses Git version inference without changing Git trust settings. A fresh offline build with `--no-daemon --no-configuration-cache` worked with the populated project-local cache.
+
+* The GTNH settings plugin requires Java 25 to launch Gradle. In PowerShell, for in-process Kotlin compilation, pass `"-Pkotlin.compiler.execution.strategy=in-process" "-Dorg.gradle.jvmargs=-Xmx2048m"` to the wrapper. The default 512 MiB heap can cause Gradle to stop due to garbage collector thrashing. These flags apply only to that invocation.
+
+* On Windows, if Kotlin reports "No class roots are found in the JDK path" even though the local JDK 8 contains `jre/lib/rt.jar`, a fresh `--no-daemon --offline` test build outside the sandbox worked with the same project-local Gradle home. No wrapper or toolchain change was needed.
+
 * With a project-local Gradle home, CoFHCore may fail during `runClient` with "Failed to select mappings directory". Set `mappingDir=../../.gradle/caches/minecraft/de/oceanlabs/mcp/mcp_stable/12` in `run/client/config/CodeChickenLib.cfg` after the build generates joined.srg, methods.csv and fields.csv.
 
 * On Windows, if Temurin reports `PKIX path building failed` while downloading Gradle and Windows already trusts the connection, set `$env:JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStoreType=Windows-ROOT -Djavax.net.ssl.trustStore=NONE"` for the build process. This keeps certificate validation enabled.

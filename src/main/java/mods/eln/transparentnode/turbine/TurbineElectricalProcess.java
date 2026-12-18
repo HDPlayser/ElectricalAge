@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.turbine;
 
+import mods.eln.config.LiveBalance;
 import mods.eln.sim.IProcess;
 import mods.eln.sim.mna.SubSystem.Thevenin;
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess;
@@ -26,14 +27,14 @@ public class TurbineElectricalProcess implements IProcess, IRootSystemPreStepPro
             Ut = targetU;
         } else {
             double a = 1 / th.resistance;
-            double b = descriptor.powerOutPerDeltaU - th.voltage / th.resistance;
-            double c = -descriptor.powerOutPerDeltaU * targetU;
+            double b = descriptor.powerOutPerDeltaU * LiveBalance.current.heat - th.voltage / th.resistance;
+            double c = -descriptor.powerOutPerDeltaU * LiveBalance.current.heat * targetU;
             Ut = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
         }
 
         double i = (Ut - th.voltage) / th.resistance;
         double p = i * Ut;
-        double pMax = descriptor.nominalP * 1.5;
+        double pMax = descriptor.nominalP * LiveBalance.current.heat * 1.5;
         if (p > pMax) {
             Ut = (Math.sqrt(th.voltage * th.voltage + 4 * pMax * th.resistance) + th.voltage) / 2;
             Ut = Math.min(Ut, targetU);
