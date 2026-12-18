@@ -146,7 +146,13 @@ class GhostBlock : Block(Material.iron) {
     val nodeUuid: String
         get() = "g"
 
+    override fun hasTileEntity(metadata: Int) = metadata == tSteamOutlet
+
+    override fun createTileEntity(world: World, metadata: Int) =
+        if (metadata == tSteamOutlet) mods.eln.transparentnode.SteamOutlet() else null
+
     companion object {
+        const val tSteamOutlet = 3
         const val tCube = 0
         const val tFloor = 1
         const val tLadder = 2

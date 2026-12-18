@@ -193,6 +193,11 @@ class UtilityCableDescriptor(
     @JvmField
     var moltenPileDescriptor: MoltenMetalPileDescriptor? = null
 
+    internal fun heatDamage(temperature: Double) = cableHeatDamage(
+        Eln.config, temperature, material.meltingPointCelsius,
+        if (insulated && !melted) meltTemperatureCelsius else null
+    )
+
     val supportsPaletteSelection: Boolean
         get() = colorPalettes.size > 1 && !melted && conductorCount > 1
 
@@ -824,15 +829,12 @@ class UtilityCableElement(
             shockCooldown = (shockCooldown - time).coerceAtLeast(0.0)
             val absoluteTemperatureCelsius = thermalLoad.temperatureCelsius + getAmbientTemperatureCelsius()
             maybePublishTemperature(absoluteTemperatureCelsius)
-            if (absoluteTemperatureCelsius >= descriptor.material.meltingPointCelsius) {
-                meltConductor()
-                return
+            when (descriptor.heatDamage(absoluteTemperatureCelsius)) {
+                CableHeatDamage.CONDUCTOR -> return meltConductor()
+                CableHeatDamage.INSULATION -> return meltCable()
+                null -> Unit
             }
             if (descriptor.insulated && !descriptor.melted) {
-                if (absoluteTemperatureCelsius >= descriptor.meltTemperatureCelsius) {
-                    meltCable()
-                    return
-                }
                 val stress = insulationStressVoltage()
                 if (stress > descriptor.insulationVoltageRating) {
                     if (conductorLoads.size > 1) {

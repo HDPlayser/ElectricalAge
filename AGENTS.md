@@ -30,3 +30,5 @@ If you learn things about making the Gradle build work in the sandbox, document 
 * On Windows, if Temurin reports `PKIX path building failed` while downloading Gradle and Windows already trusts the connection, set `$env:JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStoreType=Windows-ROOT -Djavax.net.ssl.trustStore=NONE"` for the build process. This keeps certificate validation enabled.
 
 * When `./gradlew` fails inside the sandbox claiming it “Could not determine a usable wildcard IP”, rerun with `GRADLE_USER_HOME=$PWD/.gradle` and, if needed, request escalation—the build otherwise succeeds once it can write its cache and bind to an IP.
+
+* If compileTestKotlin reports unresolved references to existing top-level functions across unrelated packages after an incremental build, retry the offline build with "-Pkotlin.incremental=false" and --no-daemon. Quoting the entire property in PowerShell keeps the dot from splitting the argument. This restored test compilation without changing the Gradle configuration.

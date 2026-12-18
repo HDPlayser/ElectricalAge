@@ -627,9 +627,7 @@ class OneWayDcDcElement(
             val absoluteTemperatureCelsius = thermalLoad.temperatureCelsius + getAmbientTemperatureCelsius()
             maybePublishTemperature(absoluteTemperatureCelsius, utility)
 
-            if (absoluteTemperatureCelsius >= utility.material.meltingPointCelsius ||
-                utility.insulated && absoluteTemperatureCelsius >= utility.meltTemperatureCelsius
-            ) {
+            if (utility.heatDamage(absoluteTemperatureCelsius) != null) {
                 meltInsertedWire(utility)
             }
         }

@@ -773,6 +773,8 @@ Applies_immediately_in_singleplayer._Servers_use_their_own_settings.=Gilt im Ein
 Battery_capacity_multiplier=Faktor für Batteriekapazität
 Cable_and_component_explosions=Explosionen an Kabeln und Bauteilen
 Cable_capacity_multiplier=Faktor für Kabelbelastbarkeit
+Cable_conductors_can_melt=Kabelleiter können schmelzen
+Cable_insulation_can_burn_off=Kabelisolierungen können abbrennen
 Damage_from_mismatched_shaft_speeds=Schäden bei Drehzahlunterschieden
 Destruction_by_overcurrent=Zerstörung durch Überstrom
 Destruction_by_overheating=Zerstörung durch Überhitzung
@@ -1695,6 +1697,7 @@ Grid_DC-DC_Converter.name=Netz DC-DC-Wandler
 Grid_Switch.name=Netzschalter
 High_Power_Receiver_Antenna.name=Hochleistungs-Empfangsantenne
 High_Power_Transmitter_Antenna.name=Hochleistungs-Sendeantenne
+High_Voltage_Steam_Boiler.name=Hochspannungs-Dampfkessel
 Holiday_Candle.name=Feiertagskerze
 Isolation_Transformer.name=Isolation Transformer
 Joint.name=Gelenk
@@ -1711,6 +1714,7 @@ Low_Power_Receiver_Antenna.name=Niedrigleistungs-Empfangsantenne
 Low_Power_Transmitter_Antenna.name=Niedrigleistungs-Sendeantenne
 Medium_Power_Receiver_Antenna.name=Mittelleistungs-Empfangsantenne
 Medium_Power_Transmitter_Antenna.name=Mittelleistungs-Sendeantenne
+Medium_Voltage_Steam_Boiler.name=Mittelspannungs-Dampfkessel
 Nixie_Tube.name=Nixie-Röhre
 Old_480V_Arc_Furnace.name=480V Lichtbogenofen
 One-way_Boost/Buck_vDC/DC_Converter.name=One-way Boost/Buck vDC/DC Converter
@@ -2055,6 +2059,13 @@ This_DC/DC_uses_an_ideal_power_sink_and_source_to_move_power_in_one_direction.=T
 Transferred_power=Transferred power
 Use_a_Copper_Thermal_Cable_at_the_back_to_prevent_overheating_under_load.=Use a Copper Thermal Cable at the back to prevent overheating under load.
 Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal cable the output follows the fixed voltage.
+
+# src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
+Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Kupfer-Wärmeleitungen links und rechts können die Elektroheizung unterstützen oder ersetzen.
+Heater\:_%1$_at_%2$=Heizleistung: %1$ bei %2$
+Power_below,_water_at_the_lower_rear,_steam_on_top.=Strom von unten, Wasser hinten unten, Dampf nach oben.
+Steam=Dampf
+Water=Wasser
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=Kalt -> Heiß = verbraucht Wärme

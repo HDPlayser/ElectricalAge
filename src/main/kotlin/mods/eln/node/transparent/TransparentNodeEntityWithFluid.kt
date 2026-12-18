@@ -75,7 +75,7 @@ class TransparentNodeEntityWithFluid : TransparentNodeEntity(), IFluidHandler {
      * @param fluid
      */
     override fun canFill(from: ForgeDirection, fluid: Fluid): Boolean {
-        return false
+        return fluidHandler.canFill(from, fluid)
     }
 
     /**

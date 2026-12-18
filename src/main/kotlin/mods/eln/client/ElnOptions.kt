@@ -56,6 +56,8 @@ private fun options(): Map<String, Property> {
         return path to property
     }
     return linkedMapOf(
+        option("gameplay.hazards.conductorMelting", tr("Cable conductors can melt")),
+        option("gameplay.hazards.insulationBurnout", tr("Cable insulation can burn off")),
         option("gameplay.hazards.cableExplosions", tr("Cable and component explosions")),
         option("gameplay.hazards.shaftExplosions", tr("Shaft, crank and turbine explosions")),
         option("gameplay.hazards.explosionsEnabled", tr("Other machine explosions")),

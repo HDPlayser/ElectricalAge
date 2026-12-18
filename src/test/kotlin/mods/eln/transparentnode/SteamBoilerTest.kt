@@ -1,0 +1,29 @@
+package mods.eln.transparentnode
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SteamBoilerTest {
+    @Test fun thermalInputOffsetsElectricityAndInterlocksStopHeating() {
+        assertEquals(2000.0, heaterDemand(2000.0, -40.0, 1, 1000))
+        assertEquals(1000.0, heaterDemand(2000.0, 980.0, 1, 1000))
+        assertEquals(0.0, heaterDemand(5000.0, 5000.0, 1, 1000))
+        assertEquals(0.0, heaterDemand(2000.0, 0.0, 0, 1000))
+        assertEquals(0.0, heaterDemand(5000.0, 0.0, 1, 999))
+    }
+
+    @Test fun requiresSensibleAndLatentHeat() {
+        assertEquals(2591.4, BOILING_ENERGY, 0.00001)
+        assertEquals(0, batches(-1.0, 1, 1000))
+        assertEquals(0, batches(2257.0, 1, 1000))
+        assertEquals(1, batches(2591.4, 1, 1000))
+    }
+
+    @Test fun respectsBothTanksAndWholeBatches() {
+        val heat = 4 * BOILING_ENERGY
+        assertEquals(0, batches(heat, 0, 4000))
+        assertEquals(0, batches(heat, 4, 999))
+        assertEquals(2, batches(heat, 2, 4000))
+        assertEquals(3, batches(heat, 4, 3999))
+    }
+}

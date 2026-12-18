@@ -413,6 +413,7 @@ public class Eln {
         GameRegistry.registerBlock(arcMetalBlock, ArcMetalItemBlock.class, "Eln.arc_metal_block");
         TileEntity.addMapping(TransparentNodeEntity.class, "TransparentNodeEntity");
         TileEntity.addMapping(TransparentNodeEntityWithFluid.class, "TransparentNodeEntityWF");
+        TileEntity.addMapping(mods.eln.transparentnode.SteamOutlet.class, "eln.SteamOutlet");
         TileEntity.addMapping(SixNodeEntity.class, "SixNodeEntity");
         TileEntity.addMapping(LightBlockEntity.class, "LightBlockEntity");
 
@@ -531,6 +532,7 @@ public class Eln {
 
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
+        mods.eln.transparentnode.SteamBoilerKt.ensureSteamFluid();
         serverEventListener = new ServerEventListener();
     }
 

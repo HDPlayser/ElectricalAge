@@ -731,6 +731,13 @@ object CraftingRecipes {
                         "Block"
             ), 'm', findItemStack("Advanced Electrical Motor"), 'E', findItemStack("Very High Voltage Cable")
         )
+        fun boiler(name: String, cable: String, machine: String) {
+            addRecipe(findItemStack(name), "IPI", "TBT", "ICI",
+                'I', firstExistingOre("ingotSteel", "ingotIron"), 'P', findItemStack("Copper Cable"),
+                'T', findItemStack("Copper Thermal Cable"), 'B', findItemStack(machine), 'C', findItemStack(cable))
+        }
+        boiler("Medium Voltage Steam Boiler", "Medium Voltage Cable", "Machine Block")
+        boiler("High Voltage Steam Boiler", "High Voltage Cable", "Advanced Machine Block")
         addRecipe(
             findItemStack("Steam Turbine"), " a ", "aAa", " M ", 'a', firstExistingOre(
                 "ingotAluminum",

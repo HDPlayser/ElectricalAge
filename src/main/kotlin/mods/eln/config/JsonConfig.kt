@@ -96,6 +96,8 @@ class JsonConfig @JvmOverloads constructor(
         spec(path = "ui.audio.maxSoundDistance", defaultValue = 16.0, comment = "Lower this if you hear clipping in dense generator rooms."),
         spec(path = "ui.audio.soundChannels", defaultValue = 200, comment = "Override the number of sound channels. Use -1 for the Minecraft default."),
         spec(path = "gameplay.hazards.explosionsEnabled", defaultValue = false, comment = "Explosions for other machine failures."),
+        spec(path = "gameplay.hazards.conductorMelting", defaultValue = true, comment = "Allow overheated cable conductors to melt."),
+        spec(path = "gameplay.hazards.insulationBurnout", defaultValue = true, comment = "Allow cable and winding insulation to burn off."),
         spec(path = "gameplay.hazards.cableExplosions", defaultValue = false, comment = "Explosions for cables and small electrical components."),
         spec(path = "gameplay.hazards.shaftExplosions", defaultValue = false, comment = "Explosions for shafts, cranks, turbines and connected rotating machines."),
         spec(path = "simulation.watchdog.destruction.shaftMismatch", defaultValue = true, comment = "Destroy the joining part when shaft speeds differ too much."),

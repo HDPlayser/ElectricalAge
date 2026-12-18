@@ -741,6 +741,11 @@ object TransparentNodeRegistration {
             ).applyLargeMachineLayout()
             transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
+
+        transparentNodeItem.addDescriptor(29 + (id shl 6), mods.eln.transparentnode.SteamBoilerDescriptor(
+            TR_NAME(I18N.Type.NONE, "Medium Voltage Steam Boiler"), Eln.MVU, instance.MVP(), instance.meduimVoltageCableDescriptor))
+        transparentNodeItem.addDescriptor(30 + (id shl 6), mods.eln.transparentnode.SteamBoilerDescriptor(
+            TR_NAME(I18N.Type.NONE, "High Voltage Steam Boiler"), Eln.HVU, instance.HVP(), instance.highVoltageCableDescriptor))
     }
 
     private fun registerElectricalFurnace(id: Int) {

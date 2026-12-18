@@ -235,9 +235,7 @@ internal class DcDcWindingThermalProcess(
         val absoluteTemperatureCelsius = thermalLoad.temperatureCelsius + owner.getAmbientTemperatureCelsius()
         maybePublishTemperature(absoluteTemperatureCelsius, utility)
 
-        if (absoluteTemperatureCelsius >= utility.material.meltingPointCelsius ||
-            utility.insulated && absoluteTemperatureCelsius >= utility.meltTemperatureCelsius
-        ) {
+        if (utility.heatDamage(absoluteTemperatureCelsius) != null) {
             meltInsertedWire(utility)
         }
     }
@@ -274,6 +272,7 @@ internal class DcDcWindingThermalProcess(
 internal fun meltDcDcWindingIfOverCurrent(inventory: IInventory, slot: Int, current: Double): Boolean {
     val stack = inventory.getStackInSlot(slot) ?: return false
     val descriptor = dcDcWinding(stack)?.descriptor as? UtilityCableDescriptor ?: return false
+    if (!mods.eln.Eln.config.getBooleanOrElse("gameplay.hazards.insulationBurnout", true)) return false
     val limit = dcDcWindingMeltCurrent(stack)
     if (abs(current) <= limit) return false
 

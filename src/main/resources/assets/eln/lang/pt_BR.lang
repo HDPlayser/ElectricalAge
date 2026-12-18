@@ -773,6 +773,8 @@ Applies_immediately_in_singleplayer._Servers_use_their_own_settings.=Applies imm
 Battery_capacity_multiplier=Battery capacity multiplier
 Cable_and_component_explosions=Cable and component explosions
 Cable_capacity_multiplier=Cable capacity multiplier
+Cable_conductors_can_melt=Cable conductors can melt
+Cable_insulation_can_burn_off=Cable insulation can burn off
 Damage_from_mismatched_shaft_speeds=Damage from mismatched shaft speeds
 Destruction_by_overcurrent=Destruction by overcurrent
 Destruction_by_overheating=Destruction by overheating
@@ -1695,6 +1697,7 @@ Grid_DC-DC_Converter.name=Conversor CC-CC de Rede
 Grid_Switch.name=Chave de Rede
 High_Power_Receiver_Antenna.name=Antena Receptora de Alta Potência
 High_Power_Transmitter_Antenna.name=Antena Transmissora de Alta Potência
+High_Voltage_Steam_Boiler.name=High Voltage Steam Boiler
 Holiday_Candle.name=Vela Festiva
 Isolation_Transformer.name=Isolation Transformer
 Joint.name=Junta
@@ -1711,6 +1714,7 @@ Low_Power_Receiver_Antenna.name=Antena Receptora de Baixa Potência
 Low_Power_Transmitter_Antenna.name=Antena Transmissora de Baixa Potência
 Medium_Power_Receiver_Antenna.name=Antena Receptora de Média Potência
 Medium_Power_Transmitter_Antenna.name=Antena Transmissora de Média Potência
+Medium_Voltage_Steam_Boiler.name=Medium Voltage Steam Boiler
 Nixie_Tube.name=Tubo Nixie
 Old_480V_Arc_Furnace.name=Forno a Arco 480V Antigo
 One-way_Boost/Buck_vDC/DC_Converter.name=One-way Boost/Buck vDC/DC Converter
@@ -2055,6 +2059,13 @@ This_DC/DC_uses_an_ideal_power_sink_and_source_to_move_power_in_one_direction.=T
 Transferred_power=Transferred power
 Use_a_Copper_Thermal_Cable_at_the_back_to_prevent_overheating_under_load.=Use a Copper Thermal Cable at the back to prevent overheating under load.
 Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal cable the output follows the fixed voltage.
+
+# src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
+Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Copper thermal cables on either side can supplement or replace electricity.
+Heater\:_%1$_at_%2$=Heater: %1$ at %2$
+Power_below,_water_at_the_lower_rear,_steam_on_top.=Power below, water at the lower rear, steam on top.
+Steam=Steam
+Water=Water
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=Frio -> Quente = consome calor
