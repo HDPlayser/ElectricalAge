@@ -1908,6 +1908,12 @@ object SixNodeRegistration {
             val desc = MqttSignalControllerDescriptor(name, Eln.obj.getObj("MqttSignalController"))
             Eln.sixNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
+        run {
+            subId = 6
+            name = I18N.TR_NAME(I18N.Type.NONE, "Advanced PLC Unit")
+            val desc = mods.eln.sixnode.plc.PlcDescriptor(name, Eln.obj.getObj("PLC"))
+            Eln.sixNodeItem.addDescriptor(subId + (id shl 6), desc)
+        }
     }
 
     private fun registerWirelessSignal(id: Int) {

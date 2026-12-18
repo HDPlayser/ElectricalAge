@@ -19,4 +19,8 @@ If you learn things about making the Gradle build work in the sandbox, document 
 
 # Sandbox
 
+* With a project-local Gradle home, CoFHCore may fail during `runClient` with "Failed to select mappings directory". Set `mappingDir=../../.gradle/caches/minecraft/de/oceanlabs/mcp/mcp_stable/12` in `run/client/config/CodeChickenLib.cfg` after the build generates joined.srg, methods.csv and fields.csv.
+
+* On Windows, if Temurin reports `PKIX path building failed` while downloading Gradle and Windows already trusts the connection, set `$env:JAVA_TOOL_OPTIONS="-Djavax.net.ssl.trustStoreType=Windows-ROOT -Djavax.net.ssl.trustStore=NONE"` for the build process. This keeps certificate validation enabled.
+
 * When `./gradlew` fails inside the sandbox claiming it “Could not determine a usable wildcard IP”, rerun with `GRADLE_USER_HOME=$PWD/.gradle` and, if needed, request escalation—the build otherwise succeeds once it can write its cache and bind to an IP.

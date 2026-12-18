@@ -39,6 +39,7 @@ public class ClientProxy extends CommonProxy {
         Eln.clientKeyHandler = new ClientKeyHandler();
         FMLCommonHandler.instance().bus().register(Eln.clientKeyHandler);
         MinecraftForge.EVENT_BUS.register(new TutorialSignOverlay());
+        MinecraftForge.EVENT_BUS.register(ElnOptionsButton.INSTANCE);
         uuidManager = new UuidManager();
         soundClientEventListener = new SoundClientEventListener(uuidManager);
 

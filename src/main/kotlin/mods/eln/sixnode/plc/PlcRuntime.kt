@@ -1,0 +1,51 @@
+package mods.eln.sixnode.plc
+
+import java.util.concurrent.*
+
+/** One producer (server), at most one consumer per PLC. Replacement discards the entire old mailbox. */
+internal class PlcRuntime(private val program: PlcProgram, private val executor: Executor = pool) {
+    private val pending = ArrayBlockingQueue<DoubleArray>(32)
+    private val ready = ArrayBlockingQueue<DoubleArray>(32)
+    private var running = false
+    @Volatile var failed = false
+        private set
+    private var window = DoubleArray(CHANNELS) { Double.NaN }
+
+    @Synchronized
+    fun tick(inputs: DoubleArray): DoubleArray {
+        if (!failed) {
+            ready.poll()?.let { window = it }
+            if (!pending.offer(inputs.copyOf())) failed = true
+            else if (!running) {
+                running = true
+                try {
+                    executor.execute(::drain)
+                } catch (_: RejectedExecutionException) {
+                    failed = true
+                }
+            }
+        }
+        if (failed) window = DoubleArray(CHANNELS) { Double.NaN }
+        return window
+    }
+
+    private fun drain() {
+        try {
+            while (!failed) {
+                val frame = synchronized(this) {
+                    pending.poll() ?: run { running = false; return }
+                }
+                if (!ready.offer(program.scan(frame))) failed = true
+            }
+        } catch (_: RuntimeException) {
+            failed = true
+        }
+    }
+
+    companion object {
+        private val workers = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        private val pool = ThreadPoolExecutor(workers, workers, 30, TimeUnit.SECONDS,
+            ArrayBlockingQueue(1024), ThreadFactory { r -> Thread(r, "Eln PLC").apply { isDaemon = true } })
+            .apply { allowCoreThreadTimeOut(true) }
+    }
+}

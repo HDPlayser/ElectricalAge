@@ -95,7 +95,10 @@ class JsonConfig @JvmOverloads constructor(
         spec(path = "debug.logging.simSnapshot", defaultValue = false, comment = "Enable circuit snapshot logging. Requires debug.logging.enabled."),
         spec(path = "ui.audio.maxSoundDistance", defaultValue = 16.0, comment = "Lower this if you hear clipping in dense generator rooms."),
         spec(path = "ui.audio.soundChannels", defaultValue = 200, comment = "Override the number of sound channels. Use -1 for the Minecraft default."),
-        spec(path = "gameplay.hazards.explosionsEnabled", defaultValue = false, comment = "Make explosions a bit bigger."),
+        spec(path = "gameplay.hazards.explosionsEnabled", defaultValue = false, comment = "Explosions for other machine failures."),
+        spec(path = "gameplay.hazards.cableExplosions", defaultValue = false, comment = "Explosions for cables and small electrical components."),
+        spec(path = "gameplay.hazards.shaftExplosions", defaultValue = false, comment = "Explosions for shafts, cranks, turbines and connected rotating machines."),
+        spec(path = "simulation.watchdog.destruction.shaftMismatch", defaultValue = true, comment = "Destroy the joining part when shaft speeds differ too much."),
         spec(path = "gameplay.seasonal.enableFestiveItems", defaultValue = true, comment = "Set false to disable festive items."),
         spec(path = "gameplay.crafting.verticalIronCableCrafting", defaultValue = false, comment = "Craft iron cables with vertical ingots instead of horizontal ones."),
         spec(path = "gameplay.cables.creativeFreeLength", defaultValue = true, comment = "When enabled, creative players do not consume utility cable length when placing cables or connecting poles."),
@@ -199,6 +202,8 @@ class JsonConfig @JvmOverloads constructor(
         values.clear()
         runtimeValues.clear()
         populateDefaults()
+        values.remove("gameplay.hazards.cableExplosions")
+        values.remove("gameplay.hazards.shaftExplosions")
 
         when {
             jsonFile.exists() -> {
@@ -212,6 +217,7 @@ class JsonConfig @JvmOverloads constructor(
             }
             legacyCfgFile.exists() -> {
                 loadFromLegacyCfg()
+                inheritExplosionSettings()
                 save()
                 archiveLegacyCfg()
                 return
@@ -220,6 +226,8 @@ class JsonConfig @JvmOverloads constructor(
 
         populateDefaults()
     }
+
+    fun defaultFor(path: String): Any = specs.first { it.path.joinToString(".") == path }.defaultValue
 
     fun save() {
         populateDefaults()
@@ -691,11 +699,20 @@ class JsonConfig @JvmOverloads constructor(
         }
     }
 
+    // Older configurations used one switch for all three types of failure.
+    private fun inheritExplosionSettings() {
+        if (!includeDefaultSpecs) return
+        val enabled = getBooleanOrElse("gameplay.hazards.explosionsEnabled", false)
+        values.putIfAbsent("gameplay.hazards.cableExplosions", enabled)
+        values.putIfAbsent("gameplay.hazards.shaftExplosions", enabled)
+    }
+
     private fun loadFromJson() {
         FileReader(jsonFile).use { reader ->
             val rootElement = JsonParser().parse(reader)
             if (!rootElement.isJsonObject) return
             flattenJson(rootElement.asJsonObject, emptyList())
+            inheritExplosionSettings()
         }
     }
 

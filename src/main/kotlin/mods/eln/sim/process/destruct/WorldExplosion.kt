@@ -14,6 +14,7 @@ class WorldExplosion : IDestructible {
     private var origin: Any
     var coordinate: Coordinate
     private var strength = 0f
+    private var cable = false
     var type: String = ""
 
     constructor(e: ShaftElement) {
@@ -41,17 +42,26 @@ class WorldExplosion : IDestructible {
     }
 
     fun cableExplosion(): WorldExplosion {
+        cable = true
         strength = 1.5f
         return this
     }
 
     fun machineExplosion(): WorldExplosion {
+        cable = false
         strength = 3f
         return this
     }
 
     override fun destructImpl() {
-        if (Eln.config.getBooleanOrElse("gameplay.hazards.explosionsEnabled", false)) coordinate.world().createExplosion(
+        val setting = when (origin) {
+            is ShaftElement,
+            is mods.eln.transparentnode.turbine.TurbineElement,
+            is mods.eln.transparentnode.windturbine.WindTurbineElement,
+            is mods.eln.transparentnode.waterturbine.WaterTurbineElement -> "gameplay.hazards.shaftExplosions"
+            else -> if (cable) "gameplay.hazards.cableExplosions" else "gameplay.hazards.explosionsEnabled"
+        }
+        if (Eln.config.getBooleanOrElse(setting, false)) coordinate.world().createExplosion(
             null as Entity?,
             coordinate.x.toDouble(),
             coordinate.y.toDouble(),

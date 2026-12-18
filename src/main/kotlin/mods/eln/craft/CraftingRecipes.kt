@@ -2389,6 +2389,8 @@ object CraftingRecipes {
     }
 
     private fun recipeElectricalGate() {
+        addShapelessRecipe(findItemStack("Advanced PLC Unit"), findItemStack("Signal Processor"),
+            findItemStack("Signal Bus Cable"), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))
         addShapelessRecipe(findItemStack("Electrical Timer"), ItemStack(Items.repeater), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))
         addRecipe(
             Eln.findItemStack("Signal Processor", 1), "IcI", "cCc", "IcI", 'I', ItemStack(Items.iron_ingot),

@@ -1,0 +1,233 @@
+package mods.eln.sixnode.plc
+
+import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
+import kotlin.math.abs
+
+internal const val SOURCE_LIMIT = 4096
+internal const val CHANNELS = 64
+internal class PlcError(val line: Int) : IllegalArgumentException()
+
+private typealias Expr = PlcState.() -> Double
+private typealias Action = PlcState.() -> Unit
+private fun Boolean.number() = if (this) 1.0 else 0.0
+
+/** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
+private class PlcState {
+    var tick = 0L
+    var inputs = DoubleArray(CHANNELS)
+    val outputs = DoubleArray(CHANNELS) { Double.NaN }
+    val variables = mutableMapOf<String, Double>()
+    val reads = linkedSetOf<Int>()
+    var value = 0.0
+    var previous = 0.0
+}
+
+internal class PlcProgram(source: String) {
+    private val state = PlcState()
+    private val handlers = mutableListOf<Action>()
+    private val timers = mutableListOf<Action>()
+    private val onRead = Array(CHANNELS) { mutableListOf<Action>() }
+    private val tokens = Regex("""//[^\n]*|\w+|==|!=|>=|<=|&&|\|\||\S""")
+        .findAll(source.also { if (it.length > SOURCE_LIMIT) throw PlcError(1) })
+        .filterNot { it.value.startsWith("//") }.toList()
+    private var pos = 0
+    private fun peek() = tokens.getOrNull(pos)?.value
+    private fun fail(): Nothing = throw PlcError(1 + sourceText.take(tokens.getOrNull(pos)?.range?.first ?: sourceText.length).count { it == '\n' })
+    private val sourceText = source
+    private fun next() = peek()?.also { pos++ } ?: fail()
+    private fun take(s: String) = (peek() == s).also { if (it) pos++ }
+    private fun expect(s: String) { if (!take(s)) fail() }
+    private fun port(): Int {
+        val p = next()
+        if (p.length != 1 || p[0] !in 'A'..'D') fail()
+        val color = if (take(".")) {
+            val name = next()
+            // BrushDescriptor uses dye damage, the reverse of the public wool color IDs.
+            15 - (SignalBusChannel.values().firstOrNull { it.name.equals(name, true) }?.id ?: fail())
+        } else 0
+        return (p[0] - 'A') * 16 + color
+    }
+
+    init {
+        while (peek() != null) {
+            when (val event = next()) {
+                "start", "tick" -> {
+                    val body = block(0)
+                    handlers.add { if (event == "tick" || tick == 1L) body() }
+                }
+                "after", "every" -> {
+                    expect("(")
+                    val delay = next().toLongOrNull()?.takeIf { it > 0 } ?: fail()
+                    expect(")")
+                    val body = block(0)
+                    handlers.add { if (if (event == "after") tick == delay else tick % delay == 0L) body() }
+                }
+                "onChange", "onRead" -> {
+                    expect("(")
+                    val channel = port()
+                    expect(")")
+                    val body = block(0)
+                    if (event == "onRead") onRead[channel].add(body)
+                    else {
+                        var last = 0.0
+                        handlers.add {
+                            val current = inputs[channel]
+                            if (tick == 1L || abs(current - last) >= 1e-6) {
+                                previous = last
+                                value = current
+                                last = current
+                                body()
+                                previous = 0.0
+                                value = 0.0
+                            }
+                        }
+                    }
+                }
+                else -> fail()
+            }
+        }
+    }
+
+    fun scan(snapshot: DoubleArray): DoubleArray = with(state) {
+        inputs = snapshot
+        tick++
+        reads.clear()
+        timers.forEach { it() }
+        handlers.forEach { it() }
+        // Each read dispatches once per channel/scan, including cyclic read dependencies.
+        val dispatched = mutableSetOf<Int>()
+        while (true) {
+            val channel = reads.firstOrNull { it !in dispatched } ?: break
+            dispatched.add(channel)
+            value = inputs[channel]
+            onRead[channel].forEach { it() }
+        }
+        value = 0.0
+        outputs.copyOf()
+    }
+
+    private fun block(depth: Int): Action {
+        if (depth > 16) fail()
+        expect("{")
+        val statements = mutableListOf<Action>()
+        while (!take("}")) {
+            when (val name = next()) {
+                "after" -> {
+                    expect("(")
+                    val delay = next().toIntOrNull()?.takeIf { it > 0 } ?: fail()
+                    expect(")")
+                    val body = block(depth + 1)
+                    var due = 0L
+                    statements.add { due = tick + delay }
+                    timers.add { if (tick == due) body() }
+                    continue
+                }
+                "if" -> {
+                    expect("(")
+                    val condition = expression()
+                    expect(")")
+                    val yes = block(depth + 1)
+                    val no: Action = if (take("else")) block(depth + 1) else ({})
+                    statements.add { if (condition() != 0.0) yes() else no() }
+                    continue
+                }
+                "analog", "digital", "release", "read" -> {
+                    expect("(")
+                    val channel = port()
+                    when (name) {
+                        "release" -> statements.add { outputs[channel] = Double.NaN }
+                        "read" -> statements.add { reads.add(channel) }
+                        else -> {
+                            expect(",")
+                            val expr = expression()
+                            statements.add {
+                                val x = expr()
+                                outputs[channel] = if (name == "analog") x.coerceIn(0.0, 1.0) else (x >= 0.5).number()
+                            }
+                        }
+                    }
+                    expect(")")
+                }
+                else -> {
+                    val variable = if (name == "let") next() else name
+                    if (!variable.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) ||
+                        variable in listOf("true","false","value","previous","ticks","read","let","if","digital","analog","release")) fail()
+                    if (name == "let") state.variables[variable] = 0.0
+                    if (variable !in state.variables) fail()
+                    expect("=")
+                    val expr = expression()
+                    statements.add { variables[variable] = expr() }
+                }
+            }
+            expect(";")
+        }
+        return { statements.forEach { it() } }
+    }
+
+    private fun expression(min: Int = 1, depth: Int = 0, begin: Int = pos): Expr {
+        if (depth > 32 || pos - begin > 128) fail()
+        val token = next()
+        var left: Expr = when (token) {
+            "(" -> expression(1, depth + 1, begin).also { expect(")") }
+            "!", "-" -> {
+                val arg = expression(7, depth + 1, begin)
+                val unary: Expr = { if (token == "!") (arg() == 0.0).number() else -arg() }
+                unary
+            }
+            "read" -> {
+                expect("(")
+                val channel = port()
+                expect(")")
+                val input: Expr = { reads.add(channel); inputs[channel] }
+                input
+            }
+            "true" -> { -> 1.0 }
+            "false" -> { -> 0.0 }
+            "value" -> { -> value }
+            "previous" -> { -> previous }
+            "ticks" -> { -> tick.toDouble() }
+            in state.variables -> { -> variables.getValue(token) }
+            else -> {
+                val literal = if (take(".")) token + "." + next() else token
+                val number = literal.toDoubleOrNull()?.takeIf { it.isFinite() } ?: fail()
+                val constant: Expr = { number }
+                constant
+            }
+        }
+        while (true) {
+            val op = peek() ?: break
+            val rank = operators[op] ?: break
+            if (rank < min) break
+            pos++
+            val lhs = left
+            val rhs = expression(rank + 1, depth + 1, begin)
+            left = {
+                val a = lhs()
+                val result = when (op) {
+                    "&&" -> (a != 0.0 && rhs() != 0.0).number()
+                    "||" -> (a != 0.0 || rhs() != 0.0).number()
+                    "+" -> a + rhs()
+                    "-" -> a - rhs()
+                    "*" -> a * rhs()
+                    "/" -> a / rhs()
+                    "%" -> a % rhs()
+                    ">" -> (a > rhs()).number()
+                    "<" -> (a < rhs()).number()
+                    ">=" -> (a >= rhs()).number()
+                    "<=" -> (a <= rhs()).number()
+                    "==" -> (a == rhs()).number()
+                    else -> (a != rhs()).number()
+                }
+                if (!result.isFinite()) throw ArithmeticException()
+                result
+            }
+        }
+        return left
+    }
+
+    companion object {
+        private val operators = listOf(listOf("||"), listOf("&&"), listOf("==","!="),
+            listOf("<",">","<=",">="), listOf("+","-"), listOf("*","/","%"))
+            .flatMapIndexed { index, group -> group.map { it to index + 1 } }.toMap()
+    }
+}

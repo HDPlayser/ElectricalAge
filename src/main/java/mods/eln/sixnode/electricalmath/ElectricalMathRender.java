@@ -57,15 +57,19 @@ public class ElectricalMathRender extends SixNodeElementRender {
     public void publishUnserialize(DataInputStream stream) {
         super.publishUnserialize(stream);
         try {
+            readProcessorState(stream);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    protected void readProcessorState(DataInputStream stream) throws IOException {
             expression = stream.readUTF();
             redstoneRequired = stream.readInt();
             equationIsValid = stream.readBoolean();
             beepActive = stream.readBoolean();
             beepPitch = stream.readFloat();
             beepVolume = stream.readFloat();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
     }
 
     @Override

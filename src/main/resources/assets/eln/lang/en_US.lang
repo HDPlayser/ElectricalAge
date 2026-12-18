@@ -77,7 +77,6 @@ Measured_temperature\ncorresponding\nto_0%_output=Measured temperature\ncorrespo
 Measured_temperature\ncorresponding\nto_100%_output=Measured temperature\ncorresponding\nto 100% output
 Measured_value\ncorresponding\nto_0%_output=Measured value\ncorresponding\nto 0% output
 Measured_value\ncorresponding\nto_100%_output=Measured value\ncorresponding\nto 100% output
-Melted=Melted
 Melted_%1$_requires_replacement=Melted %1$ requires replacement
 Mode=Mode
 Needs_%1$_Winding=Needs %1$ Winding
@@ -102,6 +101,7 @@ ON=ON
 Off=Off
 On=On
 Open=Open
+Operational=Operational
 Output=Output
 Output_voltage=Output voltage
 P\:_%1$_S\:_%2$=P: %1$ S: %2$
@@ -209,6 +209,8 @@ Useful_to_prevent_over-voltage\nof_Batteries=Useful to prevent over-voltage\nof 
 # src/main/java/mods/eln/item/SolarTrackerDescriptor.java
 Solar_panel_upgrade=Solar panel upgrade
 
+# src/main/java/mods/eln/item/regulator/RegulatorSlot.java
+
 # src/main/java/mods/eln/sixnode/TreeResinCollector/TreeResinCollectorDescriptor.java
 Produces_Tree_Resin_over\ntime_when_put_on_a_tree.=Produces Tree Resin over\ntime when put on a tree.
 This_block_can_only_be_placed_on_the_side_of_a_tree!=This block can only be placed on the side of a tree!
@@ -225,6 +227,8 @@ __*_It_exposes_a_nominal_mains_class_instead_of_wall-plug_details=  * It exposes
 
 # src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerElement.java
 Charge_Current=Charge Current
+
+# src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerGui.java
 
 # src/main/java/mods/eln/sixnode/diode/DiodeDescriptor.java
 Electrical_current_can_only\nflow_through_the_diode\nfrom_anode_to_cathode=Electrical current can only\nflow through the diode\nfrom anode to cathode
@@ -301,6 +305,10 @@ Displays_signal_value.=Displays signal value.
 Max=Max
 Min=Min
 
+# src/main/java/mods/eln/sixnode/electricaldigitaldisplay/ElectricalDigitalDisplayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorDescriptor.java
 Output_voltage_increases\nif_entities_are_moving_around.=Output voltage increases\nif entities are moving around.
 
@@ -331,6 +339,8 @@ Provides_an_electrical_voltage\nwhich_is_proportional_to\nthe_intensity_of_dayli
 # src/main/java/mods/eln/sixnode/electricallightsensor/ElectricalLightSensorElement.java
 Light_level=Light level
 
+# src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathDescriptor.java
 Applicable_boolean_operators\:=Applicable boolean operators:
 Applicable_functions\:=Applicable functions:
@@ -352,6 +362,8 @@ Waiting_for_completion...=Waiting for completion...
 # src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputDescriptor.java
 Converts_Redstone_signal\nto_an_electrical_voltage.=Converts Redstone signal\nto an electrical voltage.
 
+# src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputElement.java
+
 # src/main/java/mods/eln/sixnode/electricalredstoneoutput/ElectricalRedstoneOutputDescriptor.java
 Converts_electrical_voltage\ninto_a_Redstone_signal.=Converts electrical voltage\ninto a Redstone signal.
 
@@ -365,6 +377,8 @@ Control_voltage\:_%1$V=Control voltage: %1$V
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayElement.java
 
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorContainer.java
 
 # src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorDescriptor.java
 Can_measure_Voltage/Power/Current=Can measure Voltage/Power/Current
@@ -388,8 +402,6 @@ Provides_an_ideal_voltage_source\nwithout_energy_or_power_limitation.=Provides a
 Can_break_an_electrical_circuit\ninterrupting_the_current.=Can break an electrical circuit\ninterrupting the current.
 Current_rating\:_%1$A=Current rating: %1$A
 Voltage_rating\:_%1$V=Voltage rating: %1$V
-
-# src/main/java/mods/eln/sixnode/electricalswitch/ElectricalSwitchElement.java
 
 # src/main/java/mods/eln/sixnode/electricaltimeout/ElectricalTimeoutDescriptor.java
 Upon_application_of_a_high_signal,\nthe_timer_maintains_the_output_high_for\na_configurable_interval._Can_be_re-triggered.=Upon application of a high signal,\nthe timer maintains the output high for\na configurable interval. Can be re-triggered.
@@ -439,8 +451,6 @@ You_can_set_an_initial\namount_of_available_energy.\nWhen_the_counter_arrives_at
 is_off=is off
 is_on=is on
 value_in_kJ=value in kJ
-
-# src/main/java/mods/eln/sixnode/groundcable/GroundCableContainer.java
 
 # src/main/java/mods/eln/sixnode/groundcable/GroundCableDescriptor.java
 Acts_as_a_ground_reference.=Acts as a ground reference.
@@ -538,9 +548,9 @@ Repeats_all_wireless_signals_in_range=Repeats all wireless signals in range
 It_should_require_power_to_receive_and_propagate_the_signal_realistically=It should require power to receive and propagate the signal realistically
 Receive_signal_voltage_on_selected_wireless_signal_channel=Receive signal voltage on selected wireless signal channel
 
-# src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxElement.java
-
 # src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxGui.java
+
+# src/main/java/mods/eln/sixnode/wirelesssignal/source/WirelessSignalSourceDescriptor.java
 
 # src/main/java/mods/eln/sixnode/wirelesssignal/tx/WirelessSignalTxDescriptor.java
 Sends_signal_voltage_on_selected_wireless_signal_channel=Sends signal voltage on selected wireless signal channel
@@ -597,8 +607,6 @@ Actual\:_%1$=Actual: %1$
 Auto_shutdown=Auto shutdown
 Manual_shutdown=Manual shutdown
 Set_point\:_%1$=Set point: %1$
-
-# src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineContainer.java
 
 # src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineDescriptor.java
 Cost=Cost
@@ -682,8 +690,6 @@ Temperature_difference\:_%1$°C=Temperature difference: %1$°C
 # src/main/java/mods/eln/transparentnode/turbine/TurbineElement.java
 Nominal=Nominal
 
-# src/main/java/mods/eln/transparentnode/turret/TurretContainer.java
-
 # src/main/java/mods/eln/transparentnode/turret/TurretDescriptor.java
 CAUTION\:_Cables_can_get_quite_hot!=CAUTION: Cables can get quite hot!
 Laser_charge_power\:_%1$W...%2$kW=Laser charge power: %1$W...%2$kW
@@ -761,6 +767,31 @@ achievement.open_guide.desc=Open the wiki guide
 # src/main/kotlin/mods/eln/block/ArcClayBlock.kt
 tile.arc_clay_block.name=Arc Clay Block
 tile.arc_metal_block.name=Arc Metal Block
+
+# src/main/kotlin/mods/eln/client/ElnOptions.kt
+Battery_capacity_multiplier=Battery capacity multiplier
+Cable_and_component_explosions=Cable and component explosions
+Cable_capacity_multiplier=Cable capacity multiplier
+Damage_from_mismatched_shaft_speeds=Damage from mismatched shaft speeds
+Destruction_by_overcurrent=Destruction by overcurrent
+Destruction_by_overheating=Destruction by overheating
+Destruction_by_overvoltage=Destruction by overvoltage
+Direct_pole_placement=Direct pole placement
+EU_per_watt=EU per watt
+Electrical_Age=Electrical Age
+Free_cables_in_creative_mode=Free cables in creative mode
+Fuel_generator_output_multiplier=Fuel generator output multiplier
+Heat_turbine_output_multiplier=Heat turbine output multiplier
+OpenComputers_energy_per_watt=OpenComputers energy per watt
+Other_machine_explosions=Other machine explosions
+RF_per_watt=RF per watt
+Resistor_heat_damage=Resistor heat damage
+Restart_Minecraft_to_apply_all_changes._Server_settings_take_priority.=Restart Minecraft to apply all changes. Server settings take priority.
+Shaft,_crank_and_turbine_explosions=Shaft, crank and turbine explosions
+Shaft_overspeed_damage=Shaft overspeed damage
+Solar_panel_output_multiplier=Solar panel output multiplier
+Water_turbine_output_multiplier=Water turbine output multiplier
+Wind_turbine_output_multiplier=Wind turbine output multiplier
 
 # src/main/kotlin/mods/eln/craft/CraftingRecipes.kt
 entity.EAReplicator.name=Replicator
@@ -934,8 +965,6 @@ Stored_Energy\:_%1$J_(%2$%)=Stored Energy: %1$J (%2$%)
 
 # src/main/kotlin/mods/eln/item/electricalitem/ElectricalPickaxe.kt
 Opens_holes._Right-click_to_open_smaller_holes.=Opens holes. Right-click to open smaller holes.
-
-# src/main/kotlin/mods/eln/item/electricalitem/PortableOreScannerItem.kt
 
 # src/main/kotlin/mods/eln/item/lampitem/LampDescriptor.kt
 Current_lifetime\:_%1$h=Current lifetime: %1$h
@@ -1266,6 +1295,7 @@ tile.eln.EnergyConverter.name=Energy Exporter
 60A_Electrical_Breaker.name=60A Electrical Breaker
 AND_Chip.name=AND Chip
 Advanced_Energy_Meter.name=Advanced Energy Meter
+Advanced_PLC_Unit.name=Advanced PLC Unit
 Aluminum_1/0_AWG_Cable_1000V.name=Aluminum 1/0 AWG Cable 1000V
 Aluminum_1/0_AWG_Cable_Bare.name=Aluminum 1/0 AWG Cable Bare
 Aluminum_1/0_AWG_Cable_Melted.name=Aluminum 1/0 AWG Cable Melted
@@ -1933,6 +1963,18 @@ Read_-_publish_voltage_only=Read - publish voltage only
 Signal_Controller_Name=Signal Controller Name
 Write_-_driven_by_MQTT=Write - driven by MQTT
 
+# src/main/kotlin/mods/eln/sixnode/plc/PlcElement.kt
+Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable signal ports with 16 bus channels each.
+
+# src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
+No_program=No program
+PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
+PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
+Program_too_long_(4096_characters).=Program too long (4096 characters).
+Running=Running
+Syntax_error_on_line_%1$=Syntax error on line %1$
+Unsaved_changes=Unsaved changes
+
 # src/main/kotlin/mods/eln/sixnode/powersocket/PowerSocketDescriptor.kt
 Homes_have_power_sockets._These_are_not_them.=Homes have power sockets. These are not them.
 Supplies_any_device\nplugged_in_with_energy.=Supplies any device\nplugged in with energy.
@@ -1954,10 +1996,7 @@ Biome_temperature=Biome temperature
 This_DC/DC_has_unrealistic_capacitance_effects_and_can_sink/source_power_that_violates_Newton's_laws=This DC/DC has unrealistic capacitance effects and can sink/source power that violates Newton's laws
 
 # src/main/kotlin/mods/eln/transparentnode/DcDcWinding.kt
-%1$\:_%2$=%1$: %2$
-Broken=Broken
-Incomplete=Incomplete
-Operational=Operational
+Melted=Melted
 Primary_and_secondary_windings_must_match_(%1$_vs_%2$)=Primary and secondary windings must match (%1$ vs %2$)
 
 # src/main/kotlin/mods/eln/transparentnode/Fabricator.kt
@@ -1988,8 +2027,6 @@ Nom._Resistance\:_%1$=Nom. Resistance: %1$
 Set_resistance_with_coal_dust=Set resistance with coal dust
 __*_Resistance_is_not_impacted_by_temperature=  * Resistance is not impacted by temperature
 __*_Signal_input_doesn't_require_power=  * Signal input doesn't require power
-
-# src/main/kotlin/mods/eln/transparentnode/LegacyDcDc.kt
 
 # src/main/kotlin/mods/eln/transparentnode/NixieTube.kt
 Blank=Blank

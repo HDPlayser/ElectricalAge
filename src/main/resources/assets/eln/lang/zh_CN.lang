@@ -77,7 +77,6 @@ Measured_temperature\ncorresponding\nto_0%_output=对应0%输出的\n测量温�
 Measured_temperature\ncorresponding\nto_100%_output=对应100%输出的\n测量温度
 Measured_value\ncorresponding\nto_0%_output=对应0%输出的\n测量值
 Measured_value\ncorresponding\nto_100%_output=对应100%输出的\n测量值
-Melted=Melted
 Melted_%1$_requires_replacement=Melted %1$ requires replacement
 Mode=模式
 Needs_%1$_Winding=Needs %1$ Winding
@@ -102,6 +101,7 @@ ON=开
 Off=关
 On=开
 Open=打开
+Operational=Operational
 Output=输出
 Output_voltage=输出电压
 P\:_%1$_S\:_%2$=P: %1$ S: %2$
@@ -209,6 +209,8 @@ Useful_to_prevent_over-voltage\nof_Batteries=用于防止电池过压
 # src/main/java/mods/eln/item/SolarTrackerDescriptor.java
 Solar_panel_upgrade=太阳能板升级
 
+# src/main/java/mods/eln/item/regulator/RegulatorSlot.java
+
 # src/main/java/mods/eln/sixnode/TreeResinCollector/TreeResinCollectorDescriptor.java
 Produces_Tree_Resin_over\ntime_when_put_on_a_tree.=放置在树上后\n会随时间推移产生树脂。
 This_block_can_only_be_placed_on_the_side_of_a_tree!=只能在树的侧面放置！
@@ -225,6 +227,8 @@ __*_It_exposes_a_nominal_mains_class_instead_of_wall-plug_details=  * 它暴露�
 
 # src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerElement.java
 Charge_Current=充电电流
+
+# src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerGui.java
 
 # src/main/java/mods/eln/sixnode/diode/DiodeDescriptor.java
 Electrical_current_can_only\nflow_through_the_diode\nfrom_anode_to_cathode=电流只能从正极流向负极
@@ -301,6 +305,10 @@ Displays_signal_value.=显示信号值。
 Max=最大
 Min=最小
 
+# src/main/java/mods/eln/sixnode/electricaldigitaldisplay/ElectricalDigitalDisplayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorDescriptor.java
 Output_voltage_increases\nif_entities_are_moving_around.=当周围有实体移动时\n输出电压增加。
 
@@ -331,6 +339,8 @@ Provides_an_electrical_voltage\nwhich_is_proportional_to\nthe_intensity_of_dayli
 # src/main/java/mods/eln/sixnode/electricallightsensor/ElectricalLightSensorElement.java
 Light_level=光照等级
 
+# src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathDescriptor.java
 Applicable_boolean_operators\:=适用的布尔运算符:
 Applicable_functions\:=适用的函数:
@@ -352,6 +362,8 @@ Waiting_for_completion...=请稍后...
 # src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputDescriptor.java
 Converts_Redstone_signal\nto_an_electrical_voltage.=将红石信号\n转换为电压。
 
+# src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputElement.java
+
 # src/main/java/mods/eln/sixnode/electricalredstoneoutput/ElectricalRedstoneOutputDescriptor.java
 Converts_electrical_voltage\ninto_a_Redstone_signal.=将电压\n转换为红石信号。
 
@@ -365,6 +377,8 @@ Control_voltage\:_%1$V=控制电压: %1$V
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayElement.java
 
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorContainer.java
 
 # src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorDescriptor.java
 Can_measure_Voltage/Power/Current=可测量电压/功率/电流
@@ -388,8 +402,6 @@ Provides_an_ideal_voltage_source\nwithout_energy_or_power_limitation.=提供理�
 Can_break_an_electrical_circuit\ninterrupting_the_current.=可以断开电路\n以中断电流。
 Current_rating\:_%1$A=额定电流: %1$A
 Voltage_rating\:_%1$V=额定电压: %1$V
-
-# src/main/java/mods/eln/sixnode/electricalswitch/ElectricalSwitchElement.java
 
 # src/main/java/mods/eln/sixnode/electricaltimeout/ElectricalTimeoutDescriptor.java
 Upon_application_of_a_high_signal,\nthe_timer_maintains_the_output_high_for\na_configurable_interval._Can_be_re-triggered.=当施加高电平信号时，\n定时器在可配置的时间间隔内\n保持输出为高电平。可重新触发。
@@ -439,8 +451,6 @@ You_can_set_an_initial\namount_of_available_energy.\nWhen_the_counter_arrives_at
 is_off=电路断开
 is_on=电路连通
 value_in_kJ=单位是kJ
-
-# src/main/java/mods/eln/sixnode/groundcable/GroundCableContainer.java
 
 # src/main/java/mods/eln/sixnode/groundcable/GroundCableDescriptor.java
 Acts_as_a_ground_reference.=作为接地参考点
@@ -538,9 +548,9 @@ Repeats_all_wireless_signals_in_range=转发范围内所有无线信号
 It_should_require_power_to_receive_and_propagate_the_signal_realistically=现实中它应该需要供电以接收和传播信号
 Receive_signal_voltage_on_selected_wireless_signal_channel=接收选定无线信号频道的信号电压
 
-# src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxElement.java
-
 # src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxGui.java
+
+# src/main/java/mods/eln/sixnode/wirelesssignal/source/WirelessSignalSourceDescriptor.java
 
 # src/main/java/mods/eln/sixnode/wirelesssignal/tx/WirelessSignalTxDescriptor.java
 Sends_signal_voltage_on_selected_wireless_signal_channel=在选定无线信号频道上发送信号电压
@@ -597,8 +607,6 @@ Actual\:_%1$=实际值: %1$
 Auto_shutdown=自动启停
 Manual_shutdown=手动启停
 Set_point\:_%1$=设定值: %1$
-
-# src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineContainer.java
 
 # src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineDescriptor.java
 Cost=消耗
@@ -682,8 +690,6 @@ Temperature_difference\:_%1$°C=温度差: %1$°C
 # src/main/java/mods/eln/transparentnode/turbine/TurbineElement.java
 Nominal=额定
 
-# src/main/java/mods/eln/transparentnode/turret/TurretContainer.java
-
 # src/main/java/mods/eln/transparentnode/turret/TurretDescriptor.java
 CAUTION\:_Cables_can_get_quite_hot!=注意: 导线可能会变得非常热!
 Laser_charge_power\:_%1$W...%2$kW=激光充电功率: %1$W...%2$kW
@@ -761,6 +767,31 @@ achievement.open_guide.desc=内置Wiki的能量,超乎你想象
 # src/main/kotlin/mods/eln/block/ArcClayBlock.kt
 tile.arc_clay_block.name=铝块
 tile.arc_metal_block.name=钢块
+
+# src/main/kotlin/mods/eln/client/ElnOptions.kt
+Battery_capacity_multiplier=Battery capacity multiplier
+Cable_and_component_explosions=Cable and component explosions
+Cable_capacity_multiplier=Cable capacity multiplier
+Damage_from_mismatched_shaft_speeds=Damage from mismatched shaft speeds
+Destruction_by_overcurrent=Destruction by overcurrent
+Destruction_by_overheating=Destruction by overheating
+Destruction_by_overvoltage=Destruction by overvoltage
+Direct_pole_placement=Direct pole placement
+EU_per_watt=EU per watt
+Electrical_Age=Electrical Age
+Free_cables_in_creative_mode=Free cables in creative mode
+Fuel_generator_output_multiplier=Fuel generator output multiplier
+Heat_turbine_output_multiplier=Heat turbine output multiplier
+OpenComputers_energy_per_watt=OpenComputers energy per watt
+Other_machine_explosions=Other machine explosions
+RF_per_watt=RF per watt
+Resistor_heat_damage=Resistor heat damage
+Restart_Minecraft_to_apply_all_changes._Server_settings_take_priority.=Restart Minecraft to apply all changes. Server settings take priority.
+Shaft,_crank_and_turbine_explosions=Shaft, crank and turbine explosions
+Shaft_overspeed_damage=Shaft overspeed damage
+Solar_panel_output_multiplier=Solar panel output multiplier
+Water_turbine_output_multiplier=Water turbine output multiplier
+Wind_turbine_output_multiplier=Wind turbine output multiplier
 
 # src/main/kotlin/mods/eln/craft/CraftingRecipes.kt
 entity.EAReplicator.name=复制机
@@ -934,8 +965,6 @@ Stored_Energy\:_%1$J_(%2$%)=储存能量: %1$J (%2$%)
 
 # src/main/kotlin/mods/eln/item/electricalitem/ElectricalPickaxe.kt
 Opens_holes._Right-click_to_open_smaller_holes.=挖3*3，右键切换1*1模式
-
-# src/main/kotlin/mods/eln/item/electricalitem/PortableOreScannerItem.kt
 
 # src/main/kotlin/mods/eln/item/lampitem/LampDescriptor.kt
 Current_lifetime\:_%1$h=当前寿命: %1$h
@@ -1266,6 +1295,7 @@ tile.eln.EnergyConverter.name=能量转换器
 60A_Electrical_Breaker.name=断路器(60A)
 AND_Chip.name=数字集成电路(与)
 Advanced_Energy_Meter.name=电表(高级)
+Advanced_PLC_Unit.name=Advanced PLC Unit
 Aluminum_1/0_AWG_Cable_1000V.name=铝芯电缆(1/0AWG, 1000V)
 Aluminum_1/0_AWG_Cable_Bare.name=铝芯裸线(1/0AWG)
 Aluminum_1/0_AWG_Cable_Melted.name=铝芯电缆(1/0AWG, 熔化)
@@ -1933,6 +1963,18 @@ Read_-_publish_voltage_only=读取 - 仅发布电压
 Signal_Controller_Name=信号控制器名称
 Write_-_driven_by_MQTT=写入 - 由MQTT驱动
 
+# src/main/kotlin/mods/eln/sixnode/plc/PlcElement.kt
+Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable signal ports with 16 bus channels each.
+
+# src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
+No_program=No program
+PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
+PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
+Program_too_long_(4096_characters).=Program too long (4096 characters).
+Running=Running
+Syntax_error_on_line_%1$=Syntax error on line %1$
+Unsaved_changes=Unsaved changes
+
 # src/main/kotlin/mods/eln/sixnode/powersocket/PowerSocketDescriptor.kt
 Homes_have_power_sockets._These_are_not_them.=家里有电源插座。但和这个不是一回事。
 Supplies_any_device\nplugged_in_with_energy.=向任何插入的设备\n提供能量。
@@ -1954,10 +1996,7 @@ Biome_temperature=生物群系温度
 This_DC/DC_has_unrealistic_capacitance_effects_and_can_sink/source_power_that_violates_Newton's_laws=此变压器有不真实的电容效应，可以吸收/输出违反牛顿定律的功率
 
 # src/main/kotlin/mods/eln/transparentnode/DcDcWinding.kt
-%1$\:_%2$=%1$: %2$
-Broken=Broken
-Incomplete=Incomplete
-Operational=Operational
+Melted=Melted
 Primary_and_secondary_windings_must_match_(%1$_vs_%2$)=Primary and secondary windings must match (%1$ vs %2$)
 
 # src/main/kotlin/mods/eln/transparentnode/Fabricator.kt
@@ -1988,8 +2027,6 @@ Nom._Resistance\:_%1$=额定电阻: %1$
 Set_resistance_with_coal_dust=用碳粉增加电阻
 __*_Resistance_is_not_impacted_by_temperature=  * 电阻不受温度影响
 __*_Signal_input_doesn't_require_power=  * 信号输入不需要电源
-
-# src/main/kotlin/mods/eln/transparentnode/LegacyDcDc.kt
 
 # src/main/kotlin/mods/eln/transparentnode/NixieTube.kt
 Blank=黯淡

@@ -152,7 +152,8 @@ open class ShaftNetwork() : INBTTReady {
         if(!loadMerge) {
             deltaRads = Math.abs(rads - other.rads)
 
-            if (wouldExplode(this, other) && invoker != null) {
+            if (wouldExplode(this, other) && invoker != null &&
+                mods.eln.Eln.config.getBooleanOrElse("simulation.watchdog.destruction.shaftMismatch", true)) {
                 Utils.println(String.format("SN.mS: Bad matching, %s will explode", invoker))
                 DelayedDestruction(
                     WorldExplosion(invoker).machineExplosion(),

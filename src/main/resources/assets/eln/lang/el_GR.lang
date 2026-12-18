@@ -77,7 +77,6 @@ Measured_temperature\ncorresponding\nto_0%_output=Μετρούμενη θερμ�
 Measured_temperature\ncorresponding\nto_100%_output=Μετρούμενη θερμοκρασία\nπου αντιστοιχεί\nσε έξοδο 100%
 Measured_value\ncorresponding\nto_0%_output=Μετρούμενη τιμή\nπου αντιστοιχεί\nσε έξοδο 0%
 Measured_value\ncorresponding\nto_100%_output=Μετρούμενη τιμή\nπου αντιστοιχεί\nσε έξοδο 100%
-Melted=Melted
 Melted_%1$_requires_replacement=Melted %1$ requires replacement
 Mode=Λειτουργία
 Needs_%1$_Winding=Needs %1$ Winding
@@ -102,6 +101,7 @@ ON=ΕΝΕΡΓΟ
 Off=Απενεργοποιημένο
 On=Ενεργοποιημένο
 Open=Ανοιχτό
+Operational=Operational
 Output=Έξοδος
 Output_voltage=Τάση εξόδου
 P\:_%1$_S\:_%2$=P: %1$ S: %2$
@@ -209,6 +209,8 @@ Useful_to_prevent_over-voltage\nof_Batteries=Χρήσιμο για την απο
 # src/main/java/mods/eln/item/SolarTrackerDescriptor.java
 Solar_panel_upgrade=Αναβάθμιση ηλιακού πάνελ
 
+# src/main/java/mods/eln/item/regulator/RegulatorSlot.java
+
 # src/main/java/mods/eln/sixnode/TreeResinCollector/TreeResinCollectorDescriptor.java
 Produces_Tree_Resin_over\ntime_when_put_on_a_tree.=Παράγει Ρητίνη Δέντρου με την\nπάροδο του χρόνου όταν τοποθετηθεί σε δέντρο.
 This_block_can_only_be_placed_on_the_side_of_a_tree!=Αυτό το μπλοκ μπορεί να τοποθετηθεί μόνο στην πλευρά ενός δέντρου!
@@ -225,6 +227,8 @@ __*_It_exposes_a_nominal_mains_class_instead_of_wall-plug_details=  * Εκθέτ
 
 # src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerElement.java
 Charge_Current=Ρεύμα Φόρτισης
+
+# src/main/java/mods/eln/sixnode/batterycharger/BatteryChargerGui.java
 
 # src/main/java/mods/eln/sixnode/diode/DiodeDescriptor.java
 Electrical_current_can_only\nflow_through_the_diode\nfrom_anode_to_cathode=Το ηλεκτρικό ρεύμα μπορεί μόνο\nνα ρέει μέσω της διόδου\nαπό την άνοδο προς την κάθοδο
@@ -301,6 +305,10 @@ Displays_signal_value.=Εμφανίζει την τιμή σήματος.
 Max=Μέγ
 Min=Ελάχ
 
+# src/main/java/mods/eln/sixnode/electricaldigitaldisplay/ElectricalDigitalDisplayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalentitysensor/ElectricalEntitySensorDescriptor.java
 Output_voltage_increases\nif_entities_are_moving_around.=Η τάση εξόδου αυξάνεται\nεάν οι οντότητες κινούνται γύρω.
 
@@ -331,6 +339,8 @@ Provides_an_electrical_voltage\nwhich_is_proportional_to\nthe_intensity_of_dayli
 # src/main/java/mods/eln/sixnode/electricallightsensor/ElectricalLightSensorElement.java
 Light_level=Επίπεδο φωτός
 
+# src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathContainer.java
+
 # src/main/java/mods/eln/sixnode/electricalmath/ElectricalMathDescriptor.java
 Applicable_boolean_operators\:=Εφαρμόσιμοι λογικοί τελεστές:
 Applicable_functions\:=Εφαρμόσιμες συναρτήσεις:
@@ -352,6 +362,8 @@ Waiting_for_completion...=Αναμονή ολοκλήρωσης...
 # src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputDescriptor.java
 Converts_Redstone_signal\nto_an_electrical_voltage.=Μετατρέπει σήμα Redstone\nσε ηλεκτρική τάση.
 
+# src/main/java/mods/eln/sixnode/electricalredstoneinput/ElectricalRedstoneInputElement.java
+
 # src/main/java/mods/eln/sixnode/electricalredstoneoutput/ElectricalRedstoneOutputDescriptor.java
 Converts_electrical_voltage\ninto_a_Redstone_signal.=Μετατρέπει ηλεκτρική τάση\nσε σήμα Redstone.
 
@@ -365,6 +377,8 @@ Control_voltage\:_%1$V=Τάση ελέγχου: %1$V
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayElement.java
 
 # src/main/java/mods/eln/sixnode/electricalrelay/ElectricalRelayGui.java
+
+# src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorContainer.java
 
 # src/main/java/mods/eln/sixnode/electricalsensor/ElectricalSensorDescriptor.java
 Can_measure_Voltage/Power/Current=Μπορεί να μετρήσει Τάση/Ισχύ/Ρεύμα
@@ -388,8 +402,6 @@ Provides_an_ideal_voltage_source\nwithout_energy_or_power_limitation.=Παρέχ
 Can_break_an_electrical_circuit\ninterrupting_the_current.=Μπορεί να διακόψει ένα ηλεκτρικό κύκλωμα\nδιακόπτοντας το ρεύμα.
 Current_rating\:_%1$A=Ονομαστικό ρεύμα: %1$A
 Voltage_rating\:_%1$V=Ονομαστική τάση: %1$V
-
-# src/main/java/mods/eln/sixnode/electricalswitch/ElectricalSwitchElement.java
 
 # src/main/java/mods/eln/sixnode/electricaltimeout/ElectricalTimeoutDescriptor.java
 Upon_application_of_a_high_signal,\nthe_timer_maintains_the_output_high_for\na_configurable_interval._Can_be_re-triggered.=Με την εφαρμογή ενός υψηλού σήματος,\nο χρονοδιακόπτης διατηρεί την έξοδο υψηλή για\nένα ρυθμιζόμενο διάστημα. Μπορεί να επανενεργοποιηθεί.
@@ -439,8 +451,6 @@ You_can_set_an_initial\namount_of_available_energy.\nWhen_the_counter_arrives_at
 is_off=είναι απενεργοποιημένο
 is_on=είναι ενεργοποιημένο
 value_in_kJ=τιμή σε kJ
-
-# src/main/java/mods/eln/sixnode/groundcable/GroundCableContainer.java
 
 # src/main/java/mods/eln/sixnode/groundcable/GroundCableDescriptor.java
 Acts_as_a_ground_reference.=Λειτουργεί ως αναφορά γείωσης.
@@ -538,9 +548,9 @@ Repeats_all_wireless_signals_in_range=Επαναλαμβάνει όλα τα α�
 It_should_require_power_to_receive_and_propagate_the_signal_realistically=Θα έπρεπε να απαιτεί ισχύ για ρεαλιστική λήψη και διάδοση του σήματος
 Receive_signal_voltage_on_selected_wireless_signal_channel=Λαμβάνει τάση σήματος στο επιλεγμένο ασύρματο κανάλι σήματος
 
-# src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxElement.java
-
 # src/main/java/mods/eln/sixnode/wirelesssignal/rx/WirelessSignalRxGui.java
+
+# src/main/java/mods/eln/sixnode/wirelesssignal/source/WirelessSignalSourceDescriptor.java
 
 # src/main/java/mods/eln/sixnode/wirelesssignal/tx/WirelessSignalTxDescriptor.java
 Sends_signal_voltage_on_selected_wireless_signal_channel=Στέλνει τάση σήματος στο επιλεγμένο ασύρματο κανάλι σήματος
@@ -597,8 +607,6 @@ Actual\:_%1$=Πραγματική: %1$
 Auto_shutdown=Αυτόματη απενεργοποίηση
 Manual_shutdown=Χειροκίνητη απενεργοποίηση
 Set_point\:_%1$=Σημείο ρύθμισης: %1$
-
-# src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineContainer.java
 
 # src/main/java/mods/eln/transparentnode/electricalmachine/ElectricalMachineDescriptor.java
 Cost=Κόστος
@@ -682,8 +690,6 @@ Temperature_difference\:_%1$°C=Διαφορά θερμοκρασίας: %1$°C
 # src/main/java/mods/eln/transparentnode/turbine/TurbineElement.java
 Nominal=Ονομαστικό
 
-# src/main/java/mods/eln/transparentnode/turret/TurretContainer.java
-
 # src/main/java/mods/eln/transparentnode/turret/TurretDescriptor.java
 CAUTION\:_Cables_can_get_quite_hot!=ΠΡΟΣΟΧΗ: Τα καλώδια μπορεί να θερμανθούν πολύ!
 Laser_charge_power\:_%1$W...%2$kW=Ισχύς φόρτισης λέιζερ: %1$W...%2$kW
@@ -761,6 +767,31 @@ achievement.open_guide.desc=Ανοίξτε τον οδηγό wiki
 # src/main/kotlin/mods/eln/block/ArcClayBlock.kt
 tile.arc_clay_block.name=Μπλοκ Πηλού Τόξου
 tile.arc_metal_block.name=Μπλοκ Μετάλλου Τόξου
+
+# src/main/kotlin/mods/eln/client/ElnOptions.kt
+Battery_capacity_multiplier=Battery capacity multiplier
+Cable_and_component_explosions=Cable and component explosions
+Cable_capacity_multiplier=Cable capacity multiplier
+Damage_from_mismatched_shaft_speeds=Damage from mismatched shaft speeds
+Destruction_by_overcurrent=Destruction by overcurrent
+Destruction_by_overheating=Destruction by overheating
+Destruction_by_overvoltage=Destruction by overvoltage
+Direct_pole_placement=Direct pole placement
+EU_per_watt=EU per watt
+Electrical_Age=Electrical Age
+Free_cables_in_creative_mode=Free cables in creative mode
+Fuel_generator_output_multiplier=Fuel generator output multiplier
+Heat_turbine_output_multiplier=Heat turbine output multiplier
+OpenComputers_energy_per_watt=OpenComputers energy per watt
+Other_machine_explosions=Other machine explosions
+RF_per_watt=RF per watt
+Resistor_heat_damage=Resistor heat damage
+Restart_Minecraft_to_apply_all_changes._Server_settings_take_priority.=Restart Minecraft to apply all changes. Server settings take priority.
+Shaft,_crank_and_turbine_explosions=Shaft, crank and turbine explosions
+Shaft_overspeed_damage=Shaft overspeed damage
+Solar_panel_output_multiplier=Solar panel output multiplier
+Water_turbine_output_multiplier=Water turbine output multiplier
+Wind_turbine_output_multiplier=Wind turbine output multiplier
 
 # src/main/kotlin/mods/eln/craft/CraftingRecipes.kt
 entity.EAReplicator.name=Αντιγραφέας
@@ -934,8 +965,6 @@ Stored_Energy\:_%1$J_(%2$%)=Αποθηκευμένη Ενέργεια: %1$J (%2$
 
 # src/main/kotlin/mods/eln/item/electricalitem/ElectricalPickaxe.kt
 Opens_holes._Right-click_to_open_smaller_holes.=Ανοίγει τρύπες. Δεξί κλικ για να ανοίξει μικρότερες τρύπες.
-
-# src/main/kotlin/mods/eln/item/electricalitem/PortableOreScannerItem.kt
 
 # src/main/kotlin/mods/eln/item/lampitem/LampDescriptor.kt
 Current_lifetime\:_%1$h=Τρέχουσα διάρκεια ζωής: %1$h
@@ -1266,6 +1295,7 @@ tile.eln.EnergyConverter.name=Εξαγωγέας Ενέργειας
 60A_Electrical_Breaker.name=Ηλεκτρικός Ασφαλειοδιακόπτης 60A
 AND_Chip.name=AND Chip
 Advanced_Energy_Meter.name=Προηγμένος Μετρητής Ενέργειας
+Advanced_PLC_Unit.name=Advanced PLC Unit
 Aluminum_1/0_AWG_Cable_1000V.name=Καλώδιο Αλουμινίου 1/0 AWG 1000V
 Aluminum_1/0_AWG_Cable_Bare.name=Γυμνό Καλώδιο Αλουμινίου 1/0 AWG
 Aluminum_1/0_AWG_Cable_Melted.name=Λιωμένο Καλώδιο Αλουμινίου 1/0 AWG
@@ -1933,6 +1963,18 @@ Read_-_publish_voltage_only=Ανάγνωση - μόνο δημοσίευση τ�
 Signal_Controller_Name=Όνομα Ελεγκτή Σήματος
 Write_-_driven_by_MQTT=Εγγραφή - οδηγείται από το MQTT
 
+# src/main/kotlin/mods/eln/sixnode/plc/PlcElement.kt
+Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable signal ports with 16 bus channels each.
+
+# src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
+No_program=No program
+PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
+PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
+Program_too_long_(4096_characters).=Program too long (4096 characters).
+Running=Running
+Syntax_error_on_line_%1$=Syntax error on line %1$
+Unsaved_changes=Unsaved changes
+
 # src/main/kotlin/mods/eln/sixnode/powersocket/PowerSocketDescriptor.kt
 Homes_have_power_sockets._These_are_not_them.=Τα σπίτια έχουν πρίζες. Αυτές δεν είναι αυτές.
 Supplies_any_device\nplugged_in_with_energy.=Παρέχει ενέργεια σε\nοποιαδήποτε συνδεδεμένη συσκευή.
@@ -1954,10 +1996,7 @@ Biome_temperature=Θερμοκρασία βιώματος
 This_DC/DC_has_unrealistic_capacitance_effects_and_can_sink/source_power_that_violates_Newton's_laws=Αυτός ο DC/DC έχει μη ρεαλιστικά φαινόμενα χωρητικότητας και μπορεί να καταβυθίζει/παρέχει ισχύ που παραβιάζει τους νόμους του Νεύτωνα
 
 # src/main/kotlin/mods/eln/transparentnode/DcDcWinding.kt
-%1$\:_%2$=%1$: %2$
-Broken=Broken
-Incomplete=Incomplete
-Operational=Operational
+Melted=Melted
 Primary_and_secondary_windings_must_match_(%1$_vs_%2$)=Primary and secondary windings must match (%1$ vs %2$)
 
 # src/main/kotlin/mods/eln/transparentnode/Fabricator.kt
@@ -1988,8 +2027,6 @@ Nom._Resistance\:_%1$=Ονομ. Αντίσταση: %1$
 Set_resistance_with_coal_dust=Ορισμός αντίστασης με σκόνη άνθρακα
 __*_Resistance_is_not_impacted_by_temperature=  * Η αντίσταση δεν επηρεάζεται από τη θερμοκρασία
 __*_Signal_input_doesn't_require_power=  * Η είσοδος σήματος δεν απαιτεί ισχύ
-
-# src/main/kotlin/mods/eln/transparentnode/LegacyDcDc.kt
 
 # src/main/kotlin/mods/eln/transparentnode/NixieTube.kt
 Blank=Κενό

@@ -118,6 +118,7 @@ import static mods.eln.i18n.I18N.tr;
         modid = Eln.MODID,
         name = Eln.NAME,
         version = Tags.VERSION,
+        guiFactory = "mods.eln.client.ElnGuiFactory",
         dependencies = "required-after:CoFHCore")
 public class Eln {
     @Instance("Eln")

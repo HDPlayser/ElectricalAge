@@ -1,0 +1,159 @@
+package mods.eln.sixnode.plc
+
+import mods.eln.Eln
+import mods.eln.i18n.I18N.tr
+import mods.eln.misc.Direction
+import mods.eln.misc.LRDU
+import mods.eln.misc.Obj3D
+import mods.eln.node.NodeBase
+import mods.eln.node.NodeConnection
+import mods.eln.node.six.*
+import mods.eln.sim.ElectricalConnection
+import mods.eln.sim.ElectricalLoad
+import mods.eln.sim.IProcess
+import mods.eln.sim.nbt.NbtElectricalGateInputOutput
+import mods.eln.sim.nbt.NbtElectricalGateOutputProcess
+import mods.eln.sixnode.electricalcable.ElectricalSignalBusCableElement
+import mods.eln.sixnode.electricalmath.ElectricalMathDescriptor
+import mods.eln.wiki.GuiVerticalExtender
+import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.entity.player.EntityPlayerMP
+import net.minecraft.inventory.Container
+import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagCompound
+import java.io.DataInputStream
+import java.io.DataOutputStream
+
+class PlcDescriptor(name: String?, model: Obj3D?) : ElectricalMathDescriptor(name, model) {
+    init {
+        ElementClass = PlcElement::class.java
+        RenderClass = PlcRender::class.java
+        setDefaultIcon("signalprocessor")
+    }
+
+    override fun addInformation(stack: ItemStack, player: EntityPlayer?, lines: MutableList<String>, advanced: Boolean) {
+        lines.add(tr("Four programmable signal ports with 16 bus channels each."))
+    }
+
+    override fun top(y: Int, extender: GuiVerticalExtender, stack: ItemStack) = y
+}
+
+class PlcContainer(val plc: PlcElement?) : Container() {
+    override fun canInteractWith(player: EntityPlayer): Boolean {
+        val unit = plc ?: return true
+        val node = unit.sixNode ?: return false
+        val at = node.coordinate
+        return node.getElement(unit.side) === unit && player.worldObj === at.world() &&
+            player.getDistanceSq(at.x + 0.5, at.y + 0.5, at.z + 0.5) <= 64
+    }
+}
+
+class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) :
+    SixNodeElement(node, side, descriptor) {
+    private val pins = Array(CHANNELS) { NbtElectricalGateInputOutput("plcIn$it") }
+    private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
+    private var source = ""
+    private var runtime: PlcRuntime? = null
+    private var fault = false
+
+    init {
+        electricalLoadList.addAll(pins)
+        electricalComponentList.addAll(drivers)
+        drivers.forEach { it.setHighImpedance(true) }
+        slowProcessList.add(IProcess { scan() })
+    }
+
+    private fun scan() {
+        val engine = runtime ?: return
+        val window = engine.tick(DoubleArray(CHANNELS) { pins[it].inputNormalized })
+        for ((i, driver) in drivers.withIndex()) {
+            val released = window[i].isNaN()
+            if (driver.isHighImpedance != released) driver.setHighImpedance(released)
+            if (!released) driver.setOutputNormalizedSafe(window[i])
+        }
+        if (engine.failed) {
+            drivers.forEach { it.setHighImpedance(true) }
+            runtime = null
+            fault = true
+            needPublish()
+        }
+    }
+
+    private fun base(dir: LRDU) = when (dir) {
+        front.right() -> 0
+        front.inverse() -> 16
+        front.left() -> 32
+        else -> 48
+    }
+
+    override fun getConnectionMask(lrdu: LRDU) = NodeBase.maskElectricalAll
+    override fun getElectricalLoad(lrdu: LRDU, mask: Int): ElectricalLoad = pins[base(lrdu)]
+
+    override fun newConnectionAt(connection: NodeConnection?, isA: Boolean) {
+        val link = connection ?: return
+        // Internal SixNode links store element faces directly and reverse callback order.
+        val internal = link.N1 === link.N2
+        val dir: LRDU
+        val bus: ElectricalSignalBusCableElement
+        if (internal) {
+            dir = if (isA) link.lrdu2 else link.lrdu1
+            bus = sixNode!!.getElement(if (isA) link.dir1 else link.dir2) as? ElectricalSignalBusCableElement ?: return
+        } else {
+            dir = link.endpoint(isA).elementLrdu ?: return
+            bus = link.otherEndpoint(isA).element as? ElectricalSignalBusCableElement ?: return
+        }
+        // The standard connection already carries black (or the single signal).
+        for (color in 1..15) {
+            val wire = ElectricalConnection(pins[base(dir) + color], bus.coloredElectricalLoads[color])
+            Eln.simulator.addElectricalComponent(wire)
+            link.addConnection(wire)
+        }
+    }
+
+    override fun hasGui() = true
+    override fun newContainer(side: Direction, player: EntityPlayer) = PlcContainer(this)
+
+    private fun install(text: String) {
+        val compiled = if (text.isBlank()) null else PlcRuntime(PlcProgram(text))
+        drivers.forEach { it.setHighImpedance(true) }
+        source = text
+        runtime = compiled
+        fault = false
+    }
+
+    override fun networkUnserialize(stream: DataInputStream, player: EntityPlayerMP?) {
+        val menu = player?.openContainer as? PlcContainer ?: return
+        if (menu.plc !== this || !menu.canInteractWith(player) || stream.readByte().toInt() != 1) return
+        val text = stream.readUTF()
+        if (text.length > SOURCE_LIMIT) return
+        try {
+            install(text)
+            needPublish()
+        } catch (_: PlcError) {
+            // Invalid packets never replace the running program.
+        }
+    }
+
+    override fun networkSerialize(stream: DataOutputStream) {
+        super.networkSerialize(stream)
+        stream.writeUTF(source)
+        stream.writeBoolean(fault)
+    }
+
+    override fun writeToNBT(nbt: NBTTagCompound) {
+        super.writeToNBT(nbt)
+        nbt.setString("plcSource", source)
+    }
+
+    override fun readFromNBT(nbt: NBTTagCompound) {
+        super.readFromNBT(nbt)
+        val saved = nbt.getString("plcSource").take(SOURCE_LIMIT)
+        try {
+            install(saved)
+        } catch (_: PlcError) {
+            install("")
+            source = saved
+            fault = true
+        }
+    }
+}
