@@ -127,7 +127,7 @@ public class Eln {
     public static CommonProxy proxy;
     public final static String MODID = "Eln";
     public final static Logger LOGGER = LogManager.getLogger(MODID);
-    public final static String NAME = "Electrical Age - jrddunbr's build";
+    public final static String NAME = "Electrical Age - hdplayser's build";
     public final static String UPDATE_URL = "https://github.com/age-series/ElectricalAge/releases";
     public final static String[] AUTHORS = {"Dolu1990", "jrddunbr", "Baughn", "Grissess", "Caeleron", "Omega_Haxors",
      "lambdaShade", "cm0x4D", "metc", "TheBuilderBoy76", "Justus0405"};

@@ -129,13 +129,34 @@ class BuckBoostControlTest {
                     }
     }
 
+    @Test fun warningOnlyWhenHeatActuallyLimitsPower() {
+        val input = th(200.0, 0.01)
+        val load = th(0.0, 1.0)
+        control.solve(input, load, 100.0, 119.99)
+        assertFalse(control.throttling)
+        control.solve(input, load, 100.0, 120.0)
+        assertTrue(control.throttling)
+        control.solve(input, load, 10.0, 130.0)
+        assertFalse(control.throttling)
+        control.solve(th(10.0, 1.0), load, 100.0, 130.0)
+        assertFalse(control.throttling)
+        control.solve(input, load, 100.0, 140.0)
+        assertTrue(control.throttling)
+        control.solve(input, load, 100.0, 80.0)
+        assertFalse(control.throttling)
+    }
+
     @Test fun thermalProtectionRecoversOnCooling() {
         fun runAt(temp: Double) = control.solve(th(200.0, 0.01), th(0.0, 1.0), 100.0, temp)
         val cold = assertNotNull(runAt(25.0))
-        val warm = assertNotNull(runAt(100.0))
+        assertEquals(cold, runAt(110.0))
+        assertEquals(cold, runAt(119.99))
+        assertEquals(200.0, control.loss(assertNotNull(runAt(120.0)).power), 1e-8)
+        val warm = assertNotNull(runAt(130.0))
         assertTrue(warm.power < cold.power)
         assertEquals(100.0, control.loss(warm.power), 1e-8)
-        assertNull(runAt(110.0))
-        assertEquals(cold, runAt(80.0))
+        assertNotNull(runAt(139.99))
+        assertNull(runAt(140.0))
+        assertEquals(cold, runAt(119.99))
     }
 }

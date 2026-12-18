@@ -19,6 +19,7 @@ import mods.eln.wiki.GuiVerticalExtender
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.inventory.Container
+import net.minecraft.inventory.ICrafting
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import java.io.DataInputStream
@@ -40,6 +41,25 @@ class PlcDescriptor(name: String?, model: Obj3D?) : ElectricalMathDescriptor(nam
 }
 
 class PlcContainer(val plc: PlcElement?) : Container() {
+    // Each viewer has a separate container. Only send changed channels to that viewer.
+    internal val readings = IntArray(CHANNELS) { Int.MIN_VALUE }
+
+    override fun detectAndSendChanges() {
+        super.detectAndSendChanges()
+        val unit = plc ?: return
+        if (crafters.isEmpty()) return
+        for (i in readings.indices) {
+            val reading = unit.reading(i)
+            if (readings[i] == reading) continue
+            readings[i] = reading
+            for (viewer in crafters) (viewer as ICrafting).sendProgressBarUpdate(this, i, reading)
+        }
+    }
+
+    override fun updateProgressBar(id: Int, value: Int) {
+        if (id in readings.indices) readings[id] = value
+    }
+
     override fun canInteractWith(player: EntityPlayer): Boolean {
         val unit = plc ?: return true
         val node = unit.sixNode ?: return false
@@ -57,6 +77,13 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private var runtime: PlcRuntime? = null
     private val pendingSource = AtomicReference<String?>()
     private var fault = false
+
+    internal fun reading(i: Int): Int {
+        val driver = drivers[i]
+        val input = driver.isHighImpedance
+        val level = if (input) pins[i].inputNormalized else driver.outputNormalized
+        return PlcMonitor.encode(level, input)
+    }
 
     init {
         electricalLoadList.addAll(pins)

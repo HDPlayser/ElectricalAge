@@ -4,6 +4,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SteamBoilerTest {
+    @Test fun flowSeparatesTankChangesFromProductionAndDelivery() {
+        val flow = BoilerFlow()
+        flow.sample(200, 500, 0)
+        repeat(100) { flow.sample(205, 2000, 3) }
+        assertEquals(16, flow.waterIn)
+        assertEquals(6, flow.waterUsed)
+        assertEquals(600, flow.steamProduced)
+        assertEquals(300, flow.steamOut)
+        flow.sample(205, 2000, 3)
+        assertEquals(0, flow.waterIn)
+        assertEquals(0, flow.steamProduced)
+        assertEquals(0, flow.steamOut)
+    }
+
     @Test fun thermalInputOffsetsElectricityAndInterlocksStopHeating() {
         assertEquals(2000.0, heaterDemand(2000.0, -40.0, 1, 1000))
         assertEquals(1000.0, heaterDemand(2000.0, 980.0, 1, 1000))

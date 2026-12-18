@@ -12,6 +12,35 @@ import net.minecraft.nbt.NBTTagCompound
 import kotlin.test.*
 
 class PlcElementTest {
+    @Test fun liveMonitorSendsOneInitialFrameThenOnlyChanges() {
+        val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
+        val server = PlcContainer(unit)
+        val client = PlcContainer(null)
+        val updates = mutableListOf<Int>()
+        server.addCraftingToCrafters(object : net.minecraft.inventory.ICrafting {
+            override fun sendContainerAndContentsToPlayer(menu: net.minecraft.inventory.Container, items: MutableList<*>?) {}
+            override fun sendSlotContents(menu: net.minecraft.inventory.Container, id: Int, stack: net.minecraft.item.ItemStack?) {}
+            override fun sendProgressBarUpdate(menu: net.minecraft.inventory.Container, id: Int, value: Int) {
+                updates.add(id)
+                client.updateProgressBar(id, value.toShort().toInt())
+            }
+        })
+        assertEquals((0..63).toList(), updates)
+        updates.clear()
+        server.detectAndSendChanges()
+        assertTrue(updates.isEmpty())
+        val driver = unit.electricalComponentList[49] as NbtElectricalGateOutputProcess
+        driver.setHighImpedance(false)
+        driver.setOutputNormalizedSafe(0.75)
+        server.detectAndSendChanges()
+        assertEquals(listOf(49), updates)
+        assertEquals("3.75", PlcMonitor.volts(client.readings[49]))
+        assertTrue(client.readings[49] < 0)
+        driver.setHighImpedance(true)
+        server.detectAndSendChanges()
+        assertTrue(client.readings[49] >= 0)
+    }
+
     private val savedInstance = Eln.instance
     private val savedCable = savedInstance?.signalCableDescriptor
     private val cable = ElectricalCableDescriptor("PLC test cable", null, "", true)

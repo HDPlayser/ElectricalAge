@@ -137,6 +137,7 @@ Smallest=Kleinster
 Specify_the_channel=Kanal angeben
 Speed=Drehzahl
 State=Zustand
+Steam=Dampf
 Stored_energy\:_%1$J_(%2$%)=Gespeicherte Energie: %1$J (%2$%)
 Subsystem_Matrix_Size=Subsystem-Matrixgröße
 Temperature=Temperatur
@@ -158,6 +159,7 @@ Voltage=Spannung
 Voltage\:_%1$V=Spannung: %1$V
 Voltage_drop=Spannungsabfall
 Voltages=Spannungen
+Water=Wasser
 Write=Schreiben
 Yes=Ja
 You_can't_place_this_block_at_this_side=Dieser Block kann nicht an dieser Seite platziert werden
@@ -1972,6 +1974,8 @@ Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable sign
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
+Outputs=Outputs
+PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply
 PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
 PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
 Program_too_long_(4096_characters).=Program too long (4096 characters).
@@ -1996,6 +2000,14 @@ Set_min/max_values_in_GUI\nto_map_temperature_to_output.=Min/Max-Werte in der GU
 
 # src/main/kotlin/mods/eln/sixnode/thermometersensor/ThermometerSensorElement.kt
 Biome_temperature=Biomtemperatur
+
+# src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
+Electrical_power=Leistungsaufnahme
+Flow_rates_(5_s_average)=Durchsatz (5-Sekunden-Mittel)
+Steam_delivered=Dampfabgabe
+Steam_produced=Dampferzeugung
+Water_consumed=Wasserverbrauch
+Water_intake=Wasserzufuhr
 
 # src/main/kotlin/mods/eln/transparentnode/DcDc.kt
 This_DC/DC_has_unrealistic_capacitance_effects_and_can_sink/source_power_that_violates_Newton's_laws=Dieser DC/DC hat unrealistische Kapazitätseffekte und kann Leistung aufnehmen/abgeben, die Newtons Gesetze verletzt
@@ -2045,6 +2057,7 @@ Signal_input_doesn't_require_power,_and_interfaces_are_tailored_to_gameplay=Sign
 Connect_a_signal_cable_at_the_front_to_vary_the_voltage_from_minimum_to_maximum.=Connect a signal cable at the front to vary the voltage from minimum to maximum.
 Conversion_losses=Conversion losses
 Converter_temperature=Converter temperature
+Electronics\:_%1$=Electronics: %1$
 Fixed_(V)=Fixed (V)
 Fixed_output_voltage_without_a_signal_cable_(V)=Fixed output voltage without a signal cable (V)
 Front_and_back_connections_are_isolated\nground_references_for_each_side.=Front and back connections are isolated\nground references for each side.
@@ -2063,9 +2076,7 @@ Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal ca
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Kupfer-Wärmeleitungen links und rechts können die Elektroheizung unterstützen oder ersetzen.
 Heater\:_%1$_at_%2$=Heizleistung: %1$ bei %2$
-Power_below,_water_at_the_lower_rear,_steam_on_top.=Strom von unten, Wasser hinten unten, Dampf nach oben.
-Steam=Dampf
-Water=Wasser
+Power_at_the_front,_water_at_the_lower_rear,_steam_on_top.=Strom vorne, Wasser hinten unten, Dampf nach oben.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=Kalt -> Heiß = verbraucht Wärme

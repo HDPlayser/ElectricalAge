@@ -49,7 +49,7 @@ class SteamBoilerDescriptor(name: String, val volts: Double, val watts: Double, 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: EntityPlayer?, list: MutableList<String>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
         list.add(tr("Heater: %1$ at %2$", Utils.plotPower(watts), Utils.plotVolt("", volts)))
-        list.add(tr("Power below, water at the lower rear, steam on top."))
+        list.add(tr("Power at the front, water at the lower rear, steam on top."))
         list.add(tr("Copper thermal cables on either side can supplement or replace electricity."))
     }
 }
@@ -75,6 +75,16 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
     private val water = FluidTank(8000)
     val steam = FluidTank(16000)
     private var heating = false
+    private val flow = BoilerFlow()
+    private var boiled = 0
+
+    override fun hasGui() = true
+    override fun newContainer(side: Direction, player: EntityPlayer) = BoilerContainer(this)
+
+    internal fun readings() = intArrayOf(
+        heater.power.toInt(), (vessel.temperatureCelsius + getAmbientTemperatureCelsius()).toInt(),
+        water.fluidAmount, steam.fluidAmount, flow.waterIn, flow.waterUsed, flow.steamOut, flow.steamProduced
+    )
 
     init {
         electricalLoadList.add(input)
@@ -100,22 +110,24 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
             val fluid = ThermalRegistry.resolveFluid("steam") ?: return
             val stack = FluidStack(fluid, count * STEAM_BATCH)
             if (steam.fill(stack, false) == stack.amount) {
+                boiled += count
                 water.drain(count, true)
                 steam.fill(stack, true)
                 vessel.temperatureCelsius -= count * BOILING_ENERGY / capacity
             }
         }
+        flow.sample(water.fluidAmount, steam.fluidAmount, boiled)
         // Pc measures the net thermal network input, including standing losses.
         val demand = heaterDemand(spec.watts, vessel.Pc, water.fluidAmount, steam.capacity - steam.fluidAmount)
         heating = demand > 0.0
         if (heating) heater.setResistance(spec.volts * spec.volts / demand) else heater.highImpedance()
     }
 
-    override fun getElectricalLoad(side: Direction, lrdu: LRDU) = if (side == Direction.YN) input else null
+    override fun getElectricalLoad(side: Direction, lrdu: LRDU) = if (side == front) input else null
     override fun getThermalLoad(side: Direction, lrdu: LRDU) =
         if (side == front.left() || side == front.right()) vessel else null
     override fun getConnectionMask(side: Direction, lrdu: LRDU) = when (side) {
-        Direction.YN -> NodeBase.maskElectricalPower
+        front -> NodeBase.maskElectricalPower
         front.left(), front.right() -> NodeBase.maskThermal
         else -> 0
     }
@@ -182,6 +194,9 @@ class SteamOutlet : TileEntity(), IFluidHandler {
 
 class SteamBoilerRender(tile: TransparentNodeEntity, descriptor: TransparentNodeDescriptor) :
     TransparentNodeElementRender(tile, descriptor) {
+    override fun newGuiDraw(side: Direction, player: EntityPlayer) =
+        BoilerGui(BoilerContainer(null), transparentNodeDescriptor.newItemStack().displayName)
+
     override fun draw() {
         front!!.glRotateXnRef()
         drawBoiler((transparentNodeDescriptor as SteamBoilerDescriptor).volts == Eln.HVU, false)

@@ -1,5 +1,31 @@
 
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
 apply plugin: 'org.jetbrains.kotlin.jvm'
+
+// Forge scans run/client/mods, while GTNH stages the reobfuscated JAR separately.
+def stagedEln = fileTree('run/obfuscated/mods') { include 'Eln-*.jar' }
+def clientMods = file('run/client/mods')
+def localEln = new File(clientMods, 'Eln-local-obf.jar')
+def otherEln = fileTree(clientMods) {
+    include '*.jar', '1.7.10/*.jar'
+    exclude 'Eln-local-obf.jar'
+}
+
+tasks.matching { it.name == 'runObfClient' }.configureEach {
+    dependsOn 'prepareObfModsFolder'
+    doFirst {
+        def source = stagedEln.singleFile
+        def conflicts = otherEln.files.findAll { it.name ==~ /(?i)Eln.*\.jar/ && it != localEln }
+        if (conflicts) {
+            throw new GradleException("Another Eln JAR is already installed: ${conflicts}")
+        }
+        Files.createDirectories(clientMods.toPath())
+        logger.lifecycle("Installing {} as {}", source.name, localEln)
+        Files.copy(source.toPath(), localEln.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+}
 
 tasks.named("processResources", ProcessResources).configure {
     exclude(["**/_Common", "**/_TEMPLATES", "**/export_*.png", "**/*.blend*", "**/temp/**/*", "**/model-to-be-integrated/**/*"])

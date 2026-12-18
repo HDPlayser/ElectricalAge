@@ -4,6 +4,11 @@ import net.minecraft.nbt.NBTTagCompound
 import kotlin.math.sqrt
 
 internal class BuckBoostControl {
+    private companion object {
+        const val THROTTLE_CELSIUS = 120.0
+        const val SHUTDOWN_CELSIUS = THROTTLE_CELSIUS + 20.0
+    }
+
     private val keys = arrayOf("fixedVoltage", "minimumVoltage", "maximumVoltage")
     val values = doubleArrayOf(50.0, 0.0, 200.0)
 
@@ -36,10 +41,13 @@ internal class BuckBoostControl {
     }
 
     private val efficiency = 0.95
+    var throttling = false
+        private set
     fun loss(outputPower: Double) = outputPower / efficiency - outputPower
 
     fun solve(input: OneWayDcDcThevenin, output: OneWayDcDcThevenin, target: Double, temperature: Double): OneWayDcDcTransfer? {
-        if (target <= 0.0 || temperature >= 110.0 || input.voltage <= 0.0 || output.resistance <= 0.0) return null
+        throttling = temperature >= SHUTDOWN_CELSIUS
+        if (target <= 0.0 || throttling || input.voltage <= 0.0 || output.resistance <= 0.0) return null
         // At a ratio limit k, solve Vin * (Voc - Vin) / Rin = Vout * Iout / efficiency
         // with Vout = k * Vin. This accounts for input sag under load.
         val r = input.resistance.coerceAtLeast(0.0) / (efficiency * output.resistance)
@@ -54,14 +62,18 @@ internal class BuckBoostControl {
             minOf(boostLimit, 120_000.0)
         }
         if (high < low || !high.isFinite() || !low.isFinite()) return null
-        var voltage = target.coerceIn(low, high)
-        // Above 90 °C reduce the allowed dissipation to zero at 110 °C.
-        if (temperature > 90.0) {
-            val power = (110.0 - temperature) * 10.0 / loss(1.0)
-            val v = output.voltage
-            voltage = minOf(voltage, (v + sqrt(v * v + 4.0 * power * output.resistance)) / 2.0)
+        val voltage = target.coerceIn(low, high)
+        var result = OneWayDcDcMath.solve(input, output, voltage / input.voltage, voltage, efficiency) ?: return null
+        // Reduce allowed dissipation by 10 W per degree until shutdown.
+        if (temperature >= THROTTLE_CELSIUS) {
+            val power = (SHUTDOWN_CELSIUS - temperature) * 10.0 / loss(1.0)
+            if (result.power > power) {
+                throttling = true
+                val v = output.voltage
+                val limited = (v + sqrt(v * v + 4.0 * power * output.resistance)) / 2.0
+                result = OneWayDcDcMath.solve(input, output, limited / input.voltage, limited, efficiency) ?: return null
+            }
         }
-        val result = OneWayDcDcMath.solve(input, output, voltage / input.voltage, voltage, efficiency) ?: return null
         if (result.outputSourceVoltage < result.inputSourceVoltage * VariableDcDcProcess.MIN_RATIO - 1e-8) return null
         return result
     }

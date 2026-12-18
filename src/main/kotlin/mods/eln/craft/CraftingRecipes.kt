@@ -10,6 +10,7 @@ import mods.eln.misc.Utils.addSmelting
 import mods.eln.misc.Utils.areSame
 import mods.eln.misc.Utils.println
 import mods.eln.railroad.EntityElectricMinecart
+import net.minecraft.entity.EntityList
 import net.minecraft.init.Blocks
 import net.minecraft.init.Items
 import net.minecraft.item.ItemStack
@@ -2770,17 +2771,22 @@ object CraftingRecipes {
         val redColor = (255 shl 16)
         val orangeColor = (255 shl 16) + (200 shl 8)
 
-        var replicatorRegistrationId = Eln.config.getIntOrElse("entities.replicator.entityId", -1)
-        if (replicatorRegistrationId == -1) {
-            replicatorRegistrationId = EntityRegistry.findGlobalUniqueEntityId()
-            Eln.config.setInt("entities.replicator.entityId", replicatorRegistrationId)
-            Eln.config.save()
-        }
-        println("Replicator registred at$replicatorRegistrationId")
+        val configuredId = Eln.config.getIntOrElse("entities.replicator.entityId", -1)
+        val owner = EntityList.getClassFromID(configuredId)
+        val replicatorRegistrationId = if (configuredId == -1 || owner != null) {
+            EntityRegistry.findGlobalUniqueEntityId()
+        } else configuredId
         EntityRegistry.registerGlobalEntityID(
             ReplicatorEntity::class.java, I18N.TR_NAME(I18N.Type.ENTITY, "EAReplicator"),
             replicatorRegistrationId, redColor, orangeColor
         )
+        if (replicatorRegistrationId != configuredId) {
+            if (owner != null) {
+                LogWrapper.warning("Replicator entity ID %d is used by %s. Using %d instead.", configuredId, owner.name, replicatorRegistrationId)
+            }
+            Eln.config.setInt("entities.replicator.entityId", replicatorRegistrationId)
+            Eln.config.save()
+        }
 
         ReplicatorEntity.dropList.add(Eln.findItemStack("Iron Dust", 1))
         ReplicatorEntity.dropList.add(Eln.findItemStack("Copper Dust", 1))

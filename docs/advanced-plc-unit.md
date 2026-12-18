@@ -17,6 +17,15 @@ AttachEventHandler(A, value => {
 
 **Strg+A** wählt alles aus, **Strg+C** kopiert das ganze Programm, **Strg+V** fügt ein. Mit Pfeiltasten, Pos1, Ende und Mausklick den Cursor bewegen. **Esc** schließt ohne weitere Übernahme. Beim Syntaxfehler bleibt das bisherige Programm aktiv. Ein leeres Programm speichern, um die PLC abzuschalten.
 
+## Live-Anzeige rechts im Editor
+
+Die vier Spalten A bis D zeigen alle 16 Adern pro Port in Volt. Die erste Zeile (`black`) gilt auch für normale Signalkabel. Auf schmalen Bildschirmen markieren Farbfelder die Zeilen. Mit der Maus über einem Wert erscheinen unten der vollständige Kanalname und der Signalpegel in Prozent.
+
+- **Hellblau** zeigt den gemessenen Eingang, auch wenn noch kein Programm läuft.
+- **Orange** zeigt den aktuell von der PLC ausgegebenen Sollwert. Unter Last kann die tatsächliche Leitungsspannung abweichen. Nach `release` wird wieder die Eingangsspannung angezeigt.
+
+Die Anzeige folgt dem laufenden Programm. Änderungen im Editor werden erst mit **Strg+S** aktiv. Auf der deutschen Tastatur ergeben **AltGr+7** und **AltGr+0** die geschweiften Klammern `{` und `}`.
+
 ## Vorschläge im Editor
 
 Mit **Strg+Leertaste** die Liste öffnen oder einfach anfangen zu tippen. Bei `set` erscheinen die Timer, bei `A.` alle Busfarben und bei `A.light_` nur noch die hellen Farben. Nach `read(` zeigt Strg+Leertaste die vier Ports. Die Liste enthält auch im Programm deklarierte Variablen und Funktionen.

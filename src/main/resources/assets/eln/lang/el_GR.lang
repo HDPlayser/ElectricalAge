@@ -137,6 +137,7 @@ Smallest=Μικρότερο
 Specify_the_channel=Καθορίστε το κανάλι
 Speed=Ταχύτητα
 State=Κατάσταση
+Steam=Steam
 Stored_energy\:_%1$J_(%2$%)=Αποθηκευμένη ενέργεια: %1$J (%2$%)
 Subsystem_Matrix_Size=Μέγεθος πίνακα υποσυστήματος
 Temperature=Θερμοκρασία
@@ -158,6 +159,7 @@ Voltage=Τάση
 Voltage\:_%1$V=Τάση: %1$V
 Voltage_drop=Πτώση τάσης
 Voltages=Τάσεις
+Water=Water
 Write=Εγγραφή
 Yes=Ναι
 You_can't_place_this_block_at_this_side=Δεν μπορείτε να τοποθετήσετε αυτό το μπλοκ σε αυτήν την πλευρά
@@ -1972,6 +1974,8 @@ Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable sign
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
+Outputs=Outputs
+PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply
 PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
 PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
 Program_too_long_(4096_characters).=Program too long (4096 characters).
@@ -1996,6 +2000,14 @@ Set_min/max_values_in_GUI\nto_map_temperature_to_output.=Ορίστε ελάχ./
 
 # src/main/kotlin/mods/eln/sixnode/thermometersensor/ThermometerSensorElement.kt
 Biome_temperature=Θερμοκρασία βιώματος
+
+# src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
+Electrical_power=Electrical power
+Flow_rates_(5_s_average)=Flow rates (5 s average)
+Steam_delivered=Steam delivered
+Steam_produced=Steam produced
+Water_consumed=Water consumed
+Water_intake=Water intake
 
 # src/main/kotlin/mods/eln/transparentnode/DcDc.kt
 This_DC/DC_has_unrealistic_capacitance_effects_and_can_sink/source_power_that_violates_Newton's_laws=Αυτός ο DC/DC έχει μη ρεαλιστικά φαινόμενα χωρητικότητας και μπορεί να καταβυθίζει/παρέχει ισχύ που παραβιάζει τους νόμους του Νεύτωνα
@@ -2045,6 +2057,7 @@ Signal_input_doesn't_require_power,_and_interfaces_are_tailored_to_gameplay=Η �
 Connect_a_signal_cable_at_the_front_to_vary_the_voltage_from_minimum_to_maximum.=Connect a signal cable at the front to vary the voltage from minimum to maximum.
 Conversion_losses=Conversion losses
 Converter_temperature=Converter temperature
+Electronics\:_%1$=Electronics: %1$
 Fixed_(V)=Fixed (V)
 Fixed_output_voltage_without_a_signal_cable_(V)=Fixed output voltage without a signal cable (V)
 Front_and_back_connections_are_isolated\nground_references_for_each_side.=Front and back connections are isolated\nground references for each side.
@@ -2063,9 +2076,7 @@ Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal ca
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Copper thermal cables on either side can supplement or replace electricity.
 Heater\:_%1$_at_%2$=Heater: %1$ at %2$
-Power_below,_water_at_the_lower_rear,_steam_on_top.=Power below, water at the lower rear, steam on top.
-Steam=Steam
-Water=Water
+Power_at_the_front,_water_at_the_lower_rear,_steam_on_top.=Power at the front, water at the lower rear, steam on top.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=Κρύο -> Ζεστό = καταναλώνει θερμότητα

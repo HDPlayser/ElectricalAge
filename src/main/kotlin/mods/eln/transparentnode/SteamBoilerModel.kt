@@ -55,7 +55,10 @@ internal fun drawBoiler(highVoltage: Boolean, item: Boolean) {
     part(-.4, 1.33, .19, .09f, .08f, dark, 'x')
     part(-.41, 1.33, .19, .072f, .02f, 0xF4F2DE, 'x')
     part(-.422, 1.35, .19, .009f, .05f, dark)
-    part(-.38, -.27, -.1, .098f, .35f, accent)
+    part(-.38, -.31, -.19, .075f, .35f, accent)
+    part(-.48, 0.0, 0.0, .11f, .15f, dark, 'x')
+    part(-.495, 0.0, 0.0, .085f, .02f, accent, 'x')
+    part(-.5, 0.0, 0.0, .05f, .01f, copper, 'x')
     glPopMatrix()
     glPopAttrib()
 }

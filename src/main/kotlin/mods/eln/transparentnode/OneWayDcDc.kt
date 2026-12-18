@@ -258,6 +258,7 @@ class OneWayDcDcElement(
     var ratioControl = 1.0
     var activeRatio = 1.0
     var movedPower = 0.0
+    internal var throttling = false
     var populated = false
 
     private val primaryVoltageWatchdog = VoltageStateWatchDog(primaryLoad)
@@ -492,7 +493,11 @@ class OneWayDcDcElement(
             }
             stream.writeFloat(load)
             stream.writeBoolean(inventory.getStackInSlot(OneWayDcDcContainer.CasingSlotId) != null)
-            regulator?.values?.forEach(stream::writeDouble)
+            if (regulator != null) {
+                regulator.values.forEach(stream::writeDouble)
+                stream.writeFloat(temperature().toFloat())
+                stream.writeBoolean(throttling)
+            }
         } catch (e: IOException) {
             e.printStackTrace()
         }
@@ -667,6 +672,7 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
     override fun rootSystemPreStepProcess() {
         element.activeRatio = element.computeRatio()
         element.movedPower = 0.0
+        element.throttling = false
 
         if (!element.populated) {
             idleSourcesFromThevenin()
@@ -710,6 +716,7 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
         val regulator = element.regulator
         if (regulator != null) {
             val transfer = regulator.solve(inputTh, outputTh, element.targetVoltage(), element.temperature())
+            element.throttling = regulator.throttling
             if (transfer == null) {
                 idleSources(inputTh.voltage, outputTh.voltage)
                 return
@@ -902,6 +909,10 @@ class OneWayDcDcRender(
     private val oneWayDescriptor = descriptor as OneWayDcDcDescriptor
     internal val regulator = if (oneWayDescriptor.regulated) BuckBoostControl() else null
     private val load = SlewLimiter(0.5f)
+    var electronicsTemperature = Double.NaN
+        private set
+    var throttling = false
+        private set
     private var primaryStackSize = 0
     private var secondaryStackSize = 0
     private var primaryThickness = 1.0f
@@ -1003,7 +1014,11 @@ class OneWayDcDcRender(
             cableRenderType = null
             load.target = stream.readFloat()
             hasCasing = stream.readBoolean()
-            regulator?.values?.let { values -> for (i in values.indices) values[i] = stream.readDouble() }
+            if (regulator != null) {
+                for (i in regulator.values.indices) regulator.values[i] = stream.readDouble()
+                electronicsTemperature = stream.readFloat().toDouble()
+                throttling = stream.readBoolean()
+            }
         } catch (e: IOException) {
             e.printStackTrace()
         }
@@ -1110,6 +1125,16 @@ class OneWayDcDcGui(
         drawString(7, 6, tr("Fixed (V)"))
         drawString(122, 6, tr("Min (V)"))
         drawString(122, 36, tr("Max (V)"))
+    }
+
+    override fun drawGuiContainerForegroundLayer(mx: Int, my: Int) {
+        if (render.regulator != null) {
+            val temperature = render.electronicsTemperature
+            val value = if (temperature.isFinite()) Utils.plotCelsius("", temperature).trim() else "—"
+            val color = if (render.throttling) 0xB00000 else 0x303030
+            fontRendererObj.drawString(tr("Electronics: %1$", value), 7, 78, color)
+        }
+        super.drawGuiContainerForegroundLayer(mx, my)
     }
 
     override fun textFieldNewValue(textField: mods.eln.gui.GuiTextFieldEln, value: String) {
