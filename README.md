@@ -21,6 +21,8 @@ Die Übersicht fasst die Änderungen gegenüber dem [Upstream-Stand 6a8cd0df](ht
 - **Advanced PLC Unit** – Die programmierbare Steuerung hat vier Anschlüsse für einzelne Signale oder Busse mit je 16 Kanälen. Programme können auf Signaländerungen reagieren und analoge oder digitale Ausgänge steuern. Der Editor bietet Codevervollständigung, ein Protokoll und eine Live-Anzeige der Spannungen. Die [deutsche PLC-Anleitung](docs/advanced-plc-unit.md) enthält das Rezept und Beispielprogramme.
 - **Dampfkessel für Mittel- und Hochspannung** – Beide Varianten lassen sich herstellen und mit Strom, Wärme über Kupfer-Wärmekabel oder beidem betreiben. Strom wird vorne angeschlossen, Wasser hinten unten und der Dampfauslass oben. Die Bedienoberfläche zeigt unter anderem die Heizleistung sowie den Wasser- und Dampfdurchfluss. Die Kessel haben ein eigenes 3D-Modell und Siedegeräusche.
 - **Constant Buck Boost Converter** – Der Gleichspannungswandler kann die Spannung erhöhen oder senken. Ohne Signalkabel hält er einen festen Sollwert. Mit einem Signal am vorderen Anschluss lässt sich die Ausgangsspannung zwischen zwei einstellbaren Grenzen regeln. Die Simulation berücksichtigt Umwandlungsverluste, Kühlung und Überhitzungsschutz.
+- **Mehr LED** 5 weitere Lichtsockel. Eine davon als LED Streifen Programmierbar
+<img width="1125" height="658" alt="image" src="https://github.com/user-attachments/assets/b6584fc9-655f-49d6-b181-9056a448febf" />
 
 ### Simulation und Einstellungen
 
