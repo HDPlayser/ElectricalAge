@@ -15,7 +15,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
     val choices = suggestions(force)
 
     private fun suggestions(force: Boolean): List<Suggestion> {
-        if ("//" in before.substringAfterLast('\n')) return emptyList()
+        if (insideText(before.substringAfterLast('\n'))) return emptyList()
         val color = portSuffix.containsMatchIn(context)
         if (!force && !color && word.isEmpty()) return emptyList()
         val candidates = when {
@@ -43,6 +43,18 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
     }
 
     companion object {
+        private fun insideText(line: String): Boolean {
+            var quote: Char? = null
+            var escaped = false
+            for ((i, c) in line.withIndex()) {
+                if (escaped) escaped = false
+                else if (quote != null) {
+                    if (c == '\\') escaped = true else if (c == quote) quote = null
+                } else if (c == '"' || c == '\'') quote = c
+                else if (c == '/' && line.getOrNull(i + 1) == '/') return true
+            }
+            return quote != null
+        }
         private val portSuffix = Regex("""\b[A-D]\s*\.$""")
         private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|analog|digital|release|onChange|onRead)\s*\($""")
         private val comments = Regex("""//[^\n]*""")
@@ -51,6 +63,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         private val colors = SignalBusChannel.values().map { Suggestion(it.name.lowercase()) }.sortedBy { it.name }
         private val ports = "ABCD".map { Suggestion(it.toString()) }
         private val builtins = listOf(
+            Suggestion("log(\"...\")", "log(\"|\");"),
             Suggestion("AttachEventHandler(A, callback)", "AttachEventHandler(A, (value, previous) => {\n    |\n});"),
             Suggestion("AttachReadHandler(A, callback)", "AttachReadHandler(A, value => {\n    |\n});"),
             Suggestion("setInterval(callback, ms)", "setInterval(() => {\n    |\n}, 1000);"),

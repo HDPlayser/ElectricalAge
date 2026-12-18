@@ -5,7 +5,10 @@ import java.util.concurrent.*
 /** One producer (server), at most one consumer per PLC. Replacement discards the entire old mailbox. */
 internal class PlcRuntime(private val program: PlcProgram, private val executor: Executor = pool) {
     private val pending = ArrayBlockingQueue<DoubleArray>(32)
-    private val ready = ArrayBlockingQueue<DoubleArray>(32)
+    private class Result(val outputs: DoubleArray, val log: List<String>)
+    private val ready = ArrayBlockingQueue<Result>(32)
+    var log = emptyList<String>()
+        private set
     private var running = false
     @Volatile var failed = false
         private set
@@ -14,7 +17,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
     @Synchronized
     fun tick(inputs: DoubleArray): DoubleArray {
         if (!failed) {
-            ready.poll()?.let { window = it }
+            ready.poll()?.let { window = it.outputs; log = it.log }
             if (!pending.offer(inputs.copyOf())) failed = true
             else if (!running) {
                 running = true
@@ -35,7 +38,8 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 val frame = synchronized(this) {
                     pending.poll() ?: run { running = false; return }
                 }
-                if (!ready.offer(program.scan(frame))) failed = true
+                val outputs = program.scan(frame)
+                if (!ready.offer(Result(outputs, program.logSnapshot))) failed = true
             }
         } catch (_: RuntimeException) {
             failed = true

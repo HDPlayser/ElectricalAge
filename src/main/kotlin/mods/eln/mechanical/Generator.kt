@@ -229,16 +229,13 @@ class GeneratorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) 
                     (regulatorVoltageTarget - rampRate * dt).coerceAtLeast(targetU)
             }
 
-            val droopedTarget = (regulatorVoltageTarget -
-                Math.abs(electricalPowerSource.current) * desc.regulatorDroopResistance).coerceAtLeast(0.0)
-
             val commandedVoltage = if (th.isHighImpedance()) {
                 regulatorCurrentLimitRequest = 0.0
-                droopedTarget
+                regulatorVoltageTarget
             } else {
                 regulatorCurrentLimitRequest = desc.regulatorCurrentLimit.toDouble()
-                val currentLimitedVoltage = th.voltage + regulatorCurrentLimitRequest * th.resistance
-                minOf(droopedTarget, currentLimitedVoltage)
+                generatorVoltage(regulatorVoltageTarget, th.voltage, th.resistance,
+                    desc.regulatorDroopResistance, regulatorCurrentLimitRequest)
             }
             regulatorFilteredOutputVoltage = if (regulatorFilteredOutputVoltage <= 0.0) {
                 commandedVoltage

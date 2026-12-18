@@ -200,10 +200,9 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
     SimpleShaftElement(node, desc_) {
     val desc = desc_ as MotorDescriptor
     private var driveSpeedTarget = 0.0
-    private var driveIntegrator = 0.0
+    private val controller = MotorCurrentController()
     private var driveCurrentRequest = 0.0
     private var driveFilteredSupplyVoltage = 0.0
-    private var driveFilteredOutputVoltage = 0.0
     private var driveStallTimer = 0.0
 
     internal val wireLoad = NbtElectricalLoad("wireLoad")
@@ -253,7 +252,7 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
             val supplyPresent = !th.isHighImpedance() && th.voltage > desc.nominalU * 0.1
             if (!supplyPresent) {
                 driveSpeedTarget = 0.0
-                driveIntegrator = 0.0
+                controller.reset()
                 driveCurrentRequest = 0.0
                 driveFilteredSupplyVoltage = th.voltage.coerceAtLeast(0.0)
                 driveStallTimer = 0.0
@@ -262,7 +261,6 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
                 } else {
                     maxOf(noTorqueU, th.voltage)
                 }
-                driveFilteredOutputVoltage = idleVoltage
                 powerSource.setVoltage(idleVoltage)
                 return
             }
@@ -287,26 +285,14 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
                     (driveSpeedTarget - rampRate * dt).coerceAtLeast(commandedTargetSpeed)
             }
 
-            val speedError = (driveSpeedTarget - shaft.rads).coerceAtLeast(0.0)
-            val nextIntegrator = (driveIntegrator + speedError * dt).coerceIn(0.0, desc.nominalRads.toDouble() * 4.0)
-            val requestedCurrent =
-                (desc.driveSpeedKp * speedError + desc.driveSpeedKi * nextIntegrator).coerceIn(0.0, desc.driveCurrentLimit.toDouble())
-            val seriesResistance = getDriveSeriesResistance(th)
-            val availableCurrent = if (th.isHighImpedance() || seriesResistance <= 0.0) {
-                0.0
-            } else {
-                ((th.voltage - noTorqueU) / seriesResistance).coerceAtLeast(0.0)
-            }
-            val effectiveCurrent = requestedCurrent.coerceAtMost(availableCurrent)
-
-            if (effectiveCurrent < desc.driveCurrentLimit * 0.999) {
-                driveIntegrator = nextIntegrator
-            }
-            driveCurrentRequest = effectiveCurrent
-
+            driveCurrentRequest = controller.step(
+                driveSpeedTarget - shaft.rads, desc.driveSpeedKp.toDouble(), desc.driveSpeedKi,
+                desc.driveCurrentLimit.toDouble(), desc.nominalU.toDouble(), th.voltage - noTorqueU,
+                th.resistance, dt, desc.driveOutputFilterTime
+            )
             val stalled = shaft.rads >= 0.0 &&
                 shaft.rads < desc.driveStallSpeedThreshold &&
-                effectiveCurrent >= desc.driveCurrentLimit * 0.95
+                driveCurrentRequest >= desc.driveCurrentLimit * 0.95
             driveStallTimer = if (stalled) {
                 driveStallTimer + dt
             } else {
@@ -314,23 +300,12 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
             }
             if (driveStallTimer >= desc.driveStallDetectTime) {
                 driveSpeedTarget = shaft.rads.coerceAtLeast(0.0)
-                driveIntegrator = 0.0
+                controller.reset()
             }
 
-            val commandedVoltage = if (th.isHighImpedance()) {
-                noTorqueU
-            } else {
-                th.voltage - driveCurrentRequest * seriesResistance
-            }
-            driveFilteredOutputVoltage = if (driveFilteredOutputVoltage <= 0.0) {
-                commandedVoltage
-            } else {
-                val alpha = (dt / desc.driveOutputFilterTime).coerceIn(0.0, 1.0)
-                driveFilteredOutputVoltage + (commandedVoltage - driveFilteredOutputVoltage) * alpha
-            }
-            powerSource.setVoltage(driveFilteredOutputVoltage)
+            // getTh probes the source itself, including the winding resistance.
+            powerSource.setVoltage(th.voltage - driveCurrentRequest * th.resistance)
         }
-
         private fun getSupplyThevenin(noTorqueU: Double): MotorSupplyThevenin {
             val positiveSystem = wireLoad.subSystem ?: return MotorSupplyThevenin(noTorqueU, MnaConst.highImpedance)
             val positive = positiveSystem.getTh(wireLoad, powerSource)
@@ -353,10 +328,6 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
             )
         }
 
-        private fun getDriveSeriesResistance(th: MotorSupplyThevenin): Double {
-            return th.resistance + wireShaftResistor.resistance
-        }
-
         override fun rootSystemPreStepProcess() {
             process(0.0)
         }
@@ -373,7 +344,7 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
                 E = E * 10.0
             }
             maybePublishP(E / time)
-            E = E - defaultDrag * Math.max(shaft.rads, 1.0)
+            E -= defaultDrag * Math.max(shaft.rads, 1.0) * time
             shaft.energy += E * desc.efficiency
             thermal.movePowerTo(E * (1 - desc.efficiency))
         }

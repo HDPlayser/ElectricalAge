@@ -51,6 +51,7 @@ private class PlcState {
     val outputs = DoubleArray(CHANNELS) { Double.NaN }
     val variables = mutableMapOf<String, Double>()
     val reads = linkedSetOf<Int>()
+    val logLines = ArrayDeque<String>()
     var value = 0.0
     var previous = 0.0
 }
@@ -65,7 +66,9 @@ internal class PlcProgram(source: String) {
     private val startup = mutableListOf<Action>()
     private val timers = mutableListOf<Action>()
     private val onRead = Array(CHANNELS) { mutableListOf<Action>() }
-    private val tokens = Regex("""//[^\n]*|\w+|=>|==|!=|>=|<=|&&|\|\||\S""")
+    internal var logSnapshot = emptyList<String>()
+        private set
+    private val tokens = Regex("""//[^\n]*|"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|\w+|=>|==|!=|>=|<=|&&|\|\||\S""")
         .findAll(source.also { if (it.length > SOURCE_LIMIT) throw PlcError(1) })
         .filterNot { it.value.startsWith("//") }.toList()
     private var pos = 0
@@ -207,7 +210,40 @@ internal class PlcProgram(source: String) {
             onRead[channel].forEach { it() }
         }
         value = 0.0
+        if (logLines.isNotEmpty()) {
+            logSnapshot = (logSnapshot + logLines).takeLast(LOG_LINES)
+            logLines.clear()
+        }
         outputs.copyOf()
+    }
+
+    private fun logAction(): Action {
+        expect("(")
+        val parts = mutableListOf<PlcState.() -> String>()
+        do {
+            val token = peek() ?: fail()
+            if (token.startsWith('"') || token.startsWith('\'')) {
+                if (token.length < 2) fail()
+                next()
+                val literal = token.substring(1, token.lastIndex)
+                    .replace(Regex("""\\(["'\\])""")) { it.groupValues[1] }
+                parts.add { literal }
+            } else {
+                val number = expression()
+                parts.add { number().toString() }
+            }
+            if (take(",")) parts.add { " " } else if (!take("+")) break
+        } while (true)
+        expect(")")
+        return {
+            val line = StringBuilder()
+            for (part in parts) {
+                val piece = part()
+                if (line.length < LOG_LENGTH) line.append(piece.take(LOG_LENGTH - line.length))
+            }
+            if (logLines.size == LOG_LINES) logLines.removeFirst()
+            logLines.addLast(line.toString())
+        }
     }
 
     private fun block(depth: Int, single: Boolean = false, concise: Boolean = false): Action {
@@ -216,6 +252,7 @@ internal class PlcProgram(source: String) {
         val statements = mutableListOf<Action>()
         while (if (single) statements.isEmpty() else !take("}")) {
             when (val name = next()) {
+                "log" -> statements.add(logAction())
                 "after" -> {
                     expect("(")
                     val delay = next().toIntOrNull()?.takeIf { it > 0 } ?: fail()

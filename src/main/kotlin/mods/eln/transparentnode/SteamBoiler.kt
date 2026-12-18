@@ -17,6 +17,7 @@ import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
 import mods.eln.sim.process.destruct.VoltageStateWatchDog
 import mods.eln.sim.process.destruct.WorldExplosion
+import mods.eln.sound.SoundCommand
 import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
@@ -77,6 +78,7 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
     private var heating = false
     private val flow = BoilerFlow()
     private var boiled = 0
+    private var bubbleCooldown = 0.0
 
     override fun hasGui() = true
     override fun newContainer(side: Direction, player: EntityPlayer) = BoilerContainer(this)
@@ -101,6 +103,7 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
     }
 
     private fun tick(dt: Double) {
+        bubbleCooldown -= dt
         val boilingPoint = 100.0 - getAmbientTemperatureCelsius()
         val capacity = vessel.heatCapacity
         if (heating) vessel.temperatureCelsius += heater.power * dt * 0.98 / capacity
@@ -113,6 +116,11 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
                 boiled += count
                 water.drain(count, true)
                 steam.fill(stack, true)
+                if (bubbleCooldown <= 0.0) {
+                    val pitch = 0.94f + kotlin.random.Random.nextFloat() * 0.12f
+                    play(SoundCommand("eln:boiler_bubbling").smallRange().mulVolume(0.42f, pitch))
+                    bubbleCooldown = 0.45
+                }
                 vessel.temperatureCelsius -= count * BOILING_ENERGY / capacity
             }
         }

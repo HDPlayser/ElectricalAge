@@ -1,4 +1,8 @@
 {
+    "boiler_bubbling": {
+        "category": "block",
+        "sounds": ["boiler_bubbling1", "boiler_bubbling2", "boiler_bubbling3"]
+    },
     "smallalarm_critical": {
         "category": "record",
         "sounds": [

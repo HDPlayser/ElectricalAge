@@ -26,6 +26,24 @@ Die vier Spalten A bis D zeigen alle 16 Adern pro Port in Volt. Die erste Zeile 
 
 Die Anzeige folgt dem laufenden Programm. Änderungen im Editor werden erst mit **Strg+S** aktiv. Auf der deutschen Tastatur ergeben **AltGr+7** und **AltGr+0** die geschweiften Klammern `{` und `}`.
 
+## Log unter den Live-Werten
+
+Mit `log("Text");` schreibt das Programm eine Zeile ins Log der PLC. Die neueste Meldung steht unten. Einfache und doppelte Anführungszeichen sind möglich. Mit Kommas lassen sich Texte und Zahlen kombinieren. Die folgenden Meldungen zeigen den normierten Eingangspegel von 0 bis 1.
+
+```js
+log("PLC gestartet");
+AttachEventHandler(A.black, (value, previous) => {
+    log("A vorher:", previous, "jetzt:", value);
+    if (value >= 0.5) {
+        log('Eingang aktiv');
+    } else {
+        log("Eingang aus");
+    }
+});
+```
+
+Die PLC behält die letzten acht Meldungen mit jeweils höchstens 96 Zeichen. Je nach Fensterhöhe ist nur ein Teil davon sichtbar. Mit der Maus über einer gekürzten Zeile erscheint der vollständige Eintrag. Beim erneuten Starten des Programms oder Laden der Welt beginnt das Log leer.
+
 ## Vorschläge im Editor
 
 Mit **Strg+Leertaste** die Liste öffnen oder einfach anfangen zu tippen. Bei `set` erscheinen die Timer, bei `A.` alle Busfarben und bei `A.light_` nur noch die hellen Farben. Nach `read(` zeigt Strg+Leertaste die vier Ports. Die Liste enthält auch im Programm deklarierte Variablen und Funktionen.
@@ -63,6 +81,26 @@ setTimeout(() => {
 - `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
 - Zeiten werden auf volle 50-ms-Ticks aufgerundet, mindestens ein Tick. Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
 - Die PLC unterstützt einen Ausschnitt von JavaScript. Benannte Funktionen dienen als Callbacks. Variablen sind programmweit sichtbar, auch bei `var` und `const`. Nur Callback-Parameter sind lokal. Die bisherige Blocksyntax bleibt verfügbar und verwendet weiterhin Ticks.
+
+## Blinker mit Freigabe auf A
+
+Dieses Beispiel prüft A in jedem Tick. Ab 2,5 V ist D an und C wechselt jede Sekunde. Unter 2,5 V werden beide Ausgänge abgeschaltet. Beim nächsten Einschalten beginnt C wieder mit der hellen Phase. Es wird kein Intervall registriert.
+
+```js
+let phase = 0;
+tick {
+    let enabled = read(A.black) >= 0.5;
+    digital(D, enabled);
+    digital(C, enabled && phase < 20);
+    if (enabled) {
+        phase = (phase + 1) % 40;
+    } else {
+        phase = 0;
+    }
+}
+```
+
+Zur Fehlersuche im Live-Monitor die schwarze Zeile prüfen. Bei ausgeschaltetem Eingang müssen C und D nach der Verarbeitung orange 0,00 V anzeigen. Bleibt D an, zuerst den Messwert von A und das gespeicherte Programm prüfen. Zeigt C orange 0,00 V und die Lampe blinkt weiter, die Leitung auf weitere Signalquellen prüfen.
 
 ## Anschlüsse und Busfarben
 

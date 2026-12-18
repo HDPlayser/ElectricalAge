@@ -23,6 +23,7 @@ import net.minecraft.inventory.ICrafting
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import java.io.DataInputStream
+import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -43,11 +44,23 @@ class PlcDescriptor(name: String?, model: Obj3D?) : ElectricalMathDescriptor(nam
 class PlcContainer(val plc: PlcElement?) : Container() {
     // Each viewer has a separate container. Only send changed channels to that viewer.
     internal val readings = IntArray(CHANNELS) { Int.MIN_VALUE }
+    private var sentLog: List<String>? = null
 
     override fun detectAndSendChanges() {
         super.detectAndSendChanges()
         val unit = plc ?: return
         if (crafters.isEmpty()) return
+        val lines = unit.log
+        if (sentLog != lines) {
+            for (player in crafters.filterIsInstance<EntityPlayerMP>()) {
+                val packet = ByteArrayOutputStream()
+                val stream = DataOutputStream(packet)
+                unit.preparePacketForClient(stream)
+                PlcLog.write(stream, lines)
+                unit.sendPacketToClient(packet, player)
+            }
+            sentLog = lines
+        }
         for (i in readings.indices) {
             val reading = unit.reading(i)
             if (readings[i] == reading) continue
@@ -77,6 +90,8 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private var runtime: PlcRuntime? = null
     private val pendingSource = AtomicReference<String?>()
     private var fault = false
+    internal var log = emptyList<String>()
+        private set
 
     internal fun reading(i: Int): Int {
         val driver = drivers[i]
@@ -103,6 +118,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         }
         val engine = runtime ?: return
         val window = engine.tick(DoubleArray(CHANNELS) { pins[it].inputNormalized })
+        log = engine.log
         for ((i, driver) in drivers.withIndex()) {
             val released = window[i].isNaN()
             if (driver.isHighImpedance != released) driver.setHighImpedance(released)
@@ -161,6 +177,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         drivers.forEach { it.setHighImpedance(true) }
         source = text
         runtime = compiled
+        log = emptyList()
         fault = false
     }
 
@@ -168,7 +185,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         val menu = player?.openContainer as? PlcContainer ?: return
         if (menu.plc !== this || !menu.canInteractWith(player) || stream.readByte().toInt() != 1) return
         val text = stream.readUTF()
-        if (text.length <= SOURCE_LIMIT && text.all { it == '\n' || it in ' '..'~' }) pendingSource.set(text)
+        if (text.length <= SOURCE_LIMIT && text.all(::plcCharacter)) pendingSource.set(text)
     }
 
     override fun networkSerialize(stream: DataOutputStream) {

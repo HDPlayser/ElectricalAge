@@ -3,6 +3,41 @@ package mods.eln.sixnode.plc
 import kotlin.test.*
 
 class PlcCallbackTest {
+    @Test fun fallingEdgeCancelsBlinkEvenWhenIntervalIsDue() {
+        val program = PlcProgram("""
+            var interval = 0;
+            var switch = true;
+            AttachEventHandler(A.black, (value, previous) => {
+                clearInterval(interval);
+                digital(D, value);
+                if (value >= 0.5) {
+                    interval = setInterval(function() {
+                        switch = !switch;
+                        digital(C, switch);
+                    }, 1000);
+                } else {
+                    switch = true;
+                    digital(C, false);
+                }
+            });
+        """)
+        val runtime = PlcRuntime(program, java.util.concurrent.Executor { it.run() })
+        fun tick(x: Double) = runtime.tick(DoubleArray(64).also { it[0] = x })
+        tick(0.0)
+        for (duration in listOf(41, 60, 80, 95)) {
+            repeat(duration) { tick(1.0) }
+            val before = tick(0.0)
+            assertEquals(1.0, before[48])
+            assertEquals(if ((duration - 1) / 20 % 2 == 1) 0.0 else 1.0, before[32])
+            repeat(120) {
+                val off = tick(0.0)
+                assertEquals(0.0, off[32])
+                assertEquals(0.0, off[48])
+                assertFalse(runtime.failed)
+            }
+        }
+    }
+
     @Test fun documentedExamplesRunForTenSeconds() {
         val guide = java.io.File("docs/advanced-plc-unit.md").readText().replace("\r", "")
         val examples = Regex("```js\n([\\s\\S]*?)\n```").findAll(guide).toList()

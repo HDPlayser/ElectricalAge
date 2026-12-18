@@ -15,6 +15,12 @@ class PlcRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     ElectricalMathRender(tile, side, descriptor) {
     var source = ""
     var fault = false
+    @Volatile var logLines = emptyList<String>()
+        private set
+
+    override fun serverPacketUnserialize(stream: DataInputStream?) {
+        if (stream != null) logLines = PlcLog.read(stream)
+    }
 
     override fun readProcessorState(stream: DataInputStream) {
         source = stream.readUTF()
@@ -109,7 +115,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         val font = fontRendererObj
         val values = (inventorySlots as PlcContainer).readings
         val cells = width - 122
-        val rowHeight = ((height - 66) / 16).coerceIn(10, 14)
+        val rowHeight = ((height - 136) / 16).coerceIn(9, 14)
         val inputColor = 0x8EE7FF
         val outputColor = 0xFFBD70
         drawRect(left, 8, width - 8, height - 8, 0xFF182634.toInt())
@@ -141,7 +147,23 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 }
             }
         }
-        font.drawString(detail, left + 5, height - 20, 0xE2F0FF)
+        val logTop = 42 + 16 * rowHeight
+        drawRect(left + 3, logTop, width - 11, height - 10, 0xFF0D1722.toInt())
+        font.drawString(tr("Log"), left + 6, logTop + 3, 0x8EE7FF)
+        font.drawString(detail, width - 14 - font.getStringWidth(detail), logTop + 3, 0xE2F0FF)
+        val lines = render.logLines
+        val visible = ((height - logTop - 25) / 10).coerceIn(1, LOG_LINES)
+        for (i in 0 until minOf(visible, lines.size)) {
+            val line = lines[lines.lastIndex - i]
+            val y = height - 21 - i * 10
+            val available = width - left - 21
+            val cropped = font.getStringWidth(line) > available
+            val label = if (cropped) font.trimStringToWidth(line, available - 8) + "..." else line
+            font.drawString(label, left + 6, y, if (i == 0) 0xA6E5B8 else 0xB1C2D3)
+            if (cropped && mouseX in left until width - 8 && mouseY in y until y + 10) {
+                drawHoveringText(font.listFormattedStringToWidth(line, width / 2 - 20), mouseX, mouseY, font)
+            }
+        }
     }
 
     private fun insert(s: String) {
@@ -200,7 +222,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 Keyboard.KEY_SPACE -> if (!selected) suggest(true)
                 Keyboard.KEY_A -> selected = true
                 Keyboard.KEY_C -> setClipboardString(code)
-                Keyboard.KEY_V -> insert(getClipboardString().replace("\r", "").replace("\t", "    ").filter { it == '\n' || it in ' '..'~' })
+                Keyboard.KEY_V -> insert(getClipboardString().replace("\r", "").replace("\t", "    ").filter(::plcCharacter))
                 Keyboard.KEY_S -> try {
                     PlcProgram(code)
                     render.clientSetString(1, code)
@@ -222,7 +244,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
             Keyboard.KEY_DELETE -> if (selected) insert("") else if (cursor < code.length) code = code.removeRange(cursor, cursor + 1)
             Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> insert("\n")
             Keyboard.KEY_TAB -> insert("    ")
-            else -> if (c in ' '..'~') insert(c.toString()) else return
+            else -> if (plcCharacter(c)) insert(c.toString()) else return
         }
         selected = false
         if (c.isLetterOrDigit() || c == '_' || c == '.' || key == Keyboard.KEY_BACK) suggest(false)

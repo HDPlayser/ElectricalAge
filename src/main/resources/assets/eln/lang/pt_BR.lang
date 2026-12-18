@@ -1974,6 +1974,7 @@ Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable sign
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
+Log=Log
 Outputs=Outputs
 PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply
 PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close

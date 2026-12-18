@@ -34,13 +34,17 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.*
 
-abstract class TurbineDescriptor(baseName: String, obj: Obj3D) :
+abstract class TurbineDescriptor(baseName: String, obj: Obj3D, private val capacityScale: Float) :
     SimpleShaftDescriptor(baseName, TurbineElement::class, TurbineRender::class, EntityMetaTag.Fluid) {
     // Overall time for steam input changes to take effect, in seconds.
     abstract val inertia: Float
     // Optimal fluid consumed per second, mB.
     // Computed to equal a single 36LP Railcraft boiler, or half of a 36HP.
     abstract val fluidConsumption: Float
+
+    internal fun soundVolume(load: Float, rads: Double) =
+        if (capacityScale > 1f) largeTurbineVolume(rads / optimalRads, load) else load
+
     // How we describe the fluid in the tooltip.
     abstract val fluidDescription: String
     // The fluids actually accepted.
@@ -125,8 +129,8 @@ abstract class TurbineDescriptor(baseName: String, obj: Obj3D) :
     }
 }
 
-class SteamTurbineDescriptor(baseName: String, obj: Obj3D, private val capacityScale: Float = 1f) :
-    TurbineDescriptor(baseName, obj) {
+class SteamTurbineDescriptor(baseName: String, obj: Obj3D, capacityScale: Float = 1f) :
+    TurbineDescriptor(baseName, obj, capacityScale) {
     // Steam turbines are for baseload.
     override val inertia = 20f
     // Computed to equal a single 36LP Railcraft boiler, or half of a 36HP.
@@ -142,8 +146,8 @@ class SteamTurbineDescriptor(baseName: String, obj: Obj3D, private val capacityS
     override val displayFluidUsageInBuckets = true
 }
 
-class GasTurbineDescriptor(basename: String, obj: Obj3D, private val capacityScale: Float = 1f) :
-    TurbineDescriptor(basename, obj) {
+class GasTurbineDescriptor(basename: String, obj: Obj3D, capacityScale: Float = 1f) :
+    TurbineDescriptor(basename, obj, capacityScale) {
     // The main benefit of gas turbines.
     override val inertia = 5f
     // Provides about 8kW of power, given gasoline.
@@ -157,6 +161,26 @@ class GasTurbineDescriptor(basename: String, obj: Obj3D, private val capacitySca
     // And need to be spun up before working.
     override val efficiencyCutoff = 0.5f
     override val sound = "eln:gas_turbine"
+}
+
+internal fun largeTurbineVolume(speedRatio: Double, load: Float): Float {
+    // Keep the rotor audible during spin-up and increase volume under load.
+    val rotor = 0.65f * speedRatio.coerceIn(0.0, 1.0).toFloat()
+    return (rotor + 0.55f * load.coerceIn(0f, 1f)).coerceAtMost(1f)
+}
+
+internal inline fun RcInterpolator.turbineFlow(
+    demand: Float, time: Double, steamValveClosed: Boolean, drain: (Double) -> Double
+): Float {
+    if (steamValveClosed) {
+        // A closed valve cuts torque immediately. Only shaft inertia remains.
+        target = 0f
+        setValueFromTarget()
+    } else {
+        target = (drain(demand * time).toFloat() / time).toFloat()
+        step(time.toFloat())
+    }
+    return get()
 }
 
 class TurbineElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
@@ -203,26 +227,22 @@ class TurbineElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
 
             // Do anything at all?
             val target: Float
+            val th = if (throttle.connectedComponents.count() > 0) throttle.normalized else 1.0
             val computedEfficiency = Math.pow(Math.cos((shaft.rads - desc.optimalRads) / (desc.optimalRads * desc.efficiencyCurve) * Math.PI / 2), 3.0)
             if (computedEfficiency >= desc.efficiencyCutoff) {
                 efficiency = computedEfficiency.toFloat()
-                val th = if (throttle.connectedComponents.count() > 0) throttle.normalized else 1.0
                 target = (desc.fluidConsumption * th).toFloat()
             } else {
                 efficiency = 0f
                 target = 0f
             }
 
-            val drained = tank.drain(target * time).toFloat()
-
-            rc.target = (drained / time).toFloat()
-            rc.step(time.toFloat())
-            fluidRate = rc.get()
+            fluidRate = rc.turbineFlow(target, time, desc is SteamTurbineDescriptor && th <= 0.0, tank::drain)
 
             val power = fluidRate * tank.heatEnergyPerMilliBucket * efficiency
             shaft.energy += power * time.toFloat()
 
-            volume = power / desc.maxFluidPower.toFloat()
+            volume = desc.soundVolume(power / desc.maxFluidPower.toFloat(), shaft.rads)
 
             // Blade wear: condition loss per second = fuelModifier / (nominalLifeInHours * 3600).
             // Accumulated in wearAccumulator and applied to NBT in batches to reduce write rate.
