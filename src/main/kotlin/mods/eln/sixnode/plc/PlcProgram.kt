@@ -1,6 +1,7 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
+import java.util.PriorityQueue
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -14,7 +15,10 @@ private fun Boolean.number() = if (this) 1.0 else 0.0
 
 /** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
 private class PlcState {
-    private class Timer(var due: Long, val period: Long, val callback: Action)
+    val leds = mutableListOf<LedWrite>()
+    private class Timer(val id: Double, var due: Long, val period: Long, val callback: Action)
+    private val deadlines = PriorityQueue(compareBy<Timer> { it.due }.thenBy { it.id })
+    private val nowMs get() = tick * 50L
     private val scheduled = linkedMapOf<Double, Timer>()
     private var nextId = 1.0
     var locals = emptyMap<String, Double>()
@@ -22,26 +26,36 @@ private class PlcState {
 
     fun schedule(delay: Double, repeat: Boolean, callback: Action): Double {
         if (scheduled.size >= 128 || delay > Int.MAX_VALUE) throw ArithmeticException()
-        val ticks = ceil(delay / 50.0).toLong().coerceAtLeast(1)
+        val ms = ceil(delay).toLong().coerceAtLeast(1)
         val id = nextId++
         val captured = locals
-        scheduled[id] = Timer(tick + ticks, if (repeat) ticks else 0L) {
+        val timer = Timer(id, nowMs + ms, if (repeat) ms else 0L) {
             locals = captured
             callback()
             locals = emptyMap()
         }
+        scheduled[id] = timer
+        deadlines.add(timer)
         return id
     }
 
-    fun cancel(id: Double) { scheduled.remove(id) }
+    fun cancel(id: Double) {
+        scheduled.remove(id)?.let { deadlines.remove(it) }
+    }
 
     fun fireTimers() {
-        // Snapshot IDs only. Earlier callbacks may cancel other timers due this tick.
-        if (scheduled.isEmpty()) return
-        for (id in scheduled.keys.toList()) {
-            val timer = scheduled[id] ?: continue
-            if (tick < timer.due) continue
-            if (timer.period == 0L) scheduled.remove(id) else timer.due += timer.period
+        // Keep interval phase across scans. New timers start at the scan boundary,
+        // so nested timeouts cannot recursively run within the same scan.
+        while (true) {
+            val timer = deadlines.peek() ?: return
+            if (timer.due > nowMs) return
+            deadlines.remove()
+            if (timer.period == 0L) {
+                scheduled.remove(timer.id)
+            } else {
+                timer.due += timer.period
+                deadlines.add(timer)
+            }
             timer.callback(this)
         }
     }
@@ -58,6 +72,7 @@ private class PlcState {
 
 internal class PlcProgram(source: String) {
     private val state = PlcState()
+    val ledWrites get() = state.leds.toList()
     private val functions = mutableMapOf<String, Action>()
     private val constants = mutableSetOf<String>()
     private val references = mutableMapOf<String, Int>()
@@ -193,6 +208,7 @@ internal class PlcProgram(source: String) {
     }
 
     fun scan(snapshot: DoubleArray): DoubleArray = with(state) {
+        leds.clear()
         inputs = snapshot
         tick++
         budget = 8192
@@ -281,6 +297,24 @@ internal class PlcProgram(source: String) {
                     val id = expression()
                     expect(")")
                     statements.add { cancel(id()) }
+                }
+                "setLedPixelOf", "setLedOf", "clearLedOf" -> {
+                    expect("(")
+                    val target = next()
+                    if (target.length != 1 || target[0] !in 'A'..'D') fail()
+                    val index = if (name == "setLedPixelOf") { expect(","); expression() } else null
+                    val rgb = if (name == "clearLedOf") emptyList() else List(3) { expect(","); expression() }
+                    expect(")")
+                    statements.add {
+                        val pixel = index?.invoke(this)
+                        var color = 0
+                        for (component in rgb) {
+                            val v = component()
+                            color = if (color < 0 || v !in 0.0..255.0 || v % 1 != 0.0) -1
+                                else (color shl 8) or v.toInt()
+                        }
+                        leds.add(LedWrite(target[0] - 'A', pixel, color))
+                    }
                 }
                 "analog", "digital", "release", "read" -> {
                     expect("(")

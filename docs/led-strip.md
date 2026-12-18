@@ -1,0 +1,56 @@
+# LED-Streifen und Advanced PLC
+
+Jeder Streifen hat 16 einzeln steuerbare RGB-Pixel. Verlege die Streifen wie Kabel auf Boden, Wand oder Decke. Die Reihe darf um Ecken führen. Pro Controller sind bis zu 64 Streifen mit zusammen 1024 Pixeln möglich.
+
+## Anschlüsse
+
+| Markierung am Controller | Anschluss |
+| --- | --- |
+| Weiß | Erster LED-Streifen der Reihe |
+| Orange | Stromversorgung mit 120 V |
+| Violett | LED-Kabel zu einem Port der Advanced PLC. Eine der beiden Seiten verwenden. |
+
+Drehe den Controller mit dem Schraubenschlüssel. Ein vollständig eingeschalteter Streifen benötigt bei 120 V ungefähr 4 W. Ein angeschlossenes Stromkabel hat Vorrang vor der Funkversorgung.
+
+Für Funkbetrieb den orangefarbenen Anschluss frei lassen. Der Controller verwendet zunächst den Kanal `Default channel` der Lamp Supply. Im LED-Controller unter **Kanal** den Namen aus der Lamp Supply eingeben. Eingabe mit **Enter**, Klick außerhalb des Feldes oder Schließen des Fensters speichern. Alternativ funktioniert weiterhin ein Rechtsklick mit einem entsprechend benannten Namensschild.
+
+Ohne PLC genügt ein Rechtsklick mit leerer Hand auf den Controller. Die drei Regler bestimmen die gemeinsame Farbe aller Pixel. Der Controller speichert die Farbe auch bei Verwendung der PLC.
+
+## Herstellung
+
+Alle drei Rezepte sind formlos.
+
+- **LED Cable** aus einem Signalkabel und einem magentafarbenen Farbstoff
+- **LED Controller** aus einem LED-Kabel und einem Signalprozessor
+- **LED Strip** aus einem LED-Kabel und einer 120-V-LED-Lampe
+
+## Programmieren
+
+Verbinde einen Port A bis D der [Advanced PLC](advanced-plc-unit.md) über ein LED-Kabel mit dem Controller. Der Editor zeigt am Port **LED** und die Pixelanzahl. Halte Datenleitung und Streifenreihe frei von Abzweigungen und Ringen. Das LED-Kabel überträgt ausschließlich Daten.
+
+Pixel 0 liegt direkt am Controller. Der erste Streifen umfasst 0–15, der zweite 16–31. Verwende für Rot, Grün und Blau ganze Zahlen von 0 bis 255.
+
+- `setLedPixelOf(A, pixelNo, r, g, b)` ändert nur das angegebene Pixel.
+- `clearLedOf(A)` schaltet alle Pixel an A aus. Die PLC behält die Kontrolle.
+- `setLedOf(A, r, g, b)` färbt die gesamte Reihe an A.
+
+Dieses Programm markiert das erste und letzte Pixel des ersten Streifens. Ein Signal an B schaltet die Reihe aus, ein sinkender Pegel stellt die Farben wieder her.
+
+```js
+setLedOf(A, 0, 0, 32);
+setLedPixelOf(A, 0, 255, 0, 0);
+setLedPixelOf(A, 15, 0, 255, 0);
+AttachEventHandler(B, value => {
+    if (value >= 0.5) {
+        clearLedOf(A);
+    } else {
+        setLedOf(A, 0, 0, 32);
+        setLedPixelOf(A, 0, 255, 0, 0);
+        setLedPixelOf(A, 15, 0, 255, 0);
+    }
+});
+```
+
+Bis zum ersten gültigen Befehl gilt die gespeicherte Controllerfarbe. Bei Programmstopp oder Trennung der Datenleitung kehrt sie nach wenigen Simulationstakten zurück. Ohne Versorgung bleibt die Reihe dunkel. Bei Rückkehr der Versorgung erscheint der aktuelle Sollzustand.
+
+Bei ungültigen Werten oder fehlender Verbindung erscheint eine Meldung im PLC-Log. Ein fehlerhafter Befehl ändert keine Pixel. Nach dem Wiederverbinden ein einmalig ausgeführtes Startprogramm mit **Strg+S** neu starten.

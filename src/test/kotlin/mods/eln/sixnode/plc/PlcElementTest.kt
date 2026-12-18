@@ -56,6 +56,34 @@ class PlcElementTest {
         Eln.instance = savedInstance
     }
 
+    @Test fun ledPortFollowsCableAndStripAroundCorners() {
+        val node = SixNode()
+        val plc = PlcElement(node, Direction.ZP, descriptor)
+        node.sideElementList[plc.side.int] = plc
+        fun led(face: Direction, kind: LedKind) = LedElement(node, face, LedDescriptor("test $kind", kind))
+            .also { node.sideElementList[face.int] = it }
+        val wire = led(Direction.XP, LedKind.DATA)
+        val controller = led(Direction.ZN, LedKind.CONTROLLER)
+        val strip = led(Direction.YP, LedKind.STRIP)
+        val port = plc.side.getLRDUGoingTo(wire.side)!!
+        controller.front = controller.side.getLRDUGoingTo(strip.side)!!
+        fun link(a: mods.eln.node.six.SixNodeElement, b: LedElement) {
+            node.tryConnectTwoInternalElement(a.side, a, a.side.getLRDUGoingTo(b.side)!!,
+                b.side, b, b.side.getLRDUGoingTo(a.side)!!)
+        }
+        link(plc, wire)
+        assertNull(plc.controller(port))
+        link(wire, controller)
+        assertSame(controller, plc.controller(port))
+        assertEquals(0, controller.size())
+        link(controller, strip)
+        assertEquals(16, controller.size())
+        link(strip, led(Direction.XN, LedKind.STRIP))
+        assertEquals(32, controller.size())
+        link(wire, led(Direction.YN, LedKind.DATA))
+        assertNull(plc.controller(port))
+    }
+
     @Test fun rotatedPortsAndPersistence() {
         val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
         assertEquals(64, unit.electricalLoadList.distinct().size)

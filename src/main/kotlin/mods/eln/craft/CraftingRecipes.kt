@@ -320,6 +320,27 @@ object CraftingRecipes {
             'G', ItemStack(Blocks.glass_pane), 'C', "dustCoal", 'I', ItemStack(Items.iron_ingot)
         )
         addRecipe(
+            findItemStack("Recessed Spot Lamp Socket"), " G ", "ISI",
+            'G', ItemStack(Blocks.glass_pane), 'S', findItemStack("Flat Lamp Socket"), 'I', ItemStack(Items.iron_ingot)
+        )
+        addRecipe(
+            findItemStack("Surface Spot Lamp Socket"), " S ", "III",
+            'S', findItemStack("Spot Lamp Socket"), 'I', ItemStack(Items.iron_ingot)
+        )
+        addRecipe(
+            findItemStack("Floodlight Lamp Socket"), "GGG", "ISI", " I ",
+            'G', ItemStack(Blocks.glass_pane), 'S', findItemStack("Spot Lamp Socket"), 'I', ItemStack(Items.iron_ingot)
+        )
+        addRecipe(
+            findItemStack("Indirect Wall Lamp Socket"), " G ", "ISI", " G ",
+            'G', ItemStack(Blocks.glass_pane), 'S', findItemStack("Sconce Lamp Socket"), 'I', ItemStack(Items.iron_ingot)
+        )
+        addRecipe(
+            findItemStack("Industrial High Bay Lamp Socket"), "C C", "ISI", "GGG",
+            'C', findItemStack("Iron Cable"), 'I', ItemStack(Items.iron_ingot),
+            'S', findItemStack("Fluorescent Lamp Socket"), 'G', ItemStack(Blocks.glass_pane)
+        )
+        addRecipe(
             findItemStack("120V Emergency Lamp"), "cbc", " l ", " g ",
             'c', findItemStack("Low Voltage Cable"), 'b', findItemStack("Portable Battery Pack"),
             'l', findItemStack("120V LED Light Bulb"), 'g', ItemStack(Blocks.glass_pane)
@@ -2402,6 +2423,9 @@ object CraftingRecipes {
     }
 
     private fun recipeElectricalGate() {
+        addShapelessRecipe(findItemStack("LED Cable"), findItemStack("Signal Cable"), ItemStack(Items.dye, 1, 13))
+        addShapelessRecipe(findItemStack("LED Strip"), findItemStack("LED Cable"), findItemStack("120V LED Light Bulb"))
+        addShapelessRecipe(findItemStack("LED Controller"), findItemStack("LED Cable"), findItemStack("Signal Processor"))
         addShapelessRecipe(findItemStack("Advanced PLC Unit"), findItemStack("Signal Processor"),
             findItemStack("Signal Bus Cable"), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))
         addShapelessRecipe(findItemStack("Electrical Timer"), ItemStack(Items.repeater), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))

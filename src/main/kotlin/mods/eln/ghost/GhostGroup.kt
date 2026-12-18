@@ -134,8 +134,17 @@ class GhostGroup {
         return other
     }
 
-    fun newRotate(dir: Direction?, @Suppress("UNUSED_PARAMETER")front: LRDU?): GhostGroup {
-        return newRotate(dir)
+    var rotateWithFront = false
+
+    fun newRotate(dir: Direction?, front: LRDU?): GhostGroup {
+        if (!rotateWithFront || front == null) return newRotate(dir)
+        val rotated = GhostGroup()
+        for (element in elementList) {
+            val offset = doubleArrayOf(element.x.toDouble(), element.y.toDouble(), element.z.toDouble())
+            front.rotateOnXnLeft(offset)
+            rotated.addElement(offset[0].toInt(), offset[1].toInt(), offset[2].toInt(), element.block, element.meta)
+        }
+        return rotated.newRotate(dir)
     }
 
     fun size(): Int {

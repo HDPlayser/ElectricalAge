@@ -56,7 +56,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             return quote != null
         }
         private val portSuffix = Regex("""\b[A-D]\s*\.$""")
-        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|analog|digital|release|onChange|onRead)\s*\($""")
+        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|setLedPixelOf|setLedOf|clearLedOf|analog|digital|release|onChange|onRead)\s*\($""")
         private val comments = Regex("""//[^\n]*""")
         private val declaration = Regex("""\b(?:function|let|var|const)\s+([A-Za-z_]\w*)""")
         private val callbackArgs = Regex("""(?:\bfunction\s*\w*\s*\(([\w,\s]*)\)|\(([\w,\s]*)\)\s*=>|(\w+)\s*=>)\s*\{[^}]*$""")
@@ -73,6 +73,9 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             Suggestion("read(A)", "read(|)"),
             Suggestion("analog(D, value)", "analog(D, |);"),
             Suggestion("digital(D, value)", "digital(D, |);"),
+            Suggestion("setLedPixelOf(A, pixelNo, r, g, b)", "setLedPixelOf(A, |0, 255, 255, 255);"),
+            Suggestion("setLedOf(A, r, g, b)", "setLedOf(A, |255, 255, 255);"),
+            Suggestion("clearLedOf(A)", "clearLedOf(|);"),
             Suggestion("release(D)", "release(|);"),
             Suggestion("if(condition)", "if (|) {\n    \n}"),
             Suggestion("function", "function |(value, previous) {\n    \n}")

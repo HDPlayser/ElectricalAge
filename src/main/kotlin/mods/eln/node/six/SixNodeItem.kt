@@ -5,7 +5,6 @@ import mods.eln.Eln
 import mods.eln.generic.GenericItemBlockUsingDamage
 import mods.eln.misc.Coordinate
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
-import mods.eln.misc.LRDU
 import mods.eln.misc.Utils.addChatMessage
 import mods.eln.sixnode.electricalcable.UtilityCableDescriptor
 import net.minecraft.block.Block
@@ -104,15 +103,16 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
         val block = Block.getBlockFromItem(this) as SixNodeBlock
         if (blockOld === Blocks.air || blockOld.isReplaceable(world, x, y, z)) {
             val coord = Coordinate(x, y, z, world)
-            val descriptor = getDescriptor(stack)
-            var error: String?
-            if (descriptor!!.checkCanPlace(coord, direction, LRDU.Up).also { error = it } != null) {
+            val descriptor = getDescriptor(stack) ?: return false
+            val front = descriptor.getFrontFromPlace(direction, player)
+            val error = descriptor.checkCanPlace(coord, direction, front)
+            if (error != null) {
                 addChatMessage(player, error)
                 return false
             }
             if (block.getIfOtherBlockIsSolid(world, x, y, z, direction)) {
-                val ghostgroup = descriptor.getGhostGroup(direction, LRDU.Up)
-                ghostgroup?.plot(coord, coord, descriptor.ghostGroupUuid)
+                val ghostgroup = descriptor.getGhostGroup(direction, front)
+                if (ghostgroup != null && !ghostgroup.plot(coord, coord, descriptor.ghostGroupUuid)) return false
                 val sixNode = SixNode()
                 sixNode.onBlockPlacedBy(Coordinate(x, y, z, world), direction, player, stack)
                 sixNode.createSubBlock(stack, direction, player)
@@ -122,6 +122,8 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
                 return true
             }
         } else if (blockOld === block) {
+            // A second fixture cannot share the same ghost observer coordinate.
+            if (getDescriptor(stack)?.ghostGroup?.rotateWithFront == true) return false
             val sixNode = (world.getTileEntity(x, y, z) as SixNodeEntity).node as SixNode?
             if (sixNode == null) {
                 world.setBlockToAir(x, y, z)

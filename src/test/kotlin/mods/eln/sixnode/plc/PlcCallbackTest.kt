@@ -130,6 +130,66 @@ class PlcCallbackTest {
         assertEquals(1.0, result[16])
     }
 
+    @Test fun millisecondStripFillsAndWrapsAcrossSeventeenBlocks() {
+        val p = PlcProgram("""
+            var n = 0;
+            clearLedOf(C);
+            setInterval(() => {
+                n = n + 1;
+                log(n);
+                if (n >= 17 * 16) {
+                    n = 0;
+                    clearLedOf(C);
+                }
+                setLedPixelOf(C, n, 255, 255, 255);
+            }, 1);
+        """)
+        val strip = IntArray(272)
+        fun advance() {
+            p.step()
+            for (write in p.ledWrites) {
+                assertEquals(2, write.port)
+                assertTrue(write.applyTo(strip))
+            }
+        }
+        advance()
+        assertTrue(strip.all { it == 0 })
+        repeat(5) { tick ->
+            advance()
+            assertEquals(50, p.ledWrites.size)
+            assertEquals((tick + 1) * 50, strip.count { it == 0xffffff })
+        }
+        advance()
+        assertTrue(strip.take(29).all { it == 0xffffff })
+        assertTrue(strip.drop(29).all { it == 0 })
+    }
+
+    @Test fun subTickDeadlinesStayOrderedAndCanCancelThemselves() {
+        val p = PlcProgram("""
+            const a = setInterval(() => log("a"), 20);
+            const b = setInterval(() => log("b"), 15);
+            setTimeout(() => clearInterval(a), 35);
+            setTimeout(() => clearInterval(b), 60);
+        """)
+        p.step()
+        p.step()
+        assertEquals(listOf("b", "a", "b", "b"), p.logSnapshot)
+        p.step()
+        assertEquals(listOf("b", "a", "b", "b", "b"), p.logSnapshot)
+        val once = PlcProgram("const id = setInterval(() => { log(1); clearInterval(id); }, 1);")
+        repeat(3) { once.step() }
+        assertEquals(1, once.logSnapshot.size)
+    }
+
+    @Test fun nonDivisibleIntervalsKeepTheirPhase() {
+        val p = PlcProgram("setInterval(() => clearLedOf(A), 7);")
+        p.step()
+        repeat(7) { i ->
+            p.step()
+            assertEquals(if (i == 6) 8 else 7, p.ledWrites.size)
+        }
+    }
+
     @Test fun missingFunctionsAndRunawaySchedulingAreBounded() {
         assertFailsWith<PlcError> { PlcProgram("const x = 1; x = 2;") }
         assertFailsWith<PlcError> { PlcProgram("AttachEventHandler(A, missing);") }

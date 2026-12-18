@@ -44,12 +44,19 @@ class PlcDescriptor(name: String?, model: Obj3D?) : ElectricalMathDescriptor(nam
 class PlcContainer(val plc: PlcElement?) : Container() {
     // Each viewer has a separate container. Only send changed channels to that viewer.
     internal val readings = IntArray(CHANNELS) { Int.MIN_VALUE }
+    val sizes = IntArray(4) { -1 }
     private var sentLog: List<String>? = null
 
     override fun detectAndSendChanges() {
         super.detectAndSendChanges()
         val unit = plc ?: return
         if (crafters.isEmpty()) return
+        for (port in sizes.indices) {
+            val size = unit.sizes[port]
+            if (size == sizes[port]) continue
+            sizes[port] = size
+            for (viewer in crafters) (viewer as ICrafting).sendProgressBarUpdate(this, CHANNELS + port, size)
+        }
         val lines = unit.log
         if (sentLog != lines) {
             for (player in crafters.filterIsInstance<EntityPlayerMP>()) {
@@ -70,6 +77,7 @@ class PlcContainer(val plc: PlcElement?) : Container() {
     }
 
     override fun updateProgressBar(id: Int, value: Int) {
+        if (id - CHANNELS in sizes.indices) sizes[id - CHANNELS] = value
         if (id in readings.indices) readings[id] = value
     }
 
@@ -107,6 +115,9 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         slowProcessList.add(IProcess { scan() })
     }
 
+    internal val sizes = IntArray(4) { -1 }
+    private var ledError: String? = null
+
     private fun scan() {
         pendingSource.getAndSet(null)?.let {
             try {
@@ -116,9 +127,17 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
                 // Invalid packets never replace the running program.
             }
         }
+        val controllers = arrayOf(front.right(), front.inverse(), front.left(), front).map { controller(it) }
+        controllers.forEachIndexed { i, controller -> sizes[i] = controller?.size() ?: -1 }
         val engine = runtime ?: return
         val window = engine.tick(DoubleArray(CHANNELS) { pins[it].inputNormalized })
-        log = engine.log
+        for (i in controllers.indices) {
+            val writes = engine.leds.filter { it.port == i }
+            val valid = controllers[i]?.drive(engine.ledOwner, writes, sizes[i]) ?: writes.isEmpty()
+            if (!valid) ledError = tr("LED %1$: Check connection, pixel number and RGB values.", 'A' + i)
+            else if (writes.isNotEmpty()) ledError = null
+        }
+        log = (engine.log + listOfNotNull(ledError)).takeLast(LOG_LINES)
         for ((i, driver) in drivers.withIndex()) {
             val released = window[i].isNaN()
             if (driver.isHighImpedance != released) driver.setHighImpedance(released)
@@ -139,7 +158,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         else -> 48
     }
 
-    override fun getConnectionMask(lrdu: LRDU) = NodeBase.maskElectricalAll
+    override fun getConnectionMask(lrdu: LRDU) = NodeBase.maskElectricalAll or LED_DATA
     override fun getElectricalLoad(lrdu: LRDU, mask: Int): ElectricalLoad = pins[base(lrdu)]
 
     override fun newConnectionAt(connection: NodeConnection?, isA: Boolean) {
@@ -176,6 +195,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         val compiled = if (text.isBlank()) null else PlcRuntime(PlcProgram(text))
         drivers.forEach { it.setHighImpedance(true) }
         source = text
+        ledError = null
         runtime = compiled
         log = emptyList()
         fault = false

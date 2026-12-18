@@ -79,7 +79,8 @@ setTimeout(() => {
 - `AttachEventHandler(A.green, callback)` reagiert auf die erste Messung und Änderungen. Die Parameter sind der aktuelle und der vorige Messwert. `AttachReadHandler(A.green, callback)` reagiert auf explizite Lesezugriffe. Beide Registrierungen gehören auf die oberste Ebene.
 - Als Callback funktionieren eine benannte Funktion, `function(x) { ... }`, `(x, alt) => { ... }` und kurze Formen wie `x => analog(D, x)`. Verschachtelte Timer behalten die übergebenen Messwerte.
 - `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
-- Zeiten werden auf volle 50-ms-Ticks aufgerundet, mindestens ein Tick. Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
+- Die PLC rundet die Zeit auf ganze Millisekunden auf, mindestens 1 ms. Alle innerhalb eines 50-ms-Ticks fälligen Aufrufe laufen in zeitlicher Reihenfolge. Ein Intervall von 1 ms führt bei 20 TPS zu 50 Aufrufen pro Tick, 10 ms zu 5 Aufrufen. Restzeiten bleiben erhalten. Neue Timer beginnen an der aktuellen Tickgrenze und laufen frühestens im nächsten Tick. LED-Streifen und elektrische Ausgänge zeigen jeweils den Endstand des Ticks. Kurze Impulse innerhalb eines Ticks können dadurch unsichtbar bleiben.
+- Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
 - Die PLC unterstützt einen Ausschnitt von JavaScript. Benannte Funktionen dienen als Callbacks. Variablen sind programmweit sichtbar, auch bei `var` und `const`. Nur Callback-Parameter sind lokal. Die bisherige Blocksyntax bleibt verfügbar und verwendet weiterhin Ticks.
 
 ## Blinker mit Freigabe auf A
@@ -191,3 +192,7 @@ Die Welt speichert den Quelltext. Nach Laden oder erneutem Speichern beginnen Va
 ## Tests
 
 `./gradlew test --tests "mods.eln.sixnode.plc.*"` prüft Interpreter, Timer, parallele Verarbeitung, Überlast, Portbelegung, Verkabelung und NBT. Für einen zusätzlichen Spieltest zwei PLCs über ein Buskabel verbinden, auf `D.red` und `D.green` unterschiedliche Werte ausgeben und an der zweiten PLC mit `read(A.red)` und `read(A.green)` auf getrennte normale Ausgänge legen. Mit dem Multimeter prüfen, dann drehen und die Welt neu laden.
+
+## LED-Streifen
+
+Ein LED-Kabel zum LED-Controller schaltet den angeschlossenen Port automatisch auf LED-Anzeige. Mit `setLedOf(A, 0, 0, 255)` leuchtet die gesamte Reihe blau. Mit `setLedPixelOf(A, 15, 255, 0, 0)` wird das letzte Pixel des ersten Streifens rot. `clearLedOf(A)` schaltet die Reihe aus. [Anschlüsse, Funkversorgung und Beispielprogramm](led-strip.md)

@@ -1561,6 +1561,7 @@ Electrical_Timer.name=Temporizador Elétrico
 Electrical_Weather_Sensor.name=Sensor Meteorológico Elétrico
 Energy_Meter.name=Medidor de Energia
 Flat_Lamp_Socket.name=Soquete de Lâmpada Plano
+Floodlight_Lamp_Socket.name=Floodlight Lamp Socket
 Fluorescent_Lamp_Socket.name=Soquete de Lâmpada Fluorescente
 Ground_Cable.name=Cabo de Terra
 High_Current_Cable.name=Cabo de Alta Corrente
@@ -1570,8 +1571,13 @@ High_Voltage_Relay.name=Relé de Alta Tensão
 High_Voltage_Switch.name=Interruptor de Alta Tensão
 Hub.name=Concentrador
 Humidity_Sensor.name=Sensor de Umidade
+Indirect_Wall_Lamp_Socket.name=Indirect Wall Lamp Socket
 Industrial_Data_Logger.name=Registrador de Dados Industrial
+Industrial_High_Bay_Lamp_Socket.name=Industrial High Bay Lamp Socket
 JK_Flip_Flop_Chip.name=Chip JK Flip Flop
+LED_Cable.name=LED Cable
+LED_Controller.name=LED Controller
+LED_Strip.name=LED Strip
 LED_vuMeter.name=LED vuMeter
 Lead_Fuse_for_high_voltage_cables.name=Fusível de Chumbo para cabos de alta tensão
 Lead_Fuse_for_low_voltage_cables.name=Fusível de Chumbo para cabos de baixa tensão
@@ -1608,6 +1614,7 @@ Portable_NaN.name=NaN Portátil (ITEM DEV)
 Power_Capacitor.name=Capacitor de Potência
 Power_Inductor.name=Indutor de Potência
 Power_Resistor.name=Resistor de Potência
+Recessed_Spot_Lamp_Socket.name=Recessed Spot Lamp Socket
 Redstone-to-Voltage_Converter.name=Conversor Redstone-para-Tensão
 Rheostat.name=Reostato
 Robust_Lamp_Socket.name=Soquete de Lâmpada Robusto
@@ -1630,6 +1637,7 @@ Simple_Lamp_Socket.name=Soquete de Lâmpada Simples
 Spot_Lamp_Socket.name=Soquete de Lâmpada Focal
 Standard_Alarm.name=Alarme Padrão
 Streetlight.name=Poste de Luz
+Surface_Spot_Lamp_Socket.name=Surface Spot Lamp Socket
 Suspended_Lamp_Socket.name=Soquete de Lâmpada Suspenso
 Suspended_Lamp_Socket_(No_Swing).name=Soquete de Lâmpada Suspenso (Sem Balanço)
 Temperature_Probe.name=Sonda de Temperatura
@@ -1969,11 +1977,16 @@ Read_-_publish_voltage_only=Ler - publicar apenas tensão
 Signal_Controller_Name=Nome do Controlador de Sinal
 Write_-_driven_by_MQTT=Escrever - controlado pelo MQTT
 
+# src/main/kotlin/mods/eln/sixnode/plc/LedRender.kt
+LED_color=LED color
+
 # src/main/kotlin/mods/eln/sixnode/plc/PlcElement.kt
 Four_programmable_signal_ports_with_16_bus_channels_each.=Four programmable signal ports with 16 bus channels each.
+LED_%1$\:_Check_connection,_pixel_number_and_RGB_values.=LED %1$: Check connection, pixel number and RGB values.
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
+LED=LED
 Log=Log
 Outputs=Outputs
 PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply

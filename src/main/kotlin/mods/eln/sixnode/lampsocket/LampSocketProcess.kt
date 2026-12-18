@@ -6,6 +6,7 @@ import mods.eln.lightblock.LightBlockEntity
 import mods.eln.misc.Coordinate
 import mods.eln.misc.Utils
 import mods.eln.sim.IProcess
+import mods.eln.sixnode.lampsocket.objrender.Fixture
 import mods.eln.sixnode.lampsupply.LampSupplyElement
 import net.minecraft.item.ItemStack
 import net.minecraft.util.Vec3
@@ -13,6 +14,11 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.roundToInt
+
+// Scale both the socket and its projected light, including at partial voltage.
+internal fun recessedLight(value: Int): Int =
+    (value.coerceIn(0, BoilerplateLampData.MAX_LIGHT_VALUE) * 7.0 / BoilerplateLampData.MAX_LIGHT_VALUE).roundToInt()
 
 class LampSocketProcess(var element: LampSocketElement) : IProcess {
 
@@ -79,6 +85,10 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
                 stableLightProbability = 0.0
             }
 
+            if (element.descriptor.renderType == Fixture.RECESSED) {
+                newLightValue = recessedLight(newLightValue)
+            }
+
             if (element.coordinate!!.blockExist) {
                 updateNearbyBlocks(lampData.technology.cropGrowthRateFactor, lampData.nominalLightValue, newLightValue, time)
             }
@@ -143,6 +153,13 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
     }
 
     private fun placeSpot(lightValue: Int) {
+        val fixture = element.descriptor.renderType
+        if (fixture == Fixture.WALL) {
+            for (dy in listOf(-1.0, 1.0)) {
+                LightBlockEntity.addLight(raytrace(Vec3.createVectorHelper(0.0, dy, 0.0), 0), lightValue, 5)
+            }
+            return
+        }
         val rotationVector = Vec3.createVectorHelper(1.0, 0.0, 0.0)
         rotationVector.rotateAroundZ((element.projectionRotationAngle * (Math.PI / 180.0)).toFloat())
         element.front.rotateOnXnLeft(rotationVector)
@@ -155,7 +172,21 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
         // light value of an existing light block.
         val lightTimeout = if (stableLightProbability <= 1.0) 1 else 5
 
-        LightBlockEntity.addLight(lbCoordinate, lightValue, lightTimeout)
+        if (fixture == Fixture.FLOOD) {
+            val brightness = (lightValue * 3 / 2).coerceAtMost(BoilerplateLampData.MAX_LIGHT_VALUE)
+            LightBlockEntity.addLight(lbCoordinate, brightness, lightTimeout)
+            // Two outer beams and a nearer pool keep the middle of the floodlit area bright.
+            for (dz in listOf(-0.4, 0.4)) {
+                val beam = Vec3.createVectorHelper(1.0, 0.0, dz).normalize()
+                beam.rotateAroundZ(Math.toRadians(element.projectionRotationAngle).toFloat())
+                element.front.rotateOnXnLeft(beam)
+                element.side.rotateFromXN(beam)
+                LightBlockEntity.addLight(raytrace(beam, 0), brightness, lightTimeout)
+            }
+            LightBlockEntity.addLight(raytrace(rotationVector, -element.descriptor.range / 2), brightness, lightTimeout)
+        } else {
+            LightBlockEntity.addLight(lbCoordinate, lightValue, lightTimeout)
+        }
     }
 
     private fun raytrace(rotationVector: Vec3, vectorLengthModifier: Int): Coordinate {

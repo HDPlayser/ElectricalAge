@@ -91,7 +91,21 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
 
     override fun onBlockActivated(entityPlayer: EntityPlayer, side: Direction, vx: Float, vy: Float, vz: Float): Boolean {
         if (Utils.isPlayerUsingWrench(entityPlayer)) {
-            front = front.nextClockwise
+            val next = front.nextClockwise
+            if (descriptor.ghostGroup?.rotateWithFront == true) {
+                val origin = sixNode!!.coordinate
+                val target = descriptor.getGhostGroup(this.side, next)!!
+                if (!target.plot(origin, origin, descriptor.ghostGroupUuid)) {
+                    Utils.addChatMessage(entityPlayer, I18N.tr("Not enough space for this block"))
+                    return true
+                }
+                val old = descriptor.getGhostGroup(this.side, front)!!.elementList.single()
+                val previous = origin.newWithOffset(old.x, old.y, old.z)
+                if (Eln.ghostManager.getGhost(previous)?.observatorCoordonate == origin) {
+                    Eln.ghostManager.removeGhostAndBlock(previous)
+                }
+            }
+            front = next
             reconnect()
             needPublish()
             return true

@@ -58,6 +58,7 @@ import mods.eln.sixnode.mqttmeter.MqttEnergyMeterRender
 import mods.eln.sixnode.mqttsignal.MqttSignalControllerDescriptor
 import mods.eln.sixnode.groundcable.GroundCableDescriptor
 import mods.eln.sixnode.hub.HubDescriptor
+import mods.eln.sixnode.lampsocket.objrender.Fixture
 import mods.eln.sixnode.lampsocket.LampSocketDescriptor
 import mods.eln.sixnode.lampsocket.objrender.LampSocketStandardObjRender
 import mods.eln.sixnode.lampsocket.objrender.LampSocketSuspendedObjRender
@@ -814,17 +815,19 @@ object SixNodeRegistration {
      * in a more logical way. Thus, take care when adding new lamp socket types. Current subId associations:
      * - 0: Classic Lamp Socket
      * - 1: Spot Lamp Socket
-     * - (2-3):
+     * - 2: Surface Spot Lamp Socket
+     * - 3: Floodlight Lamp Socket
      * - 4: Robust Lamp Socket
      * - 5: Flat Lamp Socket
      * - 6: Simple Lamp Socket
      * - 7: Fluorescent Lamp Socket
      * - 8: Streetlight
      * - 9: Sconce Lamp Socket
-     * - (10-11):
+     * - 10: Indirect Wall Lamp Socket
+     * - 11: Industrial High Bay Lamp Socket
      * - 12: Suspended Lamp Socket
      * - 13: Long Suspended Lamp Socket
-     * - (14):
+     * - 14: Recessed Spot Lamp Socket
      * - 15: 120V Emergency Lamp
      * - 16: 240V Emergency Lamp
      * - 17: Suspended Lamp Socket (No Swing)
@@ -834,6 +837,32 @@ object SixNodeRegistration {
         var subId: Int
         var completeId: Int
         var descriptor: SixNodeDescriptor
+
+        fun fixture(slot: Int, name: String, model: Fixture, range: Int, vararg lamps: String) {
+            val socket = LampSocketDescriptor(name, model, range, lamps.map { LampLists.getLampData(it)!! }.toTypedArray())
+            when (model) {
+                Fixture.SPOT, Fixture.RECESSED -> socket.setPlaceDirection(arrayOf(Direction.YP, Direction.YN))
+                Fixture.WALL -> socket.setPlaceDirection(arrayOf(Direction.XN, Direction.XP, Direction.ZN, Direction.ZP))
+                Fixture.HIGH_BAY -> {
+                    socket.setPlaceDirection(Direction.YP)
+                    socket.extendedRenderBounds = true
+                    socket.ghostGroup = GhostGroup().apply {
+                        rotateWithFront = true
+                        addElement(0, 1, 0)
+                    }
+                }
+                Fixture.FLOOD -> Unit
+            }
+            socket.enableProjectionRotation = model == Fixture.SPOT || model == Fixture.FLOOD
+            Eln.sixNodeItem.addDescriptor(slot + (id shl 6), socket)
+        }
+
+        fixture(2, I18N.TR_NAME(I18N.Type.NONE, "Surface Spot Lamp Socket"), Fixture.SPOT, 10, "led", "incandescent")
+        fixture(3, I18N.TR_NAME(I18N.Type.NONE, "Floodlight Lamp Socket"), Fixture.FLOOD, 16, "led")
+        fixture(10, I18N.TR_NAME(I18N.Type.NONE, "Indirect Wall Lamp Socket"), Fixture.WALL, 3, "led", "incandescent")
+        fixture(11, I18N.TR_NAME(I18N.Type.NONE, "Industrial High Bay Lamp Socket"), Fixture.HIGH_BAY, 9, "led", "fluorescent")
+
+        fixture(14, I18N.TR_NAME(I18N.Type.NONE, "Recessed Spot Lamp Socket"), Fixture.RECESSED, 2, "led")
 
         val streetlightGhostGroup = GhostGroup()
         streetlightGhostGroup.addElement(1, 0, 0)
@@ -1911,6 +1940,12 @@ object SixNodeRegistration {
         run {
             subId = 6
             name = I18N.TR_NAME(I18N.Type.NONE, "Advanced PLC Unit")
+            Eln.sixNodeItem.addDescriptor(7 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
+                I18N.TR_NAME(I18N.Type.NONE, "LED Strip"), mods.eln.sixnode.plc.LedKind.STRIP))
+            Eln.sixNodeItem.addDescriptor(8 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
+                I18N.TR_NAME(I18N.Type.NONE, "LED Cable"), mods.eln.sixnode.plc.LedKind.DATA))
+            Eln.sixNodeItem.addDescriptor(9 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
+                I18N.TR_NAME(I18N.Type.NONE, "LED Controller"), mods.eln.sixnode.plc.LedKind.CONTROLLER))
             val desc = mods.eln.sixnode.plc.PlcDescriptor(name, Eln.obj.getObj("PLC"))
             Eln.sixNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
