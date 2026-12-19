@@ -55,6 +55,7 @@ Generating=Erzeugt
 Good=Gut
 Has_a_signal_output.=Hat einen Signalausgang.
 Has_some_caveats\:=Hat einige Einschränkungen:
+Heating_element_slot=Heizelement-Slot
 Inductance=Induktivität
 Inductance\:_%1$H=Induktivität: %1$H
 Input=Eingang
@@ -596,7 +597,6 @@ Wireless_energy_transmitter.=Drahtloser Energiesender.
 Transmitting=Sendet
 
 # src/main/java/mods/eln/transparentnode/electricalfurnace/ElectricalFurnaceContainer.java
-Heating_element_slot=Heizelement-Slot
 
 # src/main/java/mods/eln/transparentnode/electricalfurnace/ElectricalFurnaceDescriptor.java
 Similar_to_a_vanilla_furnace,\nbut_heats_with_electricity.=Ähnlich einem Vanilla-Ofen,\naber heizt mit Elektrizität.
@@ -2016,8 +2016,15 @@ Set_min/max_values_in_GUI\nto_map_temperature_to_output.=Min/Max-Werte in der GU
 Biome_temperature=Biomtemperatur
 
 # src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
+%1$_/_%2$_mB=%1$ / %2$ mB
+%1$_W=%1$ W
+%1$_mB/s=%1$ mB/s
+%1$_°C=%1$ °C
 Electrical_power=Leistungsaufnahme
 Flow_rates_(5_s_average)=Durchsatz (5-Sekunden-Mittel)
+Heater_limit=Max. Heizleistung
+Insert_heating_element=Heizelement einsetzen
+Max._electric_steam=Max. Dampf (elektr.)
 Steam_delivered=Dampfabgabe
 Steam_produced=Dampferzeugung
 Water_consumed=Wasserverbrauch
@@ -2089,7 +2096,8 @@ Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal ca
 
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Kupfer-Wärmeleitungen links und rechts können die Elektroheizung unterstützen oder ersetzen.
-Heater\:_%1$_at_%2$=Heizleistung: %1$ bei %2$
+Input_limit\:_%1$_at_%2$=Max. Aufnahme: %1$ bei %2$
+Insert_a_heating_element_for_electrical_operation.=Für den elektrischen Betrieb ein Heizelement einsetzen.
 Power_at_the_front,_water_at_the_lower_rear,_steam_on_top.=Strom vorne, Wasser hinten unten, Dampf nach oben.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt

@@ -4,6 +4,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SteamBoilerTest {
+    @Test fun heaterOutputFollowsResistanceAndBothPowerLimits() {
+        val copper = 240.0 * 240.0 / 600.0
+        assertEquals(416.6667, elementPower(200.0, 2000.0, copper, 750.0), 0.001)
+        assertEquals(750.0, elementPower(800.0, 5000.0, copper, 750.0))
+        assertEquals(5000.0, elementPower(800.0, 5000.0, 19.2, 15000.0))
+        assertEquals(0.0, heaterDemand(0.0, -40.0, 100, 16000))
+        assertEquals(0, maximumSteamRate(0.0))
+        assertEquals(1890, maximumSteamRate(5000.0))
+    }
+
     @Test fun flowSeparatesTankChangesFromProductionAndDelivery() {
         val flow = BoilerFlow()
         flow.sample(200, 500, 0)

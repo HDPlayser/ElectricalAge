@@ -80,6 +80,11 @@ class PlcElementTest {
         assertEquals(16, controller.size())
         link(strip, led(Direction.XN, LedKind.STRIP))
         assertEquals(32, controller.size())
+        assertTrue(controller.drive(Any(), listOf(LedWrite(0, 16.0, 0x123456)), 32))
+        val snapshot = controller.snapshot(32)
+        assertEquals(0x123456, snapshot[16])
+        snapshot[16] = 0
+        assertEquals(0x123456, controller.snapshot(32)[16])
         link(wire, led(Direction.YN, LedKind.DATA))
         assertNull(plc.controller(port))
     }

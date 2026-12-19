@@ -55,6 +55,7 @@ Generating=Παράγει
 Good=Καλό
 Has_a_signal_output.=Διαθέτει έξοδο σήματος.
 Has_some_caveats\:=Έχει ορισμένες επιφυλάξεις:
+Heating_element_slot=Θέση θερμαντικού στοιχείου
 Inductance=Επαγωγή
 Inductance\:_%1$H=Επαγωγή: %1$H
 Input=Είσοδος
@@ -596,7 +597,6 @@ Wireless_energy_transmitter.=Ασύρματος πομπός ενέργειας.
 Transmitting=Εκπομπή
 
 # src/main/java/mods/eln/transparentnode/electricalfurnace/ElectricalFurnaceContainer.java
-Heating_element_slot=Θέση θερμαντικού στοιχείου
 
 # src/main/java/mods/eln/transparentnode/electricalfurnace/ElectricalFurnaceDescriptor.java
 Similar_to_a_vanilla_furnace,\nbut_heats_with_electricity.=Παρόμοιος με έναν κανονικό κλίβανο,\nαλλά θερμαίνει με ηλεκτρισμό.
@@ -2016,8 +2016,15 @@ Set_min/max_values_in_GUI\nto_map_temperature_to_output.=Ορίστε ελάχ./
 Biome_temperature=Θερμοκρασία βιώματος
 
 # src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
+%1$_/_%2$_mB=%1$ / %2$ mB
+%1$_W=%1$ W
+%1$_mB/s=%1$ mB/s
+%1$_°C=%1$ °C
 Electrical_power=Electrical power
 Flow_rates_(5_s_average)=Flow rates (5 s average)
+Heater_limit=Heater limit
+Insert_heating_element=Insert heating element
+Max._electric_steam=Max. electric steam
 Steam_delivered=Steam delivered
 Steam_produced=Steam produced
 Water_consumed=Water consumed
@@ -2089,7 +2096,8 @@ Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal ca
 
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Copper thermal cables on either side can supplement or replace electricity.
-Heater\:_%1$_at_%2$=Heater: %1$ at %2$
+Input_limit\:_%1$_at_%2$=Input limit: %1$ at %2$
+Insert_a_heating_element_for_electrical_operation.=Insert a heating element for electrical operation.
 Power_at_the_front,_water_at_the_lower_rear,_steam_on_top.=Power at the front, water at the lower rear, steam on top.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt

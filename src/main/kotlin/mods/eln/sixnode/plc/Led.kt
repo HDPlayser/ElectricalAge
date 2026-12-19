@@ -153,6 +153,9 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     internal fun dataSides() = listOf(front.left(), front.right()).filter { connected(it) }
     internal fun size() = trace(front, LedKind.STRIP)?.size?.times(PIXELS) ?: -1
 
+    internal fun snapshot(count: Int): IntArray =
+        frame?.copyOf(count) ?: IntArray(count) { color }
+
     internal fun drive(token: Any, writes: List<LedWrite>, count: Int): Boolean {
         if (owner !== token) {
             frame = null

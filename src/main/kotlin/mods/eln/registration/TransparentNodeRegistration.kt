@@ -398,6 +398,7 @@ object TransparentNodeRegistration {
             val desc = OneWayDcDcDescriptor(
                 name, Eln.obj.getObj("onewayboostbuckvdcdc"), Eln.obj.getObj("feromagneticcorea"),
                 Eln.obj.getObj("transformatorCase"), OneWayDcDcMode.CONSTANT,
+                ports = Eln.obj.getObj("buckboostports"),
                 guiTexture = "onewayboostbuckvdcdc.png"
             )
             desc.setDefaultIcon("onewayboostbuckvdcdcconverter")

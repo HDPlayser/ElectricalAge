@@ -95,6 +95,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private val pins = Array(CHANNELS) { NbtElectricalGateInputOutput("plcIn$it") }
     private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
     private var source = ""
+    private var radio: PlcRadio? = null
     private var runtime: PlcRuntime? = null
     private val pendingSource = AtomicReference<String?>()
     private var fault = false
@@ -130,12 +131,21 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         val controllers = arrayOf(front.right(), front.inverse(), front.left(), front).map { controller(it) }
         controllers.forEachIndexed { i, controller -> sizes[i] = controller?.size() ?: -1 }
         val engine = runtime ?: return
-        val window = engine.tick(DoubleArray(CHANNELS) { pins[it].inputNormalized })
-        for (i in controllers.indices) {
-            val writes = engine.leds.filter { it.port == i }
-            val valid = controllers[i]?.drive(engine.ledOwner, writes, sizes[i]) ?: writes.isEmpty()
-            if (!valid) ledError = tr("LED %1$: Check connection, pixel number and RGB values.", 'A' + i)
-            else if (writes.isNotEmpty()) ledError = null
+        val window = engine.tick {
+            val frames = mutableMapOf<Int, IntArray>()
+            for ((i, controller) in controllers.withIndex()) {
+                val writes = engine.leds.filter { it.port == i }
+                val valid = controller?.drive(engine.ledOwner, writes, sizes[i]) ?: writes.isEmpty()
+                if (!valid) ledError = tr("LED %1$: Check connection, pixel number and RGB values.", 'A' + i)
+                else if (writes.isNotEmpty()) ledError = null
+                if (controller != null && sizes[i] > 0 && i in engine.ledInputs)
+                    frames[i] = controller.snapshot(sizes[i])
+            }
+            if (radio == null && (engine.wirelessInputs.isNotEmpty() || engine.wirelessOutputs.isNotEmpty())) {
+                radio = PlcRadio(sixNode!!.coordinate, Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32))
+            }
+            val received = radio?.update(engine.wirelessOutputs, engine.wirelessInputs).orEmpty()
+            PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames)
         }
         log = (engine.log + listOfNotNull(ledError)).takeLast(LOG_LINES)
         for ((i, driver) in drivers.withIndex()) {
@@ -144,6 +154,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             if (!released) driver.setOutputNormalizedSafe(window[i])
         }
         if (engine.failed) {
+            closeRadio()
             drivers.forEach { it.setHighImpedance(true) }
             runtime = null
             fault = true
@@ -191,11 +202,27 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     override fun hasGui() = true
     override fun newContainer(side: Direction, player: EntityPlayer) = PlcContainer(this)
 
+    private fun closeRadio() {
+        radio?.close()
+        radio = null
+    }
+
+    override fun unload() {
+        closeRadio()
+        super.unload()
+    }
+
+    override fun destroy(entityPlayer: EntityPlayerMP?) {
+        closeRadio()
+        super.destroy(entityPlayer)
+    }
+
     private fun install(text: String) {
         val compiled = if (text.isBlank()) null else PlcRuntime(PlcProgram(text))
         drivers.forEach { it.setHighImpedance(true) }
         source = text
         ledError = null
+        closeRadio()
         runtime = compiled
         log = emptyList()
         fault = false

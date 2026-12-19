@@ -2,6 +2,8 @@ package mods.eln.transparentnode
 
 import mods.eln.Eln
 import mods.eln.fluid.ThermalRegistry
+import mods.eln.generic.GenericItemUsingDamageDescriptor
+import mods.eln.item.HeatingCorpElement
 import mods.eln.ghost.GhostBlock
 import mods.eln.ghost.GhostGroup
 import mods.eln.i18n.I18N.tr
@@ -49,7 +51,8 @@ class SteamBoilerDescriptor(name: String, val volts: Double, val watts: Double, 
 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: EntityPlayer?, list: MutableList<String>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(tr("Heater: %1$ at %2$", Utils.plotPower(watts), Utils.plotVolt("", volts)))
+        list.add(tr("Input limit: %1$ at %2$", Utils.plotPower(watts), Utils.plotVolt("", volts)))
+        list.add(tr("Insert a heating element for electrical operation."))
         list.add(tr("Power at the front, water at the lower rear, steam on top."))
         list.add(tr("Copper thermal cables on either side can supplement or replace electricity."))
     }
@@ -62,9 +65,16 @@ internal const val BOILING_ENERGY = 2257.0 + 4.18 * (100.0 - 20.0)
 internal fun batches(availableJoules: Double, water: Int, room: Int) =
     minOf((availableJoules / BOILING_ENERGY).toInt().coerceAtLeast(0), water, room / STEAM_BATCH)
 
+private const val HEATER_EFFICIENCY = 0.98
+
+internal fun elementPower(volts: Double, boilerLimit: Double, resistance: Double, elementLimit: Double): Double =
+    if (resistance > 0.0) minOf(volts * volts / resistance, boilerLimit, elementLimit) else 0.0
+
+internal fun maximumSteamRate(watts: Double) = (watts * HEATER_EFFICIENCY * STEAM_BATCH / BOILING_ENERGY).toInt()
+
 internal fun heaterDemand(rating: Double, thermalWatts: Double, water: Int, room: Int): Double {
     if (water <= 0 || room < STEAM_BATCH) return 0.0
-    return (rating - thermalWatts / 0.98).coerceIn(0.0, rating)
+    return (rating - thermalWatts / HEATER_EFFICIENCY).coerceIn(0.0, rating)
 }
 
 class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) :
@@ -80,12 +90,21 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
     private var boiled = 0
     private var bubbleCooldown = 0.0
 
+    override val inventory = TransparentNodeElementInventory(1, 1, this)
+
+    private fun ratedPower(): Double {
+        val element = GenericItemUsingDamageDescriptor.getDescriptor(inventory.getStackInSlot(0)) as? HeatingCorpElement
+            ?: return 0.0
+        return elementPower(spec.volts, spec.watts, element.electricalResistance, element.maximumPower)
+    }
+
     override fun hasGui() = true
-    override fun newContainer(side: Direction, player: EntityPlayer) = BoilerContainer(this)
+    override fun newContainer(side: Direction, player: EntityPlayer) = BoilerContainer(player, inventory, this)
 
     internal fun readings() = intArrayOf(
         heater.power.toInt(), (vessel.temperatureCelsius + getAmbientTemperatureCelsius()).toInt(),
-        water.fluidAmount, steam.fluidAmount, flow.waterIn, flow.waterUsed, flow.steamOut, flow.steamProduced
+        water.fluidAmount, steam.fluidAmount, flow.waterIn, flow.waterUsed, flow.steamOut, flow.steamProduced,
+        ratedPower().toInt(), maximumSteamRate(ratedPower())
     )
 
     init {
@@ -106,7 +125,7 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
         bubbleCooldown -= dt
         val boilingPoint = 100.0 - getAmbientTemperatureCelsius()
         val capacity = vessel.heatCapacity
-        if (heating) vessel.temperatureCelsius += heater.power * dt * 0.98 / capacity
+        if (heating) vessel.temperatureCelsius += heater.power * dt * HEATER_EFFICIENCY / capacity
         val room = steam.capacity - steam.fluidAmount
         val count = batches((vessel.temperatureCelsius - boilingPoint) * capacity, water.fluidAmount, room)
         if (count > 0) {
@@ -126,9 +145,13 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
         }
         flow.sample(water.fluidAmount, steam.fluidAmount, boiled)
         // Pc measures the net thermal network input, including standing losses.
-        val demand = heaterDemand(spec.watts, vessel.Pc, water.fluidAmount, steam.capacity - steam.fluidAmount)
+        val demand = heaterDemand(ratedPower(), vessel.Pc, water.fluidAmount, steam.capacity - steam.fluidAmount)
         heating = demand > 0.0
-        if (heating) heater.setResistance(spec.volts * spec.volts / demand) else heater.highImpedance()
+        if (heating) {
+            // Limit the duty cycle above nominal voltage, retain resistive behavior below it.
+            val voltage = maxOf(spec.volts, kotlin.math.abs(input.voltage))
+            heater.setResistance(voltage * voltage / demand)
+        } else heater.highImpedance()
     }
 
     override fun getElectricalLoad(side: Direction, lrdu: LRDU) = if (side == front) input else null
@@ -202,8 +225,10 @@ class SteamOutlet : TileEntity(), IFluidHandler {
 
 class SteamBoilerRender(tile: TransparentNodeEntity, descriptor: TransparentNodeDescriptor) :
     TransparentNodeElementRender(tile, descriptor) {
+    override val inventory = TransparentNodeElementInventory(1, 1, this)
+
     override fun newGuiDraw(side: Direction, player: EntityPlayer) =
-        BoilerGui(BoilerContainer(null), transparentNodeDescriptor.newItemStack().displayName)
+        BoilerGui(BoilerContainer(player, inventory, null), transparentNodeDescriptor.newItemStack().displayName)
 
     override fun draw() {
         front!!.glRotateXnRef()

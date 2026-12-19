@@ -45,6 +45,14 @@ public class HeatingCorpElement extends GenericItemUsingDamageDescriptorUpgrade 
 		resistor.setR(electricalR);
 	}*/
 
+    public double getElectricalResistance() {
+        return electricalR;
+    }
+
+    public double getMaximumPower() {
+        return electricalMaximalP;
+    }
+
     public void applyTo(ElectricalLoad load) {
         cableDescriptor.applyTo(load);
     }

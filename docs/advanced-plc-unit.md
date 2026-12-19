@@ -81,7 +81,25 @@ setTimeout(() => {
 - `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
 - Die PLC rundet die Zeit auf ganze Millisekunden auf, mindestens 1 ms. Alle innerhalb eines 50-ms-Ticks fälligen Aufrufe laufen in zeitlicher Reihenfolge. Ein Intervall von 1 ms führt bei 20 TPS zu 50 Aufrufen pro Tick, 10 ms zu 5 Aufrufen. Restzeiten bleiben erhalten. Neue Timer beginnen an der aktuellen Tickgrenze und laufen frühestens im nächsten Tick. LED-Streifen und elektrische Ausgänge zeigen jeweils den Endstand des Ticks. Kurze Impulse innerhalb eines Ticks können dadurch unsichtbar bleiben.
 - Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
-- Die PLC unterstützt einen Ausschnitt von JavaScript. Benannte Funktionen dienen als Callbacks. Variablen sind programmweit sichtbar, auch bei `var` und `const`. Nur Callback-Parameter sind lokal. Die bisherige Blocksyntax bleibt verfügbar und verwendet weiterhin Ticks.
+- Benannte Funktionen lassen sich als Callback oder direkt mit bis zu zwei Zahlenwerten aufrufen. Parameter sind lokal, Variablen programmweit sichtbar. Bis zu 16 direkte Aufrufe dürfen ineinander verschachtelt sein.
+
+### Einzelne Anweisungen und vorzeitiges Beenden
+
+```js
+function func() {
+    log("Eingang aktiv");
+}
+
+AttachEventHandler(A, value => {
+    if (value >= 0.5)
+        func();
+    else
+        return;
+    log("Freigabe erteilt");
+});
+```
+
+`return;` beendet die aktuelle Funktion oder den aktuellen Ereignisaufruf. Auf oberster Ebene überspringt es die restlichen Startanweisungen. Timer und Ereignisblöcke bleiben aktiv. Es gibt keinen Rückgabewert.
 
 ## Blinker mit Freigabe auf A
 
@@ -175,7 +193,7 @@ Die PLC führt zuerst fällige verschachtelte Timer aus, dann die übrigen passe
 
 Die Sprache ist eine begrenzte JavaScript-ähnliche PLC-Sprache. Sie erlaubt keine externen Bibliotheken, Schleifen, Dateien, Netzwerkzugriffe oder JVM-Aufrufe.
 
-- Anweisungen enden mit `;`. Blöcke benötigen geschweifte Klammern. Kommentare beginnen mit `//`.
+- Anweisungen enden mit `;`. Nach `if` und `else` darf eine einzelne Anweisung ohne Klammern stehen. Für mehrere Anweisungen sind `{ ... }` nötig. Ein `else` gehört zum nächsten noch offenen `if`. Kommentare beginnen mit `//`.
 - `let x = 0;` deklariert eine programmweit sichtbare Variable. `x = x + 1;` ändert sie. Eine Deklaration weist bei jeder Ausführung neu zu. Dauerhafte Zähler daher in `start` initialisieren. `ticks` enthält die aktuelle Ticknummer.
 - `if (Bedingung) { ... } else { ... }`, Zahlen mit Dezimalpunkt, Klammern, `+ - * / %`, `== != < <= > >=`, `! && ||`. Null ist falsch, alle anderen Zahlen sind wahr. `true` und `false` entsprechen 1 und 0.
 - `analog(port, x)` begrenzt auf 0 bis 1 der Signalspannung. `digital(port, x)` schaltet ab 0,5 auf volle Spannung. Für einen Schwellwert bei analogen Eingängen explizit vergleichen.
@@ -193,6 +211,40 @@ Die Welt speichert den Quelltext. Nach Laden oder erneutem Speichern beginnen Va
 
 `./gradlew test --tests "mods.eln.sixnode.plc.*"` prüft Interpreter, Timer, parallele Verarbeitung, Überlast, Portbelegung, Verkabelung und NBT. Für einen zusätzlichen Spieltest zwei PLCs über ein Buskabel verbinden, auf `D.red` und `D.green` unterschiedliche Werte ausgeben und an der zweiten PLC mit `read(A.red)` und `read(A.green)` auf getrennte normale Ausgänge legen. Mit dem Multimeter prüfen, dann drehen und die Welt neu laden.
 
+## Funkkanäle
+
+Die PLC verwendet die vorhandenen Funksender, Empfänger und Repeater. Ein Signal kann von einer anderen PLC oder einem normalen Funksender kommen. Der Kanalname muss exakt übereinstimmen.
+
+```js
+AttachEventHandler(wirelessChannel("Halle"), (value, previous) => {
+    digital(D, value >= 0.5);
+    setWirelessChannel("Halle aktiv", value >= 0.5);
+});
+
+every(20) {
+    log("Halle:", getWirelessChannel("Halle"));
+}
+```
+
+- `setWirelessChannel("Name", wert)` sendet einen auf 0 bis 1 begrenzten Wert. Der letzte Wert bleibt aktiv. Bei Programmwechsel, Störung, Entladen oder Abbau wird der Sender abgemeldet.
+- `getWirelessChannel("Name")` liefert den höchsten empfangenen Wert oder 0 ohne Empfang. Der Messwert gilt für den gesamten Durchlauf. Neue Sendewerte werden mit dem nächsten fertigen Ausgangsfenster wirksam.
+- `AttachEventHandler(wirelessChannel("Name"), callback)` meldet wie ein Kabeleingang den ersten Wert und spätere Änderungen. Auch die PLC selbst kann auf demselben Kanal senden und empfangen.
+- Die Reichweite folgt der Konfiguration der normalen Funksender. Die PLC aktualisiert die Empfangswege alle 20 Ticks und bei Änderungen der Senderliste. Signalwerte werden in jedem Tick gelesen. Verwende höchstens 64 verschiedene Kanalnamen pro Programm mit je 1 bis 64 Zeichen in Anführungszeichen.
+
 ## LED-Streifen
+
+```js
+let blocks = getLedBlocks(A);
+let pixels = getLedPixels(A);
+log("Blöcke:", blocks, "Pixel:", pixels);
+if (pixels > 0) {
+    setLedPixelOf(A, 0, 255, 0, 0);
+    log("RGB:", getLedPixel(A, 0));
+}
+```
+
+`getLedBlocks(A)` zählt die Streifenblöcke ohne Kabel und Controller. `getLedPixels(A)` liefert die Gesamtzahl der Pixel (16 pro Block). Ohne gültige Verbindung sind beide Zahlen 0.
+
+`getLedPixel(A, n)` liest die eingestellte Controllerfarbe als Zahl im Format `0xRRGGBB`. Rot ist 16711680, Grün 65280, Blau 255 und Schwarz 0. Der Index beginnt bei 0. Ein ungültiger Index oder ein fehlender Streifen liefert −1. Schreibzugriffe im selben Durchlauf sind sofort lesbar. Die Farbe beschreibt den Sollwert, auch wenn die Versorgungsspannung zum Leuchten fehlt.
 
 Ein LED-Kabel zum LED-Controller schaltet den angeschlossenen Port automatisch auf LED-Anzeige. Mit `setLedOf(A, 0, 0, 255)` leuchtet die gesamte Reihe blau. Mit `setLedPixelOf(A, 15, 255, 0, 0)` wird das letzte Pixel des ersten Streifens rot. `clearLedOf(A)` schaltet die Reihe aus. [Anschlüsse, Funkversorgung und Beispielprogramm](led-strip.md)

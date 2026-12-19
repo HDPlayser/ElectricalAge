@@ -20,7 +20,8 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         if (!force && !color && word.isEmpty()) return emptyList()
         val candidates = when {
             color -> colors
-            portArgument.containsMatchIn(context) -> ports
+            portArgument.containsMatchIn(context) -> if (context.substringBeforeLast('(').trimEnd().endsWith("AttachEventHandler"))
+                ports + wireless else ports
             else -> {
                 val symbols = declaration.findAll(comments.replace(text, ""))
                     .map { Suggestion(it.groupValues[1]) }.toList()
@@ -56,13 +57,20 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             return quote != null
         }
         private val portSuffix = Regex("""\b[A-D]\s*\.$""")
-        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|setLedPixelOf|setLedOf|clearLedOf|analog|digital|release|onChange|onRead)\s*\($""")
+        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|getLedBlocks|getLedPixels|getLedPixel|setLedPixelOf|setLedOf|clearLedOf|analog|digital|release|onChange|onRead)\s*\($""")
         private val comments = Regex("""//[^\n]*""")
         private val declaration = Regex("""\b(?:function|let|var|const)\s+([A-Za-z_]\w*)""")
         private val callbackArgs = Regex("""(?:\bfunction\s*\w*\s*\(([\w,\s]*)\)|\(([\w,\s]*)\)\s*=>|(\w+)\s*=>)\s*\{[^}]*$""")
         private val colors = SignalBusChannel.values().map { Suggestion(it.name.lowercase()) }.sortedBy { it.name }
         private val ports = "ABCD".map { Suggestion(it.toString()) }
+        private val wireless = Suggestion("wirelessChannel(\"name\")", "wirelessChannel(\"|\")")
         private val builtins = listOf(
+            wireless,
+            Suggestion("getWirelessChannel(\"name\")", "getWirelessChannel(\"|\")"),
+            Suggestion("setWirelessChannel(\"name\", value)", "setWirelessChannel(\"|\", 1);"),
+            Suggestion("getLedBlocks(A)", "getLedBlocks(|)"),
+            Suggestion("getLedPixels(A)", "getLedPixels(|)"),
+            Suggestion("getLedPixel(A, n)", "getLedPixel(A, |0)"),
             Suggestion("log(\"...\")", "log(\"|\");"),
             Suggestion("AttachEventHandler(A, callback)", "AttachEventHandler(A, (value, previous) => {\n    |\n});"),
             Suggestion("AttachReadHandler(A, callback)", "AttachReadHandler(A, value => {\n    |\n});"),
@@ -78,6 +86,8 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             Suggestion("clearLedOf(A)", "clearLedOf(|);"),
             Suggestion("release(D)", "release(|);"),
             Suggestion("if(condition)", "if (|) {\n    \n}"),
+            Suggestion("return", "return;"),
+            Suggestion("else", "else "),
             Suggestion("function", "function |(value, previous) {\n    \n}")
         ) + listOf("let", "var", "const", "true", "false", "value", "previous", "ticks",
             "start", "tick", "after", "every", "onChange", "onRead").map { Suggestion(it) }

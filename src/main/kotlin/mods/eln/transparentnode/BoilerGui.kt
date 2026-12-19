@@ -1,9 +1,14 @@
 package mods.eln.transparentnode
 
 import mods.eln.i18n.I18N.tr
-import net.minecraft.client.gui.inventory.GuiContainer
+import mods.eln.generic.GenericItemUsingDamageSlot
+import mods.eln.gui.GuiContainerEln
+import mods.eln.gui.GuiHelperContainer
+import mods.eln.gui.ISlotSkin.SlotSkin
+import mods.eln.item.HeatingCorpElement
+import mods.eln.misc.BasicContainer
 import net.minecraft.entity.player.EntityPlayer
-import net.minecraft.inventory.Container
+import net.minecraft.inventory.IInventory
 import net.minecraft.inventory.ICrafting
 import java.util.Locale
 
@@ -42,8 +47,12 @@ internal class BoilerFlow {
     }
 }
 
-class BoilerContainer(private val boiler: SteamBoiler?) : Container() {
-    val values = IntArray(8)
+class BoilerContainer(player: EntityPlayer, inventory: IInventory, private val boiler: SteamBoiler?) :
+    BasicContainer(player, inventory, arrayOf(
+        GenericItemUsingDamageSlot(inventory, 0, 10, 23, 1, HeatingCorpElement::class.java,
+            SlotSkin.medium, arrayOf(tr("Heating element slot")))
+    )) {
+    val values = IntArray(10)
     private var ticks = 0
 
     override fun canInteractWith(player: EntityPlayer): Boolean {
@@ -77,41 +86,37 @@ class BoilerContainer(private val boiler: SteamBoiler?) : Container() {
     }
 }
 
-class BoilerGui(private val panel: BoilerContainer, private val title: String) : GuiContainer(panel) {
-    init {
-        xSize = 244
-        ySize = 180
-    }
+class BoilerGui(private val panel: BoilerContainer, private val title: String) : GuiContainerEln(panel) {
+    override fun newHelper() = GuiHelperContainer(this, 208, 232, 24, 150)
 
-    override fun drawGuiContainerBackgroundLayer(partial: Float, mouseX: Int, mouseY: Int) {
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xff879aa5.toInt())
-        drawRect(guiLeft + 1, guiTop + 1, guiLeft + xSize - 1, guiTop + ySize - 1, 0xff17232d.toInt())
-    }
-
-    override fun drawGuiContainerForegroundLayer(mouseX: Int, mouseY: Int) {
+    override fun postDraw(f: Float, x: Int, y: Int) {
+        super.postDraw(f, x, y)
         val v = panel.values
-        val blue = 0x62c5ff
-        val white = 0xe7f1f5
-        fun row(y: Int, label: String, value: String, color: Int = white) {
-            fontRendererObj.drawString(label, 12, y, 0xbbcdd8)
-            fontRendererObj.drawString(value, xSize - 12 - fontRendererObj.getStringWidth(value), y, color)
+        fun row(y: Int, label: String, value: String, left: Int = 8) {
+            drawString(left, y, label)
+            drawString(xSize - 8 - fontRendererObj.getStringWidth(value), y, value)
         }
         fun tank(y: Int, name: String, amount: Int, capacity: Int, color: Int) {
-            row(y, name, "$amount / $capacity mB", color)
-            drawRect(12, y + 11, xSize - 12, y + 15, 0xff354956.toInt())
-            drawRect(12, y + 11, 12 + (xSize - 24) * amount / capacity, y + 15, color or 0xff000000.toInt())
+            row(y, name, tr("%1$ / %2$ mB", amount, capacity))
+            val left = guiLeft + 8
+            val top = guiTop + y + 9
+            val width = xSize - 16
+            drawRect(left, top, left + width, top + 4, 0xff555555.toInt())
+            if (amount > 0) drawRect(left, top, left + width * amount / capacity, top + 4, color)
         }
-        fun rate(tenths: Int) = String.format(Locale.getDefault(), "%.1f mB/s", tenths / 10.0)
-        fontRendererObj.drawString(title, 12, 10, white)
-        drawRect(12, 23, xSize - 12, 24, 0xff405766.toInt())
-        row(30, tr("Electrical power"), "${v[0]} W", 0xffc15c)
-        row(43, tr("Temperature"), "${v[1]} °C")
-        tank(59, tr("Water"), v[2], 8000, blue)
-        tank(80, tr("Steam"), v[3], 16000, white)
-        fontRendererObj.drawString(tr("Flow rates (5 s average)"), 12, 103, 0x91abae)
-        row(118, tr("Water intake"), rate(v[4]), blue)
-        row(132, tr("Water consumed"), rate(v[5]), blue)
-        row(146, tr("Steam produced"), "${v[7]} mB/s")
-        row(160, tr("Steam delivered"), "${v[6]} mB/s")
+        fun rate(tenths: Int) = tr("%1$ mB/s", String.format(Locale.getDefault(), "%.1f", tenths / 10.0))
+        drawString(8, 6, title)
+        if (v[8] == 0) drawString(34, 20, tr("Insert heating element"))
+        else row(20, tr("Heater limit"), tr("%1$ W", v[8]), 34)
+        row(32, tr("Max. electric steam"), tr("%1$ mB/s", v[9]), 34)
+        row(45, tr("Electrical power"), tr("%1$ W", v[0]))
+        row(56, tr("Temperature"), tr("%1$ °C", v[1]))
+        tank(67, tr("Water"), v[2], 8000, 0xff387ec1.toInt())
+        tank(83, tr("Steam"), v[3], 16000, 0xffe6f4ff.toInt())
+        drawString(8, 99, tr("Flow rates (5 s average)"))
+        row(109, tr("Water intake"), rate(v[4]))
+        row(119, tr("Water consumed"), rate(v[5]))
+        row(129, tr("Steam produced"), tr("%1$ mB/s", v[7]))
+        row(139, tr("Steam delivered"), tr("%1$ mB/s", v[6]))
     }
 }

@@ -2,11 +2,19 @@ package mods.eln.sixnode.plc
 
 import java.util.concurrent.*
 
+internal class PlcInputs(val pins: DoubleArray, val radio: Map<String, Double> = emptyMap(),
+                         val strips: Map<Int, IntArray> = emptyMap())
+
 /** One producer (server), at most one consumer per PLC. Replacement discards the entire old mailbox. */
 internal class PlcRuntime(private val program: PlcProgram, private val executor: Executor = pool) {
     val ledOwner = Any()
-    private val pending = ArrayBlockingQueue<DoubleArray>(32)
-    private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>)
+    val wirelessInputs = program.wirelessInputs.toSet()
+    val ledInputs = program.ledInputs.toSet()
+    var wirelessOutputs = emptyMap<String, Double>()
+        private set
+    private val pending = ArrayBlockingQueue<PlcInputs>(32)
+    private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
+                         val radio: Map<String, Double>)
     var leds = emptyList<LedWrite>()
         private set
     private val ready = ArrayBlockingQueue<Result>(32)
@@ -17,23 +25,35 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         private set
     private var window = DoubleArray(CHANNELS) { Double.NaN }
 
-    @Synchronized
-    fun tick(inputs: DoubleArray): DoubleArray {
+    fun tick(inputs: DoubleArray) = tick { PlcInputs(inputs.copyOf()) }
+
+    // Apply the last completed window before sampling controller frames and radio values.
+    fun tick(sample: () -> PlcInputs): DoubleArray {
         leds = emptyList()
         if (!failed) {
-            ready.poll()?.let { window = it.outputs; log = it.log; leds = it.leds }
-            if (!pending.offer(inputs.copyOf())) failed = true
-            else if (!running) {
-                running = true
-                try {
-                    executor.execute(::drain)
-                } catch (_: RejectedExecutionException) {
-                    failed = true
-                }
+            ready.poll()?.let {
+                window = it.outputs
+                log = it.log
+                leds = it.leds
+                wirelessOutputs = it.radio
             }
+            enqueue(sample())
         }
         if (failed) window = DoubleArray(CHANNELS) { Double.NaN }
         return window
+    }
+
+    @Synchronized
+    private fun enqueue(inputs: PlcInputs) {
+        if (!pending.offer(inputs)) failed = true
+        else if (!running) {
+            running = true
+            try {
+                executor.execute(::drain)
+            } catch (_: RejectedExecutionException) {
+                failed = true
+            }
+        }
     }
 
     private fun drain() {
@@ -42,8 +62,8 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 val frame = synchronized(this) {
                     pending.poll() ?: run { running = false; return }
                 }
-                val outputs = program.scan(frame)
-                if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites))) failed = true
+                val outputs = program.scan(frame.pins, frame.radio, frame.strips)
+                if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites, program.wirelessOutputs))) failed = true
             }
         } catch (_: RuntimeException) {
             failed = true
