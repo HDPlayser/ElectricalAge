@@ -23,6 +23,9 @@ Die Übersicht fasst die Änderungen gegenüber dem [Upstream-Stand 6a8cd0df](ht
 - **Constant Buck Boost Converter** – Der Gleichspannungswandler kann die Spannung erhöhen oder senken. Ohne Signalkabel hält er einen festen Sollwert. Mit einem Signal am vorderen Anschluss lässt sich die Ausgangsspannung zwischen zwei einstellbaren Grenzen regeln. Die Simulation berücksichtigt Umwandlungsverluste, Kühlung und Überhitzungsschutz.
 - **Mehr LED** 5 weitere Lichtsockel. Eine davon als LED Streifen Programmierbar
 <img width="1125" height="658" alt="image" src="https://github.com/user-attachments/assets/b6584fc9-655f-49d6-b181-9056a448febf" />
+- **Interaktive Displays** Über die PLC können interaktive beliebig große Displays entworfen werden
+<img width="747" height="492" alt="image" src="https://github.com/user-attachments/assets/b70743b8-3dd6-4e93-aa40-f21ed999ceb6" />
+
 
 ### Simulation und Einstellungen
 
