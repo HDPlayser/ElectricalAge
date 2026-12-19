@@ -4,7 +4,7 @@ import org.lwjgl.opengl.GL11.*
 import org.lwjgl.util.glu.Cylinder
 import org.lwjgl.util.glu.Disk
 
-internal fun drawBoiler(highVoltage: Boolean, item: Boolean) {
+internal fun drawBoiler(item: Boolean) {
     glPushAttrib(GL_ENABLE_BIT or GL_CURRENT_BIT)
     glPushMatrix()
     glDisable(GL_TEXTURE_2D)
@@ -18,7 +18,7 @@ internal fun drawBoiler(highVoltage: Boolean, item: Boolean) {
     val steel = 0x586472
     val dark = 0x263342
     val copper = 0xCB773F
-    val accent = if (highVoltage) 0xC24127 else 0x2679AB
+    val accent = 0x2679AB
     fun part(x: Double, y: Double, z: Double, radius: Float, length: Float, color: Int,
              axis: Char = 'y', square: Boolean = false) {
         glPushMatrix()

@@ -66,6 +66,9 @@ object MqttManager {
         return configuration.mqtt.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
 
+    internal fun isConnected(name: String): Boolean =
+        !configuration.disable && clients[name.lowercase()]?.connected == true
+
     @JvmStatic
     fun getClient(name: String): SimpleMqttClient? {
         if (configuration.disable) return null

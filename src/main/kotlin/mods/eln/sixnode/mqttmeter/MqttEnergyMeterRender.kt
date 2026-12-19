@@ -44,6 +44,7 @@ class MqttEnergyMeterRender(
     var meterEnabled: Boolean = true
         private set
     private var serverMatched: Boolean = false
+    private var connected = false
 
     override val inventory: IInventory?
         get() = meterInventory
@@ -68,6 +69,7 @@ class MqttEnergyMeterRender(
             timeUnit,
             UtilsClient.distanceFromClientPlayer(tileEntity) < 20
         )
+        drawStatusLed()
 
         GL11.glPopMatrix()
 
@@ -76,6 +78,33 @@ class MqttEnergyMeterRender(
         GL11.glColor3f(0f, 0f, 0.9f)
         drawPowerPinWhite(front?.inverse(), pinDistances)
         GL11.glColor3f(1f, 1f, 1f)
+    }
+
+    private fun drawStatusLed() {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT or GL11.GL_CURRENT_BIT)
+        UtilsClient.disableLight()
+        GL11.glDisable(GL11.GL_TEXTURE_2D)
+        GL11.glTranslatef(0.252f, -0.1875f, -0.203125f)
+        GL11.glColor3f(0.09f, 0.09f, 0.09f)
+        drawSquare(0.0234375f)
+        GL11.glTranslatef(0.001f, 0f, 0f)
+        when {
+            !connected -> GL11.glColor3f(1f, 0.05f, 0.03f)
+            meterEnabled -> GL11.glColor3f(0.08f, 1f, 0.16f)
+            else -> GL11.glColor3f(1f, 0.48f, 0f)
+        }
+        drawSquare(0.015625f)
+        UtilsClient.enableLight()
+        GL11.glPopAttrib()
+    }
+
+    private fun drawSquare(half: Float) {
+        GL11.glBegin(GL11.GL_QUADS)
+        GL11.glVertex3f(0f, -half, -half)
+        GL11.glVertex3f(0f, half, -half)
+        GL11.glVertex3f(0f, half, half)
+        GL11.glVertex3f(0f, -half, half)
+        GL11.glEnd()
     }
 
     override fun refresh(deltaT: Float) {
@@ -97,6 +126,7 @@ class MqttEnergyMeterRender(
             meterId = stream.readUTF()
             meterEnabled = stream.readBoolean()
             serverMatched = stream.readBoolean()
+            connected = stream.readBoolean()
             timerCounter = stream.readDouble()
             val itemStack = Utils.unserialiseItemStack(stream)
             energyUnit = stream.readByte().toInt()

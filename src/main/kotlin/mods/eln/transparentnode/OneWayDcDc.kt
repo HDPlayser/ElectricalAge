@@ -86,7 +86,6 @@ class OneWayDcDcDescriptor(
     casingM: Obj3D,
     val mode: OneWayDcDcMode,
     val minimalLoadToHum: Float = 0.5f,
-    ports: Obj3D? = null,
     val guiTexture: String = if (mode == OneWayDcDcMode.BOOST || mode == OneWayDcDcMode.BUCK || mode == OneWayDcDcMode.BOOST_BUCK) {
         "vdcdc.png"
     } else {
@@ -120,8 +119,6 @@ class OneWayDcDcDescriptor(
         get() = mode == OneWayDcDcMode.ISOLATION
 
     private var main: Obj3D.Obj3DPart? = objM.getPart("main")
-    private val signalSocket = ports?.getPart("signal")
-    private val thermalSocket = ports?.getPart("thermal")
     private var core: Obj3D.Obj3DPart? = coreM.getPart("fero")
     private var coil: Obj3D.Obj3DPart? = objM.getPart("sbire")
     private var casing: Obj3D.Obj3DPart? = casingM.getPart("Case")
@@ -181,8 +178,7 @@ class OneWayDcDcDescriptor(
         doorOpen: Float
     ) {
         main?.draw()
-        signalSocket?.draw()
-        thermalSocket?.draw()
+        if (regulated) BuckBoostMarkings.drawBase()
         core?.draw()
         if (core != null) {
             drawCoils(priCableNbr, false, primaryThickness)
@@ -193,6 +189,7 @@ class OneWayDcDcDescriptor(
             casing?.draw()
             casingLeftDoor?.draw(-doorOpen * 90, 0f, 1f, 0f)
             casingRightDoor?.draw(doorOpen * 90, 0f, 1f, 0f)
+            if (regulated) BuckBoostMarkings.drawCase(doorOpen)
         }
     }
 

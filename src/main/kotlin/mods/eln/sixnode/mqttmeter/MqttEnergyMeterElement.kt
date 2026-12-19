@@ -67,6 +67,8 @@ class MqttEnergyMeterElement(sixNode: SixNode, side: Direction, descriptor: SixN
     private var timeUnit = 0
     private var meterInfo = MqttMeterInfo(meterName = "Meter")
     private var serverMatched = false
+    private var plcTimeout = 0.0
+    private var connected = false
     private var lastPublishEnergy = 0.0
     companion object {
         const val CLIENT_SET_NAME: Byte = 1
@@ -216,6 +218,7 @@ class MqttEnergyMeterElement(sixNode: SixNode, side: Direction, descriptor: SixN
             stream.writeUTF(meterInfo.meterId)
             stream.writeBoolean(meterInfo.enabled)
             stream.writeBoolean(serverMatched)
+            stream.writeBoolean(connected)
             stream.writeDouble(timeCounter)
             Utils.serialiseItemStack(stream, elementInventory.getStackInSlot(MqttEnergyMeterContainer.cableSlotId))
             stream.writeByte(energyUnit)
@@ -309,7 +312,19 @@ class MqttEnergyMeterElement(sixNode: SixNode, side: Direction, descriptor: SixN
         }
     }
 
-    private fun setEnabledState(enabled: Boolean) {
+    internal val plcId get() = meterInfo.meterId
+
+    internal fun readForPlc(): PlcMeterData {
+        // A running PLC samples its meters every tick. Allow for tick jitter.
+        plcTimeout = 1.0
+        val flow = captureFlow()
+        val at = sixNode!!.coordinate
+        return PlcMeterData(plcId, true, meterInfo.enabled, flow.voltage, flow.current, flow.power,
+            energyStack / 1000.0, timeCounter / 72.0, meterInfo.meterName, meterInfo.serverName,
+            at.world().provider.dimensionName, at.dimension, at.x, at.y, at.z)
+    }
+
+    internal fun setEnabledState(enabled: Boolean) {
         if (enabled == meterInfo.enabled) return
         meterInfo = meterInfo.copy(enabled = enabled)
         shunt.setState(enabled)
@@ -323,6 +338,12 @@ class MqttEnergyMeterElement(sixNode: SixNode, side: Direction, descriptor: SixN
         private var mqttTimer = mqttInterval
 
         override fun process(time: Double) {
+            val online = plcTimeout > 0.0 || (serverMatched && MqttManager.isConnected(meterInfo.serverName))
+            plcTimeout = (plcTimeout - time).coerceAtLeast(0.0)
+            if (online != connected) {
+                connected = online
+                needPublish()
+            }
             val flow = captureFlow()
             val power = flow.power
 

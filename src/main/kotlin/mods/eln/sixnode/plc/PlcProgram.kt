@@ -1,5 +1,7 @@
 package mods.eln.sixnode.plc
 
+import mods.eln.sixnode.mqttmeter.PlcMeterData
+
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
 import java.util.PriorityQueue
 import kotlin.math.abs
@@ -11,10 +13,16 @@ internal class PlcError(val line: Int) : IllegalArgumentException()
 
 private typealias Expr = PlcState.() -> Double
 private typealias Action = PlcState.() -> Unit
+private typealias MeterRef = PlcState.() -> PlcMeterData
 private fun Boolean.number() = if (this) 1.0 else 0.0
 
 /** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
 private class PlcState {
+    var meters = emptyMap<String, PlcMeterData>()
+    val meterWrites = mutableMapOf<String, Boolean>()
+    val meterVariables = mutableMapOf<String, PlcMeterData>()
+    var meterLocals = emptyMap<String, PlcMeterData>()
+    var meterEvent = emptyList<PlcMeterData>()
     var returning = false
     var callDepth = 0
 
@@ -40,10 +48,13 @@ private class PlcState {
         val ms = ceil(delay).toLong().coerceAtLeast(1)
         val id = nextId++
         val captured = locals
+        val capturedMeters = meterLocals
         val timer = Timer(id, nowMs + ms, if (repeat) ms else 0L) {
             locals = captured
+            meterLocals = capturedMeters
             callback()
             locals = emptyMap()
+            meterLocals = emptyMap()
         }
         scheduled[id] = timer
         deadlines.add(timer)
@@ -82,6 +93,9 @@ private class PlcState {
 }
 
 internal class PlcProgram(source: String) {
+    val meterIds = linkedSetOf<String>()
+    val meterOutputs get() = state.meterWrites.toMap()
+    private val idAliases = mutableMapOf<String, String>()
     private val state = PlcState()
     val ledWrites get() = state.leds.toList()
     val wirelessOutputs get() = state.transmitted.toMap()
@@ -117,6 +131,30 @@ internal class PlcProgram(source: String) {
             15 - (SignalBusChannel.values().firstOrNull { it.name.equals(name, true) }?.id ?: fail())
         } else 0
         return (p[0] - 'A') * 16 + color
+    }
+
+    private fun meterId(): String {
+        expect("(")
+        val token = next()
+        val id = idAliases[token] ?: when {
+            token.length >= 3 && token.first() in "\"'" -> token.substring(1, token.lastIndex)
+            token.all { it.isDigit() } -> token.padStart(6, '0')
+            else -> fail()
+        }
+        if (id.isBlank() || id.length > 64) fail()
+        meterIds.add(id)
+        if (meterIds.size > 64) fail()
+        return id
+    }
+
+    private fun meterReference(token: String): MeterRef {
+        if (token == "getMeterData") {
+            val id = meterId()
+            expect(")")
+            return { meters[id] ?: PlcMeterData(id) }
+        }
+        if (token !in parameters && token !in state.meterVariables && token !in listOf("value", "previous")) fail()
+        return { meterLocals[token] ?: meterVariables[token] ?: PlcMeterData("") }
     }
 
     private fun radioName(input: Boolean): String {
@@ -165,9 +203,15 @@ internal class PlcProgram(source: String) {
         parameters = outer
         return {
             val saved = locals
+            val savedMeters = meterLocals
+            val event = meterEvent
+            meterEvent = emptyList()
+            meterLocals = (savedMeters - args.toSet()) + args.zip(event)
             locals = saved + args.zip(listOf(value, previous))
             invokeBody(body)
             locals = saved
+            meterLocals = savedMeters
+            meterEvent = event
         }
     }
 
@@ -205,7 +249,10 @@ internal class PlcProgram(source: String) {
                         expect("(")
                         radioName(true).also { expect(")") }
                     } else null
-                    val channel = if (wireless == null) port() else -1
+                    val meter = if (event == "AttachEventHandler" && take("mqttMeter")) {
+                        meterId().also { expect(")") }
+                    } else null
+                    val channel = if (wireless == null && meter == null) port() else -1
                     val body = if (event.startsWith("Attach")) {
                         expect(",")
                         val action = callback(0)
@@ -216,7 +263,21 @@ internal class PlcProgram(source: String) {
                         expect(")")
                         block(0)
                     }
-                    if (event == "onRead" || event == "AttachReadHandler") onRead[channel].add(body)
+                    if (meter != null) {
+                        var last: PlcMeterData? = null
+                        handlers.add {
+                            val current = meters[meter] ?: PlcMeterData(meter)
+                            if (last != current) {
+                                val old = last ?: PlcMeterData(meter)
+                                meterEvent = listOf(current, old)
+                                meterLocals = mapOf("value" to current, "previous" to old)
+                                last = current
+                                invokeBody(body)
+                                meterLocals = emptyMap()
+                                meterEvent = emptyList()
+                            }
+                        }
+                    } else if (event == "onRead" || event == "AttachReadHandler") onRead[channel].add(body)
                     else {
                         var last = 0.0
                         handlers.add {
@@ -246,7 +307,10 @@ internal class PlcProgram(source: String) {
     }
 
     fun scan(snapshot: DoubleArray, radio: Map<String, Double> = emptyMap(),
-             pixels: Map<Int, IntArray> = emptyMap()): DoubleArray = with(state) {
+             pixels: Map<Int, IntArray> = emptyMap(),
+             meterData: Map<String, PlcMeterData> = emptyMap()): DoubleArray = with(state) {
+        meters = meterData
+        meterWrites.clear()
         leds.clear()
         received = radio
         strips = pixels
@@ -292,8 +356,18 @@ internal class PlcProgram(source: String) {
                     .replace(Regex("""\\(["'\\])""")) { it.groupValues[1] }
                 parts.add { literal }
             } else {
-                val number = expression()
-                parts.add { number().toString() }
+                val fieldPos = pos + if (token == "getMeterData") 4 else 1
+                if (tokens.getOrNull(fieldPos)?.value == "." &&
+                    tokens.getOrNull(fieldPos + 1)?.value in PlcMeterData.fields &&
+                    tokens.getOrNull(fieldPos + 2)?.value in listOf(",", ")")) {
+                    val ref = meterReference(next())
+                    expect(".")
+                    val field = next()
+                    parts.add { ref().text(field) }
+                } else {
+                    val number = expression()
+                    parts.add { number().toString() }
+                }
             }
             if (take(",")) parts.add { " " } else if (!take("+")) break
         } while (true)
@@ -376,6 +450,13 @@ internal class PlcProgram(source: String) {
                     expect(")")
                     statements.add { cancel(id()) }
                 }
+                "setMeterOutput" -> {
+                    val id = meterId()
+                    expect(",")
+                    val enabled = expression()
+                    expect(")")
+                    statements.add { meterWrites[id] = enabled() >= 0.5 }
+                }
                 "setWirelessChannel" -> {
                     expect("(")
                     val channel = radioName(false)
@@ -436,7 +517,26 @@ internal class PlcProgram(source: String) {
                         constants.add(variable)
                     }
                     if (declaration) state.variables[variable] = 0.0
-                    if (variable !in state.variables) fail()
+                    if (variable !in state.variables || variable in idAliases && !declaration) fail()
+                    if (peek() == "=" && tokens.getOrNull(pos + 1)?.value == "getMeterData" &&
+                        tokens.getOrNull(pos + 5)?.value != ".") {
+                        expect("=")
+                        val ref = meterReference(next())
+                        state.meterVariables[variable] = PlcMeterData("")
+                        statements.add { meterVariables[variable] = ref() }
+                        if (!concise) expect(";")
+                        continue
+                    }
+                    if (declaration && peek() == "=" && tokens.getOrNull(pos + 2)?.value == ";") {
+                        val literal = tokens[pos + 1].value
+                        if (literal.length >= 3 && literal.first() in "\"'") {
+                            idAliases[variable] = literal.substring(1, literal.lastIndex)
+                            pos += 3
+                            statements.add {}
+                            continue
+                        }
+                        if (name == "const" && literal.all { it.isDigit() }) idAliases[variable] = literal.padStart(6, '0')
+                    }
                     val expr: Expr = if (declaration && peek() == ";") ({ 0.0 }) else {
                         expect("=")
                         if (peek() in listOf("setInterval", "setTimeout", "setinterval", "settimeout"))
@@ -461,7 +561,14 @@ internal class PlcProgram(source: String) {
     private fun expression(min: Int = 1, depth: Int = 0, begin: Int = pos): Expr {
         if (depth > 32 || pos - begin > 128) fail()
         val token = next()
-        var left: Expr = when (token) {
+        var left: Expr = if (token == "getMeterData" || (peek() == "." && !token.first().isDigit())) {
+            val ref = meterReference(token)
+            expect(".")
+            val field = next()
+            if (field !in PlcMeterData.numbers) fail()
+            val property: Expr = { ref().number(field) }
+            property
+        } else when (token) {
             "getWirelessChannel" -> {
                 expect("(")
                 val channel = radioName(true)

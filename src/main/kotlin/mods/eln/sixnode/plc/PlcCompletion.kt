@@ -1,6 +1,7 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
+import mods.eln.sixnode.mqttmeter.PlcMeterData
 
 internal data class Suggestion(val label: String, val template: String = label) {
     val name = label.substringBefore('(')
@@ -17,11 +18,13 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
     private fun suggestions(force: Boolean): List<Suggestion> {
         if (insideText(before.substringAfterLast('\n'))) return emptyList()
         val color = portSuffix.containsMatchIn(context)
-        if (!force && !color && word.isEmpty()) return emptyList()
+        val property = context.endsWith('.') && context.dropLast(1).lastOrNull()?.isDigit() != true
+        if (!force && !property && word.isEmpty()) return emptyList()
         val candidates = when {
             color -> colors
+            property -> meterFields
             portArgument.containsMatchIn(context) -> if (context.substringBeforeLast('(').trimEnd().endsWith("AttachEventHandler"))
-                ports + wireless else ports
+                ports + wireless + meter else ports
             else -> {
                 val symbols = declaration.findAll(comments.replace(text, ""))
                     .map { Suggestion(it.groupValues[1]) }.toList()
@@ -63,8 +66,13 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         private val callbackArgs = Regex("""(?:\bfunction\s*\w*\s*\(([\w,\s]*)\)|\(([\w,\s]*)\)\s*=>|(\w+)\s*=>)\s*\{[^}]*$""")
         private val colors = SignalBusChannel.values().map { Suggestion(it.name.lowercase()) }.sortedBy { it.name }
         private val ports = "ABCD".map { Suggestion(it.toString()) }
+        private val meterFields = PlcMeterData.fields.map { Suggestion(it) }
+        private val meter = Suggestion("mqttMeter(id)", "mqttMeter(\"|\")")
         private val wireless = Suggestion("wirelessChannel(\"name\")", "wirelessChannel(\"|\")")
         private val builtins = listOf(
+            meter,
+            Suggestion("getMeterData(id)", "getMeterData(\"|\")"),
+            Suggestion("setMeterOutput(id, onOff)", "setMeterOutput(\"|\", true);"),
             wireless,
             Suggestion("getWirelessChannel(\"name\")", "getWirelessChannel(\"|\")"),
             Suggestion("setWirelessChannel(\"name\", value)", "setWirelessChannel(\"|\", 1);"),

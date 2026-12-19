@@ -8,6 +8,7 @@ import mods.eln.sixnode.electricalmath.ElectricalMathRender
 import net.minecraft.client.gui.inventory.GuiContainer
 import net.minecraft.entity.player.EntityPlayer
 import org.lwjgl.input.Keyboard
+import org.lwjgl.input.Mouse
 import kotlin.math.roundToInt
 import java.io.DataInputStream
 
@@ -36,7 +37,12 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     private var cursor = code.length
     private var selected = false
     private var error = 0
-    private var firstLine = 0
+    private val viewport = PlcViewport()
+    private val firstLine get() = viewport.first
+    private val rows get() = ((height - 50) / 11).coerceAtLeast(1)
+    private var logOffset = 0
+    private var coloredSource: String? = null
+    private var syntax = emptyList<IntArray>()
     private var offset = 0
     private var completion: PlcCompletion? = null
     private var choice = 0
@@ -67,15 +73,29 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         val header = if (editorWidth >= 260) tr("PLC editor  |  Ctrl+S to apply  |  Esc to close") else tr("PLC  |  Ctrl+S to apply")
         font.drawString(font.trimStringToWidth(header, editorWidth - 18), 12, 12, 0x8EE7FF)
         val lines = code.split('\n')
-        val rows = ((height - 50) / 11).coerceAtLeast(1)
-        firstLine = firstLine.coerceIn((row - rows + 1).coerceAtLeast(0), row)
+        viewport.update(row, lines.size, rows)
+        if (coloredSource != code) {
+            syntax = PlcSyntax.colors(code)
+            coloredSource = code
+        }
         offset = offset.coerceAtMost(column)
         while (font.getStringWidth(lines[row].substring(offset, column)) > editorWidth - 56 && offset < column) offset++
         for (i in firstLine until minOf(firstLine + rows, lines.size)) {
             val top = 28 + (i - firstLine) * 11
             if (selected || i == row) drawRect(10, top - 1, editorWidth - 10, top + 9, if (selected) 0xFF23527A.toInt() else 0xFF203344.toInt())
             font.drawString((i + 1).toString(), 12, top, if (i + 1 == error) 0xFF7777 else 0x7794AA)
-            font.drawString(font.trimStringToWidth(lines[i].drop(offset), editorWidth - 54), 40, top, 0xE2F0FF)
+            val visible = font.trimStringToWidth(lines[i].drop(offset), editorWidth - 54)
+            var start = 0
+            var left = 40
+            while (start < visible.length) {
+                val color = syntax[i][offset + start]
+                var end = start + 1
+                while (end < visible.length && syntax[i][offset + end] == color) end++
+                val part = visible.substring(start, end)
+                font.drawString(part, left, top, color)
+                left += font.getStringWidth(part)
+                start = end
+            }
             if (i == row && !selected) {
                 val cx = 40 + font.getStringWidth(lines[i].substring(offset, column))
                 drawRect(cx, top - 1, cx + 1, top + 9, -1)
@@ -159,8 +179,9 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         font.drawString(detail, width - 14 - font.getStringWidth(detail), logTop + 3, 0xE2F0FF)
         val lines = render.logLines
         val visible = ((height - logTop - 25) / 10).coerceIn(1, LOG_LINES)
+        logOffset = logOffset.coerceIn(0, (lines.size - visible).coerceAtLeast(0))
         for (i in 0 until minOf(visible, lines.size)) {
-            val line = lines[lines.lastIndex - i]
+            val line = lines[lines.lastIndex - logOffset - i]
             val y = height - 21 - i * 10
             val available = width - left - 21
             val cropped = font.getStringWidth(line) > available
@@ -170,6 +191,19 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 drawHoveringText(font.listFormattedStringToWidth(line, width / 2 - 20), mouseX, mouseY, font)
             }
         }
+    }
+
+    override fun handleMouseInput() {
+        super.handleMouseInput()
+        val wheel = Mouse.getEventDWheel()
+        if (wheel == 0) return
+        val direction = if (wheel > 0) -1 else 1
+        if (Mouse.getEventX() * width / mc.displayWidth >= editorWidth) {
+            logOffset -= direction
+            return
+        }
+        completion = null
+        viewport.scroll(direction * 3, 1 + code.count { it == '\n' }, rows)
     }
 
     private fun insert(s: String) {
@@ -195,6 +229,12 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     }
 
     override fun keyTyped(c: Char, key: Int) {
+        viewport.followCursor()
+        if (key == Keyboard.KEY_PRIOR || key == Keyboard.KEY_NEXT) {
+            completion = null
+            viewport.scroll(if (key == Keyboard.KEY_PRIOR) -rows else rows, code.split('\n').size, rows)
+            return
+        }
         error = 0
         val menu = completion
         if (menu != null) {

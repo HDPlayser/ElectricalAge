@@ -46,6 +46,8 @@ Die PLC behält die letzten acht Meldungen mit jeweils höchstens 96 Zeichen. Je
 
 ## Vorschläge im Editor
 
+Das Mausrad scrollt links durch den Quelltext und rechts durch das Log. Bild auf und Bild ab verschieben die Ansicht um eine Seite. Die nächste Texteingabe bringt den Cursor wieder ins Bild. Funktionen sind gelb, Variablen hellblau, `let`, `var`, `const` und `function` violett. Kommentare, Zeichenketten und Zahlen haben eigene Farben.
+
 Mit **Strg+Leertaste** die Liste öffnen oder einfach anfangen zu tippen. Bei `set` erscheinen die Timer, bei `A.` alle Busfarben und bei `A.light_` nur noch die hellen Farben. Nach `read(` zeigt Strg+Leertaste die vier Ports. Die Liste enthält auch im Programm deklarierte Variablen und Funktionen.
 
 Mit **↑ / ↓** auswählen, mit **Tab** oder **Enter** einfügen, mit **Esc** verwerfen. Ein zweites Esc schließt den Editor. Bei einem Timer oder Ereignis fügt der Editor den ganzen Block ein und setzt den Cursor in den Funktionskörper. Port, Dauer und Beispielwerte anschließend anpassen.
@@ -210,6 +212,43 @@ Die Welt speichert den Quelltext. Nach Laden oder erneutem Speichern beginnen Va
 ## Tests
 
 `./gradlew test --tests "mods.eln.sixnode.plc.*"` prüft Interpreter, Timer, parallele Verarbeitung, Überlast, Portbelegung, Verkabelung und NBT. Für einen zusätzlichen Spieltest zwei PLCs über ein Buskabel verbinden, auf `D.red` und `D.green` unterschiedliche Werte ausgeben und an der zweiten PLC mit `read(A.red)` und `read(A.green)` auf getrennte normale Ausgänge legen. Mit dem Multimeter prüfen, dann drehen und die Welt neu laden.
+
+## MQTT-Zähler
+
+Die PLC greift per Zähler-ID auf geladene MQTT-Energiezähler derselben Spielwelt zu. Die ID steht am Zähler. Ein externer MQTT-Broker ist dafür nicht nötig. Verwende die ID als Zeichenkette, damit führende Nullen erhalten bleiben. Kurze Zahlkonstanten werden links auf sechs Stellen mit Nullen ergänzt.
+
+```js
+const meterId = "001234";
+let data = getMeterData(meterId);
+if (data.available) log(data.meterName, data.power, "W");
+
+AttachEventHandler(mqttMeter(meterId), (value, previous) => {
+    if (!value.available) return;
+    analog(D, value.voltage / 240);
+    if (value.power > 1000 && previous.power <= 1000)
+        log("Über 1000 W", value.power);
+});
+
+AttachEventHandler(A, level => {
+    setMeterOutput(meterId, level >= 0.5);
+});
+```
+
+Das Beispiel schaltet den Zähler bereits beim ersten Messwert von A. Wer nur beobachten möchte, lässt den letzten Block weg. `setMeterOutput(id, true)` schließt den Schalter, `false` öffnet ihn. Bei mehreren Befehlen für dieselbe ID pro Durchlauf gilt der letzte. Das Schalten erfolgt mit dem nächsten fertigen Ausgangsfenster. Ein Befehl für einen nicht geladenen Zähler verfällt.
+
+`getMeterData(id)` liefert eine Momentaufnahme. Für aktuelle Werte die Abfrage im `tick`-Block oder einem Timer wiederholen. Einzelne Felder lassen sich direkt lesen, etwa `getMeterData("001234").power`. Der Ereignisblock erhält die aktuelle und vorherige Momentaufnahme. Er läuft beim ersten Messwert und bei Änderungen. Auch die laufende Zeit kann ihn jeden Tick auslösen.
+
+| Feld | Inhalt |
+| --- | --- |
+| `available` | 1 bei geladenem Zähler, sonst 0. Fehlende Messwerte sind 0. |
+| `enabled`, `status` | Schalter geschlossen (1) oder offen (0) |
+| `voltage`, `current`, `power` | Volt, Ampere und Watt. Strom und Leistung haben ein Vorzeichen. |
+| `energy`, `energyKJ`, `energyWh` | Energie in kJ über die ersten beiden Felder, in Wh über das dritte |
+| `time`, `timeSeconds` | Verstrichene Sekunden |
+| `dimension`, `x`, `y`, `z` | Dimensionsnummer und Blockposition |
+| `meterId`, `meterName`, `serverName`, `dimensionName`, `pos` | Textfelder für `log()` |
+
+Weitere Feldnamen sind `currentAmps`, `powerWatts`, `name` und `level`. Nach einem Punkt zeigt der Editor die verfügbaren Felder an. Pro Programm sind bis zu 64 feste Zähler-IDs möglich.
 
 ## Funkkanäle
 

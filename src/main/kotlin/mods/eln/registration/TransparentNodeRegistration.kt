@@ -398,7 +398,6 @@ object TransparentNodeRegistration {
             val desc = OneWayDcDcDescriptor(
                 name, Eln.obj.getObj("onewayboostbuckvdcdc"), Eln.obj.getObj("feromagneticcorea"),
                 Eln.obj.getObj("transformatorCase"), OneWayDcDcMode.CONSTANT,
-                ports = Eln.obj.getObj("buckboostports"),
                 guiTexture = "onewayboostbuckvdcdc.png"
             )
             desc.setDefaultIcon("onewayboostbuckvdcdcconverter")
@@ -743,10 +742,11 @@ object TransparentNodeRegistration {
             transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
 
-        transparentNodeItem.addDescriptor(29 + (id shl 6), mods.eln.transparentnode.SteamBoilerDescriptor(
-            TR_NAME(I18N.Type.NONE, "Medium Voltage Steam Boiler"), Eln.MVU, instance.MVP(), instance.meduimVoltageCableDescriptor))
-        transparentNodeItem.addDescriptor(30 + (id shl 6), mods.eln.transparentnode.SteamBoilerDescriptor(
-            TR_NAME(I18N.Type.NONE, "High Voltage Steam Boiler"), Eln.HVU, instance.HVP(), instance.highVoltageCableDescriptor))
+        val boilerId = 29 + (id shl 6)
+        transparentNodeItem.addDescriptor(boilerId, mods.eln.transparentnode.SteamBoilerDescriptor(
+            TR_NAME(I18N.Type.NONE, "Steam Boiler")))
+        // Former high-voltage boilers use the same descriptor without a second creative entry.
+        transparentNodeItem.doubleEntry(boilerId, 30 + (id shl 6))
     }
 
     private fun registerElectricalFurnace(id: Int) {

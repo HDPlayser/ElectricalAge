@@ -10,7 +10,6 @@ import mods.eln.i18n.I18N.tr
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
 import mods.eln.misc.Utils
-import mods.eln.misc.VoltageLevelColor
 import mods.eln.node.NodeBase
 import mods.eln.node.transparent.*
 import mods.eln.sim.IProcess
@@ -20,7 +19,6 @@ import mods.eln.sim.nbt.NbtThermalLoad
 import mods.eln.sim.process.destruct.VoltageStateWatchDog
 import mods.eln.sim.process.destruct.WorldExplosion
 import mods.eln.sound.SoundCommand
-import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
@@ -35,11 +33,10 @@ fun ensureSteamFluid() {
     }
 }
 
-class SteamBoilerDescriptor(name: String, val volts: Double, val watts: Double, val cable: ElectricalCableDescriptor) :
+class SteamBoilerDescriptor(name: String) :
     TransparentNodeDescriptor(name, SteamBoiler::class.java, SteamBoilerRender::class.java, EntityMetaTag.Fluid) {
     init {
         setDefaultIcon("empty-texture") // The item uses the full 3D model.
-        voltageLevelColor = VoltageLevelColor.fromVoltage(volts)
         ghostGroup = GhostGroup().apply { addElement(0, 1, 0, Eln.ghostBlock, GhostBlock.tSteamOutlet) }
     }
 
@@ -47,11 +44,10 @@ class SteamBoilerDescriptor(name: String, val volts: Double, val watts: Double, 
     override fun handleRenderType(item: ItemStack, type: IItemRenderer.ItemRenderType) = true
     override fun shouldUseRenderHelper(type: IItemRenderer.ItemRenderType, item: ItemStack, helper: IItemRenderer.ItemRendererHelper) = true
     override fun renderItem(type: IItemRenderer.ItemRenderType, item: ItemStack, vararg data: Any) =
-        drawBoiler(volts == Eln.HVU, true)
+        drawBoiler(item = true)
 
     override fun addInformation(itemStack: ItemStack?, entityPlayer: EntityPlayer?, list: MutableList<String>, par4: Boolean) {
         super.addInformation(itemStack, entityPlayer, list, par4)
-        list.add(tr("Input limit: %1$ at %2$", Utils.plotPower(watts), Utils.plotVolt("", volts)))
         list.add(tr("Insert a heating element for electrical operation."))
         list.add(tr("Power at the front, water at the lower rear, steam on top."))
         list.add(tr("Copper thermal cables on either side can supplement or replace electricity."))
@@ -67,8 +63,8 @@ internal fun batches(availableJoules: Double, water: Int, room: Int) =
 
 private const val HEATER_EFFICIENCY = 0.98
 
-internal fun elementPower(volts: Double, boilerLimit: Double, resistance: Double, elementLimit: Double): Double =
-    if (resistance > 0.0) minOf(volts * volts / resistance, boilerLimit, elementLimit) else 0.0
+internal fun elementPower(volts: Double, resistance: Double, elementLimit: Double): Double =
+    if (resistance > 0.0) minOf(volts * volts / resistance, elementLimit) else 0.0
 
 internal fun maximumSteamRate(watts: Double) = (watts * HEATER_EFFICIENCY * STEAM_BATCH / BOILING_ENERGY).toInt()
 
@@ -79,7 +75,7 @@ internal fun heaterDemand(rating: Double, thermalWatts: Double, water: Int, room
 
 class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) :
     TransparentNodeElement(node, descriptor), IFluidHandler {
-    private val spec = descriptor as SteamBoilerDescriptor
+    private var installed: HeatingCorpElement? = null
     private val input = NbtElectricalLoad("input")
     private val heater = Resistor(input, null)
     private val vessel = NbtThermalLoad("vessel")
@@ -92,11 +88,26 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
 
     override val inventory = TransparentNodeElementInventory(1, 1, this)
 
-    private fun ratedPower(): Double {
-        val element = GenericItemUsingDamageDescriptor.getDescriptor(inventory.getStackInSlot(0)) as? HeatingCorpElement
-            ?: return 0.0
-        return elementPower(spec.volts, spec.watts, element.electricalResistance, element.maximumPower)
+    private val voltageWatchdog = VoltageStateWatchDog(input).apply {
+        setDestroys(WorldExplosion(this@SteamBoiler).machineExplosion())
     }
+
+    private fun updateElement() {
+        val element = GenericItemUsingDamageDescriptor.getDescriptor(inventory.getStackInSlot(0)) as? HeatingCorpElement
+        if (element === installed) return
+        installed = element
+        if (element == null) {
+            input.highImpedance()
+        } else {
+            element.applyTo(input)
+            voltageWatchdog.setNominalVoltage(element.electricalNominalU)
+            voltageWatchdog.boot = true
+        }
+    }
+
+    private fun ratedPower() = installed?.let {
+        elementPower(it.electricalNominalU, it.electricalResistance, it.maximumPower)
+    } ?: 0.0
 
     override fun hasGui() = true
     override fun newContainer(side: Direction, player: EntityPlayer) = BoilerContainer(player, inventory, this)
@@ -111,12 +122,11 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
         electricalLoadList.add(input)
         electricalComponentList.add(heater)
         thermalLoadList.add(vessel)
-        slowProcessList.add(VoltageStateWatchDog(input).setNominalVoltage(spec.volts).setDestroys(WorldExplosion(this).machineExplosion()))
         slowProcessList.add(IProcess { dt -> tick(dt) })
     }
 
     override fun initialize() {
-        spec.cable.applyTo(input)
+        updateElement()
         vessel.set(0.01, 2.0, 1000.0)
         connect()
     }
@@ -145,11 +155,13 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
         }
         flow.sample(water.fluidAmount, steam.fluidAmount, boiled)
         // Pc measures the net thermal network input, including standing losses.
+        updateElement()
+        if (installed != null) voltageWatchdog.process(dt)
         val demand = heaterDemand(ratedPower(), vessel.Pc, water.fluidAmount, steam.capacity - steam.fluidAmount)
         heating = demand > 0.0
         if (heating) {
             // Limit the duty cycle above nominal voltage, retain resistive behavior below it.
-            val voltage = maxOf(spec.volts, kotlin.math.abs(input.voltage))
+            val voltage = maxOf(requireNotNull(installed).electricalNominalU, kotlin.math.abs(input.voltage))
             heater.setResistance(voltage * voltage / demand)
         } else heater.highImpedance()
     }
@@ -232,6 +244,6 @@ class SteamBoilerRender(tile: TransparentNodeEntity, descriptor: TransparentNode
 
     override fun draw() {
         front!!.glRotateXnRef()
-        drawBoiler((transparentNodeDescriptor as SteamBoilerDescriptor).volts == Eln.HVU, false)
+        drawBoiler(item = false)
     }
 }

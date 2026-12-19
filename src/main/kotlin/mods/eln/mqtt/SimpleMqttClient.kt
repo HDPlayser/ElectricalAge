@@ -39,7 +39,8 @@ class SimpleMqttClient(private val config: MqttServerConfig) {
     @Volatile
     private var output: DataOutputStream? = null
     @Volatile
-    private var connected = false
+    internal var connected = false
+        private set
     private val keepAliveSeconds = 30
     private var lastPacketSent = System.currentTimeMillis()
     private var lastPacketReceived = System.currentTimeMillis()

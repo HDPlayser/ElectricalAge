@@ -1,20 +1,25 @@
 package mods.eln.sixnode.plc
 
+import mods.eln.sixnode.mqttmeter.PlcMeterData
 import java.util.concurrent.*
 
 internal class PlcInputs(val pins: DoubleArray, val radio: Map<String, Double> = emptyMap(),
-                         val strips: Map<Int, IntArray> = emptyMap())
+                         val strips: Map<Int, IntArray> = emptyMap(),
+                         val meters: Map<String, PlcMeterData> = emptyMap())
 
 /** One producer (server), at most one consumer per PLC. Replacement discards the entire old mailbox. */
 internal class PlcRuntime(private val program: PlcProgram, private val executor: Executor = pool) {
     val ledOwner = Any()
+    val meterIds = program.meterIds.toSet()
+    var meterOutputs = emptyMap<String, Boolean>()
+        private set
     val wirelessInputs = program.wirelessInputs.toSet()
     val ledInputs = program.ledInputs.toSet()
     var wirelessOutputs = emptyMap<String, Double>()
         private set
     private val pending = ArrayBlockingQueue<PlcInputs>(32)
     private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
-                         val radio: Map<String, Double>)
+                         val radio: Map<String, Double>, val commands: Map<String, Boolean>)
     var leds = emptyList<LedWrite>()
         private set
     private val ready = ArrayBlockingQueue<Result>(32)
@@ -30,12 +35,14 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
     // Apply the last completed window before sampling controller frames and radio values.
     fun tick(sample: () -> PlcInputs): DoubleArray {
         leds = emptyList()
+        meterOutputs = emptyMap()
         if (!failed) {
             ready.poll()?.let {
                 window = it.outputs
                 log = it.log
                 leds = it.leds
                 wirelessOutputs = it.radio
+                meterOutputs = it.commands
             }
             enqueue(sample())
         }
@@ -62,8 +69,9 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 val frame = synchronized(this) {
                     pending.poll() ?: run { running = false; return }
                 }
-                val outputs = program.scan(frame.pins, frame.radio, frame.strips)
-                if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites, program.wirelessOutputs))) failed = true
+                val outputs = program.scan(frame.pins, frame.radio, frame.strips, frame.meters)
+                if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites,
+                        program.wirelessOutputs, program.meterOutputs))) failed = true
             }
         } catch (_: RuntimeException) {
             failed = true

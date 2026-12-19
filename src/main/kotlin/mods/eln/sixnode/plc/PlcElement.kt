@@ -1,6 +1,7 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.Eln
+import mods.eln.sixnode.mqttmeter.PlcMeterData
 import mods.eln.i18n.I18N.tr
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
@@ -145,7 +146,12 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
                 radio = PlcRadio(sixNode!!.coordinate, Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32))
             }
             val received = radio?.update(engine.wirelessOutputs, engine.wirelessInputs).orEmpty()
-            PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames)
+            val meters = engine.meterIds.associateWith { id ->
+                val meter = PlcMeterData.resolve(id)
+                engine.meterOutputs[id]?.let { meter?.setEnabledState(it) }
+                meter?.readForPlc() ?: PlcMeterData(id)
+            }
+            PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames, meters)
         }
         log = (engine.log + listOfNotNull(ledError)).takeLast(LOG_LINES)
         for ((i, driver) in drivers.withIndex()) {

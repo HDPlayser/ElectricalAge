@@ -13,7 +13,10 @@ object MqttMeterRegistry {
     private data class RegistryEntry(val coordinate: Coordinate, val meterId: String)
 
     private val assignments = mutableMapOf<String, RegistryEntry>()
-    private val usedIds = mutableSetOf<String>()
+    private val byId = mutableMapOf<String, Coordinate>()
+
+    @Synchronized
+    internal fun location(id: String): Coordinate? = byId[id]?.let { Coordinate(it) }
     private val random = SecureRandom()
 
     @JvmStatic
@@ -30,11 +33,11 @@ object MqttMeterRegistry {
 
         val trimmed = requestedId?.trim()?.takeIf { it.length >= 4 }
         val candidate = when {
-            trimmed != null && !usedIds.contains(trimmed) -> trimmed
+            trimmed != null && trimmed !in byId -> trimmed
             else -> generateUniqueId()
         }
         assignments[key] = RegistryEntry(Coordinate(coordinate), candidate)
-        usedIds.add(candidate)
+        byId[candidate] = Coordinate(coordinate)
         return candidate
     }
 
@@ -44,7 +47,7 @@ object MqttMeterRegistry {
         if (coordinate == null) return
         val key = keyOf(coordinate)
         val entry = assignments.remove(key) ?: return
-        usedIds.remove(entry.meterId)
+        byId.remove(entry.meterId)
     }
 
     @JvmStatic
@@ -52,7 +55,7 @@ object MqttMeterRegistry {
     fun readFromNbt(tag: NBTTagCompound?) {
         if (tag == null || !tag.getBoolean("present")) return
         assignments.clear()
-        usedIds.clear()
+        byId.clear()
         val list = tag.getTagList("entries", 10)
         for (i in 0 until list.tagCount()) {
             val entryTag = list.getCompoundTagAt(i)
@@ -62,7 +65,7 @@ object MqttMeterRegistry {
             if (id.isNullOrEmpty()) continue
             val key = keyOf(coord)
             assignments[key] = RegistryEntry(coord, id)
-            usedIds.add(id)
+            byId[id] = coord
         }
     }
 
@@ -85,7 +88,7 @@ object MqttMeterRegistry {
         var attempts = 0
         while (attempts < 10_000) {
             val candidate = generateCandidate()
-            if (!usedIds.contains(candidate)) {
+            if (candidate !in byId) {
                 return candidate
             }
             attempts++
