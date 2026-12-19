@@ -17,11 +17,13 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         private set
     val wirelessInputs = program.wirelessInputs.toSet()
     val ledInputs = program.ledInputs.toSet()
+    var shadeOutputs = emptyMap<Pair<String, Boolean>, Double>()
+        private set
     var wirelessOutputs = emptyMap<String, Double>()
         private set
     private val pending = ArrayBlockingQueue<PlcInputs>(32)
     private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
-                         val radio: Map<String, Double>, val commands: Map<String, Boolean>,
+                         val shades: Map<Pair<String, Boolean>, Double>, val radio: Map<String, Double>, val commands: Map<String, Boolean>,
                          val images: Map<Int, MonitorFrame>)
     var images = emptyMap<Int, MonitorFrame>()
         private set
@@ -47,6 +49,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 images = it.images
                 log = it.log
                 leds = it.leds
+                shadeOutputs = it.shades
                 wirelessOutputs = it.radio
                 meterOutputs = it.commands
             }
@@ -77,7 +80,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 }
                 val outputs = program.scan(frame.pins, frame.radio, frame.strips, frame.meters, frame.monitors, frame.clicks)
                 if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites,
-                        program.wirelessOutputs, program.meterOutputs, program.monitorFrames))) failed = true
+                        program.shadeOutputs, program.wirelessOutputs, program.meterOutputs, program.monitorFrames))) failed = true
             }
         } catch (_: RuntimeException) {
             failed = true

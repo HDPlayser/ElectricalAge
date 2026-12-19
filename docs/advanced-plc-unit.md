@@ -270,6 +270,31 @@ every(20) {
 - `AttachEventHandler(wirelessChannel("Name"), callback)` meldet wie ein Kabeleingang den ersten Wert und spätere Änderungen. Auch die PLC selbst kann auf demselben Kanal senden und empfangen.
 - Die Reichweite folgt der Konfiguration der normalen Funksender. Die PLC aktualisiert die Empfangswege alle 20 Ticks und bei Änderungen der Senderliste. Signalwerte werden in jedem Tick gelesen. Verwende höchstens 64 verschiedene Kanalnamen pro Programm mit je 1 bis 64 Zeichen in Anführungszeichen.
 
+## Rollläden und Raffstoren
+
+Die angeklickte Fläche bestimmt die Ausrichtung des Kastens.
+
+- **Fenster oder Tor.** Platziere die Kästen an der Unterseite eines Balkens oder einer Decke. Der Behang fährt senkrecht nach unten.
+- **Terrassendach.** Platziere die Kästen nebeneinander an der senkrechten Seite einer Wand oder eines Balkens. Das Dach fährt waagerecht von der Wand weg. Ab fährt es aus, Auf zieht es ein. Ein gegenüberliegender Querbalken auf Höhe der Kästen begrenzt die Ausladung. Ohne Hindernis reicht das Dach bis zu 16 Blöcke vor die Kastenreihe.
+
+Rollläden und Raffstoren lassen in jeder Stellung Tageslicht und künstliches Licht durch. Beim Terrassendach halten die Lamellen bei +80° und −80° Regen ab. Sobald sie sich öffnen, regnet es durch. Ein Rollladenpanzer schützt die ausgefahrene Fläche unabhängig vom Winkel.
+
+Mit Rechtsklick öffnest du den Kasten. Lege einen Rollladenpanzer oder einen Raffstore in den Einsatzslot. Gleiche Einsätze und gleiche Ausrichtung bilden eine Anlage. Das erste Hindernis begrenzt die ganze Reihe und beide Führungsschienen. Mit Linksklick baust du den Kasten ab.
+
+Trage im Kasten den Namen des Lichtstromkanals und den Shutterkanal ein. Am Wandschalter öffnet ein Rechtsklick mit der Wrench das Feld für den Shutterkanal. Verwende dort denselben Namen wie am Kasten, etwa `Westfenster`. Bestätige mit **Apply** oder Enter. Leere Felder trennen die Verbindung. Reine Kanalnummern sind nicht vorgesehen.
+
+Fahre mit der Maus über das jeweilige Kanalfeld, um den Verbindungsstatus im ELN-Tooltip zu sehen. Während der Texteingabe bleibt der Tooltip ausgeblendet. **Connected to Westfenster** zeigt den verbundenen Kanalnamen an. Der Schalter sucht erreichbare Anlagen, der Kasten sucht Schalter und sendende PLCs. Der Stromkanal prüft, ob eine eingeschaltete Lichtstromversorgung in Reichweite ist. Bei fehlender Verbindung erscheint **Disconnected**. Für die Fahrt braucht der Motor zusätzlich ausreichend Spannung.
+
+Drücke oben für Auf, unten für Ab und in der Mitte für Stopp. Halte bei Raffstoren die Taste eine Viertelsekunde, um die Fahrt zu starten. Ist der Raffstore bereits ganz unten, schließt langes Drücken auf Ab die Lamellen vollständig. Vor dem Abfahren drehen sich die Lamellen auf +80°, vor dem Hochfahren auf −80°. Der Winkel bleibt am Ziel erhalten. Ein kurzer Druck auf Auf verringert den Winkel um 5°, Ab erhöht ihn um 5°. Bei 0° stehen die Lamellen waagerecht. Stopp hält auch die Drehung an. Der Motor ist während der Bewegung einmal pro Anlage zu hören.
+
+```js
+tick {
+    setShadePosition("Westfenster", 70);
+}
+```
+
+Die Position reicht von 0 % (oben) bis 100 % (unten). Der Fahrbefehl hat während der Bewegung Vorrang. Um die Lamellen nach der Fahrt zu öffnen, sende im Stillstand einen neuen Winkel, etwa `setShadeAngle("Westfenster", 0);`. Nur Raffstoren reagieren auf Winkel von −80° bis +80°. Beide Werte werden unabhängig bei Änderung gesendet. Ein manueller Stopp bleibt wirksam, bis sich die Zielposition ändert oder jemand am Schalter eine neue Fahrt startet. Der Beschattungsfunk ist unabhängig vom normalen Signalfunk mit gleichem Kanalnamen.
+
 ## Flatscreen
 
 Ein [Flatscreen](flatscreen.md) am PLC Data Cable erscheint als `MON`. Mit `renderMonitor(A, context)` zeigst du die vorbereiteten Texte und Formen gemeinsam an.

@@ -39,6 +39,7 @@ private class PlcState {
     val leds = mutableListOf<LedWrite>()
     var strips = emptyMap<Int, IntArray>()
     var received = emptyMap<String, Double>()
+    val shades = mutableMapOf<Pair<String, Boolean>, Double>()
     val transmitted = mutableMapOf<String, Double>()
     private class Timer(val id: Double, var due: Long, val period: Long, val callback: Action)
     private val deadlines = PriorityQueue(compareBy<Timer> { it.due }.thenBy { it.id })
@@ -106,6 +107,7 @@ internal class PlcProgram(source: String) {
     private val drawings = mutableMapOf<String, Pair<String, Primitive>>()
     val monitorFrames get() = state.images.toMap()
     val ledWrites get() = state.leds.toList()
+    val shadeOutputs get() = state.shades.toMap()
     val wirelessOutputs get() = state.transmitted.toMap()
     val wirelessInputs = linkedSetOf<String>()
     val ledInputs = mutableSetOf<Int>()
@@ -584,6 +586,20 @@ internal class PlcProgram(source: String) {
                     val enabled = expression()
                     expect(")")
                     statements.add { meterWrites[id] = enabled() >= 0.5 }
+                }
+                "setShadePosition", "setShadeAngle" -> {
+                    expect("(")
+                    val channel = radioName(false)
+                    if (mods.eln.shade.channelName(channel) != channel) fail()
+                    expect(",")
+                    val value = expression()
+                    expect(")")
+                    val angle = name == "setShadeAngle"
+                    statements.add {
+                        val target = value()
+                        if (target.isFinite()) shades[channel to angle] =
+                            if (angle) mods.eln.shade.slatAngle(target) else target.coerceIn(0.0, 100.0)
+                    }
                 }
                 "setWirelessChannel" -> {
                     expect("(")

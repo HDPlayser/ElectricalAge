@@ -26,6 +26,7 @@ Charge_power\:_%1$W=充电功率: %1$W
 Closed=合上
 Condition\:_%1$=状况: %1$
 Connected=已连接
+Connected_to_%1$=已连接到 %1$
 Construction=Construction
 Control=控制
 Control_Voltage=控制电压
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=导线合并器
 Wire_Insulator.name=导线绝缘器
 Wire_Roller.name=导线轧制机
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=压控放大器(VCA)是一种\n根据控制电压改变\n增益的电子放大器。
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=压控振荡器(VCO)是一种\n振荡频率由电压输入\n控制的电子振荡器。
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=灯泡剩余寿命
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=光束方向: %1$°
 Cable_slot_empty=导线槽没有导线
-Connected_to_%1$=已连接到 %1$
 Grounded=已接地
 Lamp_slot_empty=灯泡槽没有灯泡
 Powered_by_lamp_supply=由无线照明控制盒供电

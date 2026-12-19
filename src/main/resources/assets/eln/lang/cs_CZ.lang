@@ -26,6 +26,7 @@ Charge_power\:_%1$W=Nabíjecí výkon: %1$W
 Closed=Zavřeno
 Condition\:_%1$=Stav: %1$
 Connected=Připojeno
+Connected_to_%1$=Připojeno k %1$
 Construction=Construction
 Control=Ovládání
 Control_Voltage=Řídicí napětí
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=Slučovač vodičů
 Wire_Insulator.name=Izolátor vodičů
 Wire_Roller.name=Válcovač vodičů
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=Napěťově řízený zesilovač (VCA)\nje elektronický zesilovač, který mění\nsvé zesílení v závislosti na řídicím napětí.
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=Napěťově řízený oscilátor (VCO) je\nelektronický oscilátor, jehož oscilační\nfrekvence je řízena napěťovým vstupem.
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=Zbývající životnost žárovky
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=Orientace paprsku: %1$°
 Cable_slot_empty=Slot pro kabel prázdný
-Connected_to_%1$=Připojeno k %1$
 Grounded=Uzemněno
 Lamp_slot_empty=Slot pro lampu prázdný
 Powered_by_lamp_supply=Napájeno napájením lamp

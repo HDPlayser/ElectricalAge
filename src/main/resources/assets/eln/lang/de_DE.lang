@@ -26,6 +26,7 @@ Charge_power\:_%1$W=Ladeleistung: %1$W
 Closed=Geschlossen
 Condition\:_%1$=Bedingung: %1$
 Connected=Verbunden
+Connected_to_%1$=Verbunden mit %1$
 Construction=Construction
 Control=Steuerung
 Control_Voltage=Steuerspannung
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=Drahtkombinierer
 Wire_Insulator.name=Drahtisolator
 Wire_Roller.name=Drahtwalze
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=Ein spannungsgesteuerter Verstärker (VCA)\nist ein elektronischer Verstärker, der seine\nVerstärkung abhängig von der Steuerspannung variiert.
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=Ein spannungsgesteuerter Oszillator (VCO) ist\nein elektronischer Oszillator, dessen\nSchwingfrequenz durch eine Spannung gesteuert wird.
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=Restlebensdauer Lampe
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=Strahlausrichtung: %1$°
 Cable_slot_empty=Kabelslot leer
-Connected_to_%1$=Verbunden mit %1$
 Grounded=Geerdet
 Lamp_slot_empty=Lampen-Slot leer
 Powered_by_lamp_supply=Von Lampenversorgung gespeist

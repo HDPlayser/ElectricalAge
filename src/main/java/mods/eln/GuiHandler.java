@@ -29,6 +29,7 @@ public class GuiHandler implements IGuiHandler {
     public Object getServerGuiElement(int id, EntityPlayer player, World world,
                                       int x, int y, int z) {
         if (id == wireSnipsOpen) return new WireSnipsContainer(player);
+        if (id == shadeOpen) return mods.eln.shade.ShadeContainer.open(player, world, x, y, z);
         INodeEntity nodeEntity = getNodeEntity(world, x, y, z);
         if (nodeEntity == null) return null;
         Direction side = Direction.fromInt(id - nodeBaseOpen);
@@ -54,6 +55,7 @@ public class GuiHandler implements IGuiHandler {
 
     public static final int genericOpen = 5977;
     public static final int wireSnipsOpen = 5978;
+    public static final int shadeOpen = 5979;
     public static final int nodeBaseOpen = 6935;
 
     // returns an instance of the Gui you made earlier
@@ -62,6 +64,10 @@ public class GuiHandler implements IGuiHandler {
                                       int x, int y, int z) {
         if (id == genericOpen) {
             return UtilsClient.guiLastOpen;
+        }
+        if (id == shadeOpen) {
+            mods.eln.shade.ShadeContainer container = mods.eln.shade.ShadeContainer.open(player, world, x, y, z);
+            return container == null ? null : new mods.eln.shade.ShadeGui(container);
         }
         if (id == wireSnipsOpen) {
             return new WireSnipsGui(player);

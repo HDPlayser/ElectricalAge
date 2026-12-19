@@ -26,6 +26,7 @@ Charge_power\:_%1$W=Ισχύς φόρτισης: %1$W
 Closed=Κλειστό
 Condition\:_%1$=Συνθήκη: %1$
 Connected=Συνδεδεμένο
+Connected_to_%1$=Συνδεδεμένο σε %1$
 Construction=Construction
 Control=Έλεγχος
 Control_Voltage=Τάση Ελέγχου
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=Συνδυαστής Συρμάτων
 Wire_Insulator.name=Μονωτής Συρμάτων
 Wire_Roller.name=Κύλινδρος Συρμάτων
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=Ένας ενισχυτής ελεγχόμενος από τάση (VCA)\nείναι ένας ηλεκτρονικός ενισχυτής που μεταβάλλει\nτην απολαβή του ανάλογα με την τάση ελέγχου.
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=Ένας ταλαντωτής ελεγχόμενος από τάση ή VCO είναι\nένας ηλεκτρονικός ταλαντωτής του οποίου η συχνότητα\nταλάντωσης ελέγχεται από μια είσοδο τάσης.
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=Απομένουσα Ζωή Λαμπτήρα
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=Προσανατολισμός δέσμης: %1$°
 Cable_slot_empty=Η θέση καλωδίου είναι άδεια
-Connected_to_%1$=Συνδεδεμένο σε %1$
 Grounded=Γειωμένο
 Lamp_slot_empty=Η θέση λαμπτήρα είναι άδεια
 Powered_by_lamp_supply=Τροφοδοτείται από τροφοδοσία λαμπτήρων

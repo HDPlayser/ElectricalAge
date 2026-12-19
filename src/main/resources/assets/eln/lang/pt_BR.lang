@@ -26,6 +26,7 @@ Charge_power\:_%1$W=Potência de carga: %1$W
 Closed=Fechado
 Condition\:_%1$=Condição: %1$
 Connected=Conectado
+Connected_to_%1$=Conectado a %1$
 Construction=Construction
 Control=Controle
 Control_Voltage=Tensão de Controle
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=Combinador de Fios
 Wire_Insulator.name=Isolador de Fios
 Wire_Roller.name=Laminador de Fios
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=Um amplificador controlado por tensão (VCA)\né um amplificador eletrônico que varia\nseu ganho dependendo da tensão de controle.
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=Um oscilador controlado por tensão ou VCO é\num oscilador eletrônico cuja frequência\nde oscilação é controlada por uma entrada de tensão.
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=Vida Restante da Lâmpada
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=Orientação do feixe: %1$°
 Cable_slot_empty=Espaço de cabo vazio
-Connected_to_%1$=Conectado a %1$
 Grounded=Aterrado
 Lamp_slot_empty=Espaço de lâmpada vazio
 Powered_by_lamp_supply=Alimentado por fonte de lâmpadas

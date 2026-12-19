@@ -1,0 +1,369 @@
+package mods.eln.shade
+
+import mods.eln.Eln
+import mods.eln.misc.Coordinate
+import mods.eln.sim.IProcess
+import mods.eln.sixnode.lampsupply.LampSupplyElement
+import net.minecraft.inventory.InventoryBasic
+import net.minecraft.item.ItemStack
+import net.minecraft.nbt.NBTTagCompound
+import net.minecraft.network.NetworkManager
+import net.minecraft.network.play.server.S35PacketUpdateTileEntity
+import net.minecraft.tileentity.TileEntity
+import net.minecraft.util.AxisAlignedBB
+import kotlin.math.*
+
+internal class ShadeSender {
+    private var last = emptyMap<Pair<String, Boolean>, Double>()
+    fun update(outputs: Map<Pair<String, Boolean>, Double>, send: (String, Boolean, Double) -> Unit) {
+        for ((key, value) in outputs) if (last[key] != value) send(key.first, key.second, value)
+        last = outputs
+    }
+    fun transmit(at: Coordinate, outputs: Map<Pair<String, Boolean>, Double>) {
+        if (outputs != last) ShadeRadio.controllers[this] = at to outputs.keys.map { it.first }.toSet()
+        update(outputs) { channel, angle, value -> ShadeRadio.send(at, channel, angle, value) }
+    }
+    fun clear() {
+        ShadeRadio.controllers.remove(this)
+        last = emptyMap()
+    }
+}
+
+internal object ShadeRadio {
+    val loaded = mutableSetOf<ShadeTile>()
+    val controllers = mutableMapOf<ShadeSender, Pair<Coordinate, Set<String>>>()
+
+    fun connections(tile: ShadeTile, panel: Boolean): Int {
+        if (tile.channel.isBlank() || !panel && tile.kind == 0) return 0
+        val pos = Coordinate(tile)
+        val range = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32)
+        fun near(at: Coordinate) = at.dimension == pos.dimension && at.trueDistanceTo(pos) <= range
+        val count = loaded.count {
+            it.channel == tile.channel && (if (panel) it.kind != 0 && it.first else it.getBlockType() === Shades.switch) &&
+                near(Coordinate(it))
+        }
+        return count + if (panel) 0 else controllers.values.count { (at, names) -> tile.channel in names && near(at) }
+    }
+
+    // Null value stops travel. Relative commands tilt the slats without changing travel.
+    fun send(at: Coordinate, channel: String, tilt: Boolean, value: Double?, relative: Boolean = false) {
+        if (channel.isBlank()) return
+        val range = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32)
+        for (tile in loaded) {
+            if (tile.kind == 0 || !tile.first || tile.channel != channel) continue
+            val pos = Coordinate(tile)
+            if (pos.dimension != at.dimension || pos.trueDistanceTo(at) > range) continue
+            if (relative && tile.kind == 1) tile.command(false, if (value!! > 0) 0.0 else 100.0, false)
+            else tile.command(tilt, if (relative) value?.unaryMinus() else value, relative)
+        }
+    }
+}
+
+internal const val HOUSING_BOTTOM = 0.6
+internal const val SLAT_LIMIT = 80.0
+internal fun blocksRain(kind: Int, angle: Double) = kind == 1 || kind == 2 && abs(angle) >= SLAT_LIMIT
+internal fun slatAngle(value: Double) = value.coerceIn(-SLAT_LIMIT, SLAT_LIMIT)
+
+internal fun travelTilt(drop: Double, goal: Double, requested: Double) = when {
+    goal - drop > 1e-8 -> SLAT_LIMIT
+    drop - goal > 1e-8 -> -SLAT_LIMIT
+    else -> slatAngle(requested)
+}
+
+internal fun approach(now: Double, goal: Double, step: Double): Double =
+    if (abs(goal - now) <= step + 1e-9) goal else now + sign(goal - now) * step
+
+// One metadata bit selects the axis, the other three encode the occupied eighths.
+internal fun curtainMeta(drop: Double, cell: Int, orientation: Int): Int? {
+    val depth = ceil((drop - (cell - 1)) * 8 - 1e-9).toInt()
+    if (depth <= 0) return null
+    return (depth.coerceAtMost(8) - 1) * 2 + (orientation and 1)
+}
+
+class ShadeTile : TileEntity() {
+    private var restoring = false
+    val inventory = object : InventoryBasic("eln.shade", false, 1) {
+        override fun getInventoryStackLimit() = 1
+        override fun markDirty() {
+            super.markDirty()
+            val world = this@ShadeTile.worldObj ?: return
+            if (world.isRemote || restoring) return
+            val type = when (getStackInSlot(0)?.item) {
+                Shades.roller -> 1
+                Shades.slats -> 2
+                else -> 0
+            }
+            if (type == kind) return
+            if (kind != 0) empty()
+            if (type != 0) insert(type)
+        }
+    }
+    var kind = 0
+    var channel = ""
+    var supply = ""
+    var height = 0
+    var drop = 0.0
+    var angle = 0.0
+    var first = true
+    var last = true
+    private var target = 0.0
+    private var tilt = 0.0
+    private var active = false
+    private var moving = false
+    private var needsRoofSync = true
+    var running = false
+        private set
+    private var powered = false
+    val alongZ get() = getBlockMetadata() and 1 != 0
+
+    fun supplies(): List<LampSupplyElement.PowerSupplyChannelHandle> {
+        if (supply.isBlank()) return emptyList()
+        val pos = Coordinate(this)
+        return LampSupplyElement.channelMap[supply].orEmpty().filter {
+            val at = it.element.sixNode!!.coordinate
+            at.dimension == pos.dimension && at.trueDistanceTo(pos) < it.element.range && it.element.getChannelState(it.id)
+        }
+    }
+
+    private val motor = IProcess {
+        powered = false
+        if (moving) {
+            val pos = Coordinate(this)
+            val handle = supplies().minByOrNull { it.element.sixNode!!.coordinate.trueDistanceTo(pos) }
+            if (handle != null) {
+                val source = handle.element
+                val nominal = source.descriptor.nominalVoltage
+                powered = abs(source.powerLoad.state) >= nominal * 0.8
+                if (powered) source.addToRp(nominal * nominal / 40.0)
+            }
+        }
+    }
+
+    private fun detach() {
+        ShadeRadio.loaded.remove(this)
+        if (active) {
+            Eln.simulator.removeSlowProcess(motor)
+            active = false
+        }
+    }
+
+    override fun invalidate() { detach(); super.invalidate() }
+    override fun onChunkUnload() { detach(); super.onChunkUnload() }
+
+    fun changed() {
+        markDirty()
+        worldObj.markBlockForUpdate(xCoord, yCoord, zCoord)
+    }
+
+    private fun neighbor(offset: Int): ShadeTile? {
+        val x = xCoord + if (alongZ) 0 else offset
+        val z = zCoord + if (alongZ) offset else 0
+        if (!worldObj.blockExists(x, yCoord, z)) return null
+        val t = worldObj.getTileEntity(x, yCoord, z) as? ShadeTile ?: return null
+        return t.takeIf { kind != 0 && it.kind == kind && it.getBlockMetadata() == getBlockMetadata() }
+    }
+
+    fun row(): List<ShadeTile> {
+        val head = generateSequence(this) { it.neighbor(-1) }.last()
+        return generateSequence(head) { it.neighbor(1) }.toList()
+    }
+
+    fun insert(type: Int) {
+        kind = type
+        // Extending the row at its leading end must preserve the configured channels.
+        val existing = neighbor(-1) ?: neighbor(1)
+        if (existing != null) {
+            channel = existing.channel
+            supply = existing.supply
+            target = existing.target
+            tilt = existing.tilt
+        }
+        changed()
+    }
+
+    fun command(rotate: Boolean, value: Double?, relative: Boolean) {
+        if (rotate) {
+            if (kind != 2 || value == null) return
+            tilt = slatAngle(if (relative) tilt + value else value)
+        } else {
+            target = value ?: drop * 100 / (height + HOUSING_BOTTOM)
+            if (value == null) tilt = angle
+        }
+        markDirty()
+    }
+
+    private fun clearance(): Int? {
+        val orientation = getBlockMetadata()
+        val mount = ShadeMount.fromMeta(orientation)
+        val maxDistance = if (mount.horizontal) ROOF_REACH else yCoord
+        var count = 0
+        while (count < maxDistance) {
+            val x = xCoord + mount.dx * (count + 1)
+            val y = yCoord + mount.dy * (count + 1)
+            val z = zCoord + mount.dz * (count + 1)
+            if (mount.horizontal && !worldObj.blockExists(x, y, z)) return null
+            val block = worldObj.getBlock(x, y, z)
+            if (block !== net.minecraft.init.Blocks.air) {
+                if (mount.horizontal) {
+                    if (!Shades.isRoof(block) || (worldObj.getBlockMetadata(x, y, z) and 3) != (orientation and 3)) break
+                } else if (!Shades.isCurtain(block)) break
+            }
+            count++
+        }
+        return count
+    }
+
+    private fun collision(old: Double, next: Double, orientation: Int = getBlockMetadata(), rotation: Double = angle) {
+        val mount = ShadeMount.fromMeta(orientation)
+        val cell = when {
+            !mount.horizontal -> Shades.curtain
+            blocksRain(kind, rotation) -> Shades.roof
+            else -> Shades.openRoof
+        }
+        for (i in 1..ceil(max(old, next) - HOUSING_BOTTOM).toInt()) {
+            val x = xCoord + mount.dx * i
+            val y = yCoord + mount.dy * i
+            val z = zCoord + mount.dz * i
+            val block = worldObj.getBlock(x, y, z)
+            val occupied = if (mount.horizontal) Shades.isRoof(block) else Shades.isCurtain(block)
+            if (!occupied && block !== net.minecraft.init.Blocks.air) continue
+            val previous = worldObj.getBlockMetadata(x, y, z)
+            if (mount.horizontal && occupied && (previous and 3) != (orientation and 3)) continue
+            val meta = if (mount.horizontal) roofMeta(next - HOUSING_BOTTOM, i, orientation)
+                else curtainMeta(next - HOUSING_BOTTOM, i, orientation)
+            if (meta == null) {
+                if (occupied) worldObj.setBlockToAir(x, y, z)
+            } else if (block !== cell || previous != meta) worldObj.setBlock(x, y, z, cell, meta, 2)
+        }
+    }
+
+    fun empty(orientation: Int = getBlockMetadata()) {
+        detach()
+        powered = false
+        collision(drop, 0.0, orientation)
+        kind = 0
+        height = 0
+        drop = 0.0
+        angle = 0.0
+        target = 0.0
+        tilt = 0.0
+        moving = false
+        running = false
+        changed()
+    }
+
+    override fun updateEntity() {
+        if (worldObj.isRemote) return
+        if (kind == 0) {
+            if (getBlockType() === Shades.switch) ShadeRadio.loaded.add(this)
+            return
+        }
+        if (!active) {
+            ShadeRadio.loaded.add(this)
+            Eln.simulator.addSlowProcess(motor)
+            active = true
+        }
+        if (neighbor(-1) != null) {
+            moving = false
+            return
+        }
+        val row = row()
+        val limit = row.minOf {
+            it.clearance() ?: run {
+                moving = false
+                if (running) {
+                    running = false
+                    changed()
+                }
+                return
+            }
+        }
+        val goal = (limit + HOUSING_BOTTOM) * target / 100.0
+        if (kind == 2) tilt = travelTilt(drop, goal, tilt)
+        moving = abs(drop - goal) > 1e-8 || angle != tilt
+        val drive = moving && powered
+        val next = min(limit + HOUSING_BOTTOM, if (drive && angle == tilt) approach(drop, goal, 0.05) else drop)
+        val rotation = if (moving && powered) approach(angle, tilt, 4.5) else angle
+        for ((i, part) in row.withIndex()) {
+            val left = i == 0
+            val right = i == row.lastIndex
+            if (!part.needsRoofSync && part.running == (left && drive) && part.height == limit && part.drop == next && part.angle == rotation &&
+                part.first == left && part.last == right && part.channel == channel &&
+                part.supply == supply && part.target == target && part.tilt == tilt) continue
+            part.collision(part.drop, next, rotation = rotation)
+            part.needsRoofSync = false
+            part.running = left && drive
+            part.height = limit
+            part.first = left
+            part.last = right
+            part.drop = next
+            part.angle = rotation
+            part.target = target
+            part.tilt = tilt
+            part.channel = channel
+            part.supply = supply
+            part.changed()
+        }
+    }
+
+    override fun writeToNBT(n: NBTTagCompound) {
+        super.writeToNBT(n)
+        n.setInteger("kind", kind)
+        inventory.getStackInSlot(0)?.let { n.setTag("insert", it.writeToNBT(NBTTagCompound())) }
+        n.setString("channel", channel)
+        n.setString("supply", supply)
+        n.setInteger("height", height)
+        n.setDouble("drop", drop)
+        n.setBoolean("topMounted", true)
+        n.setDouble("angle", angle)
+        n.setDouble("target", target)
+        n.setDouble("tilt", tilt)
+        n.setBoolean("first", first)
+        n.setBoolean("last", last)
+    }
+
+    override fun readFromNBT(n: NBTTagCompound) {
+        super.readFromNBT(n)
+        kind = n.getInteger("kind")
+        restoring = true
+        inventory.setInventorySlotContents(0, if (n.hasKey("insert")) ItemStack.loadItemStackFromNBT(n.getCompoundTag("insert"))
+            else when (kind) {
+                1 -> ItemStack(Shades.roller)
+                2 -> ItemStack(Shades.slats)
+                else -> null
+            })
+        restoring = false
+        channel = channelName(n.getString("channel"))
+        supply = channelName(n.getString("supply"))
+        height = n.getInteger("height")
+        drop = n.getDouble("drop")
+        if (!n.getBoolean("topMounted") && drop > 0) drop += HOUSING_BOTTOM
+        angle = slatAngle(n.getDouble("angle"))
+        target = n.getDouble("target")
+        tilt = slatAngle(n.getDouble("tilt"))
+        first = n.getBoolean("first")
+        last = n.getBoolean("last")
+    }
+
+    override fun getDescriptionPacket() =
+        S35PacketUpdateTileEntity(xCoord, yCoord, zCoord, 1, NBTTagCompound().also {
+            writeToNBT(it)
+            it.setBoolean("running", running)
+        })
+
+    override fun onDataPacket(net: NetworkManager, pkt: S35PacketUpdateTileEntity) {
+        val n = pkt.func_148857_g()
+        readFromNBT(n)
+        val wasRunning = running
+        running = n.getBoolean("running")
+        if (running && !wasRunning) ShadeClient.startMotor(this)
+    }
+
+    override fun getRenderBoundingBox(): AxisAlignedBB {
+        val mount = ShadeMount.fromMeta(getBlockMetadata())
+        val length = height.toDouble()
+        return AxisAlignedBB.getBoundingBox(xCoord.toDouble(), yCoord.toDouble(), zCoord.toDouble(),
+            xCoord + 1.0, yCoord + 1.0, zCoord + 1.0)
+            .addCoord(mount.dx * length, mount.dy * length, mount.dz * length)
+    }
+}

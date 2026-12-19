@@ -96,6 +96,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private val pins = Array(CHANNELS) { NbtElectricalGateInputOutput("plcIn$it") }
     private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
     private var source = ""
+    private val shadeSender = mods.eln.shade.ShadeSender()
     private var radio: PlcRadio? = null
     private var runtime: PlcRuntime? = null
     private val pendingSource = AtomicReference<String?>()
@@ -158,6 +159,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             if (radio == null && (engine.wirelessInputs.isNotEmpty() || engine.wirelessOutputs.isNotEmpty())) {
                 radio = PlcRadio(sixNode!!.coordinate, Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32))
             }
+            shadeSender.transmit(sixNode!!.coordinate, engine.shadeOutputs)
             val received = radio?.update(engine.wirelessOutputs, engine.wirelessInputs).orEmpty()
             val meters = engine.meterIds.associateWith { id ->
                 val meter = PlcMeterData.resolve(id)
@@ -222,6 +224,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     override fun newContainer(side: Direction, player: EntityPlayer) = PlcContainer(this)
 
     private fun closeRadio() {
+        shadeSender.clear()
         radio?.close()
         radio = null
     }

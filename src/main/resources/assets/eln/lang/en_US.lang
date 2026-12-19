@@ -26,6 +26,7 @@ Charge_power\:_%1$W=Charge power: %1$W
 Closed=Closed
 Condition\:_%1$=Condition: %1$
 Connected=Connected
+Connected_to_%1$=Connected to %1$
 Construction=Construction
 Control=Control
 Control_Voltage=Control Voltage
@@ -1760,6 +1761,22 @@ Wire_Combiner.name=Wire Combiner
 Wire_Insulator.name=Wire Insulator
 Wire_Roller.name=Wire Roller
 
+# src/main/kotlin/mods/eln/shade/ShadeGui.kt
+Apply=Apply
+Disconnected=Disconnected
+Enter_a_channel_name=Enter a channel name
+Not_applied=Not applied
+Power_channel=Power channel
+Shutter_channel=Shutter channel
+
+# src/main/kotlin/mods/eln/shade/Shades.kt
+item.Roller shutter insert.name=Roller shutter insert
+item.Venetian blind insert.name=Venetian blind insert
+tile.Shade canopy.name=Shade canopy
+tile.Shade curtain.name=Shade curtain
+tile.Shade housing.name=Shade housing
+tile.Shade wall switch.name=Shade wall switch
+
 # src/main/kotlin/mods/eln/sixnode/AnalogChips.kt
 A_voltage-controlled_amplifier_(VCA)\nis_an_electronic_amplifier_that_varies\nits_gain_depending_on_the_control_voltage.=A voltage-controlled amplifier (VCA)\nis an electronic amplifier that varies\nits gain depending on the control voltage.
 A_voltage-controlled_oscillator_or_VCO_is\nan_electronic_oscillator_whose_oscillation\nfrequency_is_controlled_by_a_voltage_input.=A voltage-controlled oscillator or VCO is\nan electronic oscillator whose oscillation\nfrequency is controlled by a voltage input.
@@ -1948,7 +1965,6 @@ Bulb_Life_Left=Bulb Life Left
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
 Beam_orientation\:_%1$°=Beam orientation: %1$°
 Cable_slot_empty=Cable slot empty
-Connected_to_%1$=Connected to %1$
 Grounded=Grounded
 Lamp_slot_empty=Lamp slot empty
 Powered_by_lamp_supply=Powered by lamp supply
