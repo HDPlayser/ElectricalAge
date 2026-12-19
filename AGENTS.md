@@ -34,3 +34,5 @@ If you learn things about making the Gradle build work in the sandbox, document 
 * If compileTestKotlin reports unresolved references to existing top-level functions across unrelated packages after an incremental build, retry the offline build with "-Pkotlin.incremental=false" and --no-daemon. Quoting the entire property in PowerShell keeps the dot from splitting the argument. This restored test compilation without changing the Gradle configuration.
 
 * If compileJava hangs after Windows reports "could not open (5) pipe" for javatool, stop the stalled build to release the Gradle lock. Repeating the same offline --no-daemon build outside the sandbox allowed Jabel to initialize and the tests to run.
+
+* Keep edited Kotlin files in LF format as specified by .gitattributes. On Windows, generateLangFiles silently missed nested TR_NAME calls in CRLF files and removed existing translations. Restoring LF before regeneration preserved the original keys.

@@ -159,6 +159,10 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
             for (port in 0..3) {
                 val x = cells + port * 28
                 val size = (inventorySlots as PlcContainer).sizes[port]
+                if (size == MONITOR_PORT) {
+                    if (color == 0) font.drawString(tr("MON"), x, y, 0x55FFBB)
+                    continue
+                }
                 if (size >= 0) {
                     if (color == 0) font.drawString(tr("LED"), x, y, 0x55FFBB)
                     if (color == 1) font.drawString(size.toString(), x, y, 0x55FFBB)

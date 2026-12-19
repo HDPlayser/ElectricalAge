@@ -27,7 +27,7 @@ private const val STRIP = 1 shl 14
 private const val LIMIT = 64
 internal const val PIXELS = 16
 
-enum class LedKind { STRIP, DATA, CONTROLLER }
+enum class LedKind { STRIP, DATA, CONTROLLER, SCREEN }
 
 class LedDescriptor(name: String?, val kind: LedKind) :
     SixNodeDescriptor(name, LedElement::class.java, LedRender::class.java) {
@@ -36,7 +36,9 @@ class LedDescriptor(name: String?, val kind: LedKind) :
 
     init {
         voltageLevelColor = VoltageLevelColor.Neutral
+        if (kind == LedKind.SCREEN) setPlaceDirection(arrayOf(Direction.XN, Direction.XP, Direction.ZN, Direction.ZP))
         setDefaultIcon(when (kind) {
+            LedKind.SCREEN -> "industrialdatalogger"
             LedKind.STRIP -> "ledstrip"
             LedKind.DATA -> "ledcable"
             LedKind.CONTROLLER -> "ledcontroller"
@@ -88,6 +90,8 @@ private fun SixNodeElement.trace(start: LRDU, kind: LedKind): List<Segment>? {
     val path = mutableListOf<Segment>()
     while (node.connected(dir)) {
         val (next, input) = node.neighbor(dir) ?: return null
+        if (kind == LedKind.DATA && next.kind == LedKind.SCREEN && path.isNotEmpty())
+            return listOf(Segment(next, input, input))
         if (kind == LedKind.DATA && next.kind == LedKind.CONTROLLER && path.isNotEmpty()) {
             if (next.dataSides().singleOrNull() != input) return null
             return listOf(Segment(next, input, input))
@@ -109,6 +113,7 @@ internal fun PlcElement.controller(dir: LRDU): LedElement? =
 class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) :
     SixNodeElement(node, side, descriptor) {
     val kind = (descriptor as LedDescriptor).kind
+    internal val panel = if (kind == LedKind.SCREEN) ScreenPanel { needPublish() } else null
     private val supply = NbtElectricalLoad("ledSupply")
     private val load = Resistor(supply, null)
     private var channel = "Default channel"
@@ -133,13 +138,16 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             LedKind.STRIP -> slowProcessList.add(IProcess {
                 if (lease > 0 && --lease == 0) show(null, 0, input, output)
             })
+            LedKind.SCREEN -> slowProcessList.add(IProcess {
+                coordinate?.let { panel!!.update(it, side.inverse) }
+            })
             LedKind.DATA -> Unit
         }
     }
 
     override fun getConnectionMask(lrdu: LRDU) = when (kind) {
         LedKind.STRIP -> STRIP
-        LedKind.DATA -> LED_DATA
+        LedKind.SCREEN, LedKind.DATA -> LED_DATA
         LedKind.CONTROLLER -> when (lrdu) {
             front -> STRIP
             front.inverse() -> NodeBase.maskElectricalPower
@@ -217,9 +225,23 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         needPublish()
     }
 
+    override fun unload() {
+        panel?.detach()
+        super.unload()
+    }
+
+    override fun destroy(entityPlayer: EntityPlayerMP?) {
+        panel?.detach()
+        super.destroy(entityPlayer)
+    }
+
     override fun hasGui() = kind == LedKind.CONTROLLER
 
     override fun onBlockActivated(entityPlayer: EntityPlayer, side: Direction, vx: Float, vy: Float, vz: Float): Boolean {
+        if (panel != null && !entityPlayer.worldObj.isRemote) {
+            val at = coordinate ?: return false
+            if (panel.rightClick(entityPlayer, at, this.side)) return true
+        }
         val held = entityPlayer.heldItem
         if (hasGui() && held?.item === Items.name_tag && held.hasDisplayName()) {
             channel = held.displayName.take(CHANNEL_LIMIT)
@@ -243,6 +265,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
 
     override fun networkSerialize(stream: DataOutputStream) {
         super.networkSerialize(stream)
+        panel?.write(stream)
         if (hasGui()) {
             stream.writeInt(color)
             stream.writeUTF(channel)
@@ -256,6 +279,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
 
     override fun writeToNBT(nbt: NBTTagCompound) {
         super.writeToNBT(nbt)
+        panel?.save(nbt)
         if (hasGui()) {
             nbt.setInteger("ledColor", color)
             nbt.setString("ledChannel", channel)
@@ -264,6 +288,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
 
     override fun readFromNBT(nbt: NBTTagCompound) {
         super.readFromNBT(nbt)
+        panel?.load(nbt)
         if (nbt.hasKey("ledColor")) color = nbt.getInteger("ledColor") and 0xffffff
         if (nbt.hasKey("ledChannel")) channel = nbt.getString("ledChannel").take(CHANNEL_LIMIT)
     }

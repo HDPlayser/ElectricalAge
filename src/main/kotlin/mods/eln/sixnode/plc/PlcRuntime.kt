@@ -5,7 +5,9 @@ import java.util.concurrent.*
 
 internal class PlcInputs(val pins: DoubleArray, val radio: Map<String, Double> = emptyMap(),
                          val strips: Map<Int, IntArray> = emptyMap(),
-                         val meters: Map<String, PlcMeterData> = emptyMap())
+                         val meters: Map<String, PlcMeterData> = emptyMap(),
+                         val monitors: Map<Int, ScreenSize> = emptyMap(),
+                         val clicks: List<ScreenClick> = emptyList())
 
 /** One producer (server), at most one consumer per PLC. Replacement discards the entire old mailbox. */
 internal class PlcRuntime(private val program: PlcProgram, private val executor: Executor = pool) {
@@ -19,7 +21,10 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         private set
     private val pending = ArrayBlockingQueue<PlcInputs>(32)
     private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
-                         val radio: Map<String, Double>, val commands: Map<String, Boolean>)
+                         val radio: Map<String, Double>, val commands: Map<String, Boolean>,
+                         val images: Map<Int, MonitorFrame>)
+    var images = emptyMap<Int, MonitorFrame>()
+        private set
     var leds = emptyList<LedWrite>()
         private set
     private val ready = ArrayBlockingQueue<Result>(32)
@@ -39,6 +44,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         if (!failed) {
             ready.poll()?.let {
                 window = it.outputs
+                images = it.images
                 log = it.log
                 leds = it.leds
                 wirelessOutputs = it.radio
@@ -69,9 +75,9 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                 val frame = synchronized(this) {
                     pending.poll() ?: run { running = false; return }
                 }
-                val outputs = program.scan(frame.pins, frame.radio, frame.strips, frame.meters)
+                val outputs = program.scan(frame.pins, frame.radio, frame.strips, frame.meters, frame.monitors, frame.clicks)
                 if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites,
-                        program.wirelessOutputs, program.meterOutputs))) failed = true
+                        program.wirelessOutputs, program.meterOutputs, program.monitorFrames))) failed = true
             }
         } catch (_: RuntimeException) {
             failed = true

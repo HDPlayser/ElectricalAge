@@ -16,6 +16,7 @@ import java.io.DataInputStream
 class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescriptor) :
     SixNodeElementRender(tile, side, descriptor) {
     private val led = descriptor as LedDescriptor
+    private val panel = if (led.kind == LedKind.SCREEN) ScreenPanel() else null
     private var input = LRDU.Left
     private var output = LRDU.Right
     private val pixels = IntArray(PIXELS)
@@ -24,6 +25,7 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
 
     override fun publishUnserialize(stream: DataInputStream) {
         super.publishUnserialize(stream)
+        panel?.read(stream)
         if (led.kind == LedKind.CONTROLLER) {
             color = stream.readInt()
             channel = stream.readUTF()
@@ -36,7 +38,7 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     }
 
     override fun getCableRender(lrdu: LRDU) = when {
-        led.kind == LedKind.DATA -> led.dataCable
+        led.kind == LedKind.DATA || led.kind == LedKind.SCREEN -> led.dataCable
         led.kind == LedKind.CONTROLLER && (lrdu == front?.left() || lrdu == front?.right()) -> led.dataCable
         else -> led.cable
     }
@@ -55,8 +57,14 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         glEnd()
     }
 
+    override fun drawCableAuto() = panel == null
+
     override fun draw() {
         super.draw()
+        if (panel != null) {
+            FlatscreenRenderer.draw(panel, connectedSide.mask)
+            return
+        }
         if (led.kind == LedKind.CONTROLLER) {
             glPushMatrix()
             front?.glRotateOnX()
@@ -69,6 +77,7 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         glPushMatrix()
         glScalef(1 / 16f, 1 / 16f, 1 / 16f)
         when (led.kind) {
+            LedKind.SCREEN -> Unit
             LedKind.CONTROLLER -> {
                 front?.glRotateOnX()
                 // Small terminal markings on the probe housing, in sixteenths of a block.

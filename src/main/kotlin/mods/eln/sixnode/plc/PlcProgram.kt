@@ -31,6 +31,11 @@ private class PlcState {
         returning = false
     }
 
+    val clicks = mutableMapOf<String, Action>()
+    val contexts = mutableMapOf<String, MonitorContext>()
+    val screens = mutableMapOf<Int, ScreenSize>()
+    var connected = emptySet<Int>()
+    val images = mutableMapOf<Int, MonitorFrame>()
     val leds = mutableListOf<LedWrite>()
     var strips = emptyMap<Int, IntArray>()
     var received = emptyMap<String, Double>()
@@ -97,6 +102,9 @@ internal class PlcProgram(source: String) {
     val meterOutputs get() = state.meterWrites.toMap()
     private val idAliases = mutableMapOf<String, String>()
     private val state = PlcState()
+    private val contextPorts = mutableMapOf<String, Int>()
+    private val drawings = mutableMapOf<String, Pair<String, Primitive>>()
+    val monitorFrames get() = state.images.toMap()
     val ledWrites get() = state.leds.toList()
     val wirelessOutputs get() = state.transmitted.toMap()
     val wirelessInputs = linkedSetOf<String>()
@@ -308,7 +316,11 @@ internal class PlcProgram(source: String) {
 
     fun scan(snapshot: DoubleArray, radio: Map<String, Double> = emptyMap(),
              pixels: Map<Int, IntArray> = emptyMap(),
-             meterData: Map<String, PlcMeterData> = emptyMap()): DoubleArray = with(state) {
+             meterData: Map<String, PlcMeterData> = emptyMap(),
+             monitors: Map<Int, ScreenSize> = emptyMap(),
+             events: List<ScreenClick> = emptyList()): DoubleArray = with(state) {
+        screens.putAll(monitors)
+        connected = monitors.keys
         meters = meterData
         meterWrites.clear()
         leds.clear()
@@ -324,6 +336,14 @@ internal class PlcProgram(source: String) {
                 if (returning) break
             }
             returning = false
+        }
+        for (event in events) {
+            val handler = event.targets.firstNotNullOfOrNull { clicks[it] } ?: continue
+            value = event.x.toDouble()
+            previous = event.y.toDouble()
+            invokeBody(handler)
+            value = 0.0
+            previous = 0.0
         }
         fireTimers()
         timers.forEach { it() }
@@ -345,6 +365,14 @@ internal class PlcProgram(source: String) {
     }
 
     private fun logAction(): Action {
+        val message = stringArgument()
+        return {
+            if (logLines.size == LOG_LINES) logLines.removeFirst()
+            logLines.addLast(message())
+        }
+    }
+
+    private fun stringArgument(): PlcState.() -> String {
         expect("(")
         val parts = mutableListOf<PlcState.() -> String>()
         do {
@@ -378,8 +406,98 @@ internal class PlcProgram(source: String) {
                 val piece = part()
                 if (line.length < LOG_LENGTH) line.append(piece.take(LOG_LENGTH - line.length))
             }
-            if (logLines.size == LOG_LINES) logLines.removeFirst()
-            logLines.addLast(line.toString())
+            line.toString()
+        }
+    }
+
+    private fun colorArgument(): Expr {
+        val token = peek() ?: fail()
+        if (token.first() !in "\"'") return expression()
+        val hex = next().drop(1).dropLast(1).removePrefix("#")
+        val color = hex.takeIf { it.length == 6 }?.toIntOrNull(16) ?: fail()
+        return { color.toDouble() }
+    }
+
+    private fun arguments(count: Int): List<Expr> = List(count) {
+        if (it > 0) expect(",")
+        expression()
+    }
+
+    private fun monitorDeclaration(id: String): Action {
+        expect("=")
+        if (take("new")) {
+            expect("MonitorContext")
+            expect("(")
+            val port = ledPort()
+            contextPorts[id] = port
+            expect(",")
+            val scale = expression()
+            expect(")")
+            return { contexts[id] = MonitorContext(port, scale().toInt().coerceIn(1, 65535)) }
+        }
+        val context = next()
+        expect(".")
+        val method = next()
+        val type = Primitive.values().firstOrNull { method == "Add" + it.name } ?: fail()
+        drawings[id] = context to type
+        expect("(")
+        val args = arguments(if (type == Primitive.Text) 3 else 4)
+        expect(",")
+        val color = colorArgument()
+        val thickness = if (type in listOf(Primitive.Line, Primitive.Rect) && take(",")) expression() else null
+        expect(")")
+        return {
+            val n = args.map { it().toInt() }
+            val width = if (type == Primitive.Text) n[2] else thickness?.invoke(this)?.toInt() ?: 1
+            clicks.remove(id)
+            contexts.getValue(context).add(id, Drawing(type, n[0], n[1], n[2], n.getOrElse(3) { 0 },
+                color().toInt() and 0xffffff, width.coerceAtLeast(1)))
+        }
+    }
+
+    private fun monitorEdit(id: String, depth: Int): Action {
+        val (context, type) = drawings.getValue(id)
+        expect(".")
+        val method = next()
+        if (method == "OnClick") {
+            expect("(")
+            val action = callback(depth)
+            expect(")")
+            return {
+                val captured = locals
+                val capturedMeters = meterLocals
+                clicks[id] = {
+                    locals = captured
+                    meterLocals = capturedMeters
+                    action()
+                    locals = emptyMap()
+                    meterLocals = emptyMap()
+                }
+            }
+        }
+        val count = when (method) {
+            "Remove", "Text" -> 0
+            "Visible", "Color" -> 1
+            "Position" -> 2
+            "Size" -> if (type == Primitive.Rect || type == Primitive.RectFilled) 2 else fail()
+            "Points" -> if (type == Primitive.Line) 4 else fail()
+            "FontSize" -> if (type == Primitive.Text) 1 else fail()
+            "Thickness" -> if (type == Primitive.Line) 1 else fail()
+            "Border" -> if (type == Primitive.Rect) 1 else fail()
+            else -> fail()
+        }
+        if (method == "Text" && type != Primitive.Text) fail()
+        val message = if (method == "Text") stringArgument() else null
+        val args = if (message != null) emptyList() else {
+            expect("(")
+            val values = if (method == "Color") listOf(colorArgument()) else arguments(count)
+            expect(")")
+            values
+        }
+        return {
+            val n = IntArray(4)
+            args.forEachIndexed { i, expr -> n[i] = expr().toInt() }
+            contexts.getValue(context).edit(id, method, n[0], n[1], n[2], n[3], message?.invoke(this).orEmpty())
         }
     }
 
@@ -421,6 +539,16 @@ internal class PlcProgram(source: String) {
             when (val name = next()) {
                 "return" -> statements.add { returning = true }
                 "log" -> statements.add(logAction())
+                "renderMonitor" -> {
+                    expect("(")
+                    val target = ledPort()
+                    expect(",")
+                    val context = next()
+                    if (contextPorts[context] != target) fail()
+                    expect(")")
+                    statements.add { images[target] = contexts.getValue(context).snapshot() }
+                }
+                in drawings -> statements.add(monitorEdit(name, depth))
                 "after" -> {
                     expect("(")
                     val delay = next().toIntOrNull()?.takeIf { it > 0 } ?: fail()
@@ -516,6 +644,13 @@ internal class PlcProgram(source: String) {
                         if (variable in state.variables || peek() != "=") fail()
                         constants.add(variable)
                     }
+                    if (declaration && peek() == "=" && (tokens.getOrNull(pos + 1)?.value == "new" ||
+                        tokens.getOrNull(pos + 1)?.value in contextPorts && tokens.getOrNull(pos + 3)?.value?.startsWith("Add") == true)) {
+                        constants.add(variable)
+                        statements.add(monitorDeclaration(variable))
+                        if (!concise) expect(";")
+                        continue
+                    }
                     if (declaration) state.variables[variable] = 0.0
                     if (variable !in state.variables || variable in idAliases && !declaration) fail()
                     if (peek() == "=" && tokens.getOrNull(pos + 1)?.value == "getMeterData" &&
@@ -561,7 +696,21 @@ internal class PlcProgram(source: String) {
     private fun expression(min: Int = 1, depth: Int = 0, begin: Int = pos): Expr {
         if (depth > 32 || pos - begin > 128) fail()
         val token = next()
-        var left: Expr = if (token == "getMeterData" || (peek() == "." && !token.first().isDigit())) {
+        var left: Expr = if (token in contextPorts) {
+            expect(".")
+            val field = next()
+            if (field !in listOf("Width", "Height", "WidthBlocks", "HeightBlocks", "Connected")) fail()
+            val read: Expr = {
+                val ctx = contexts.getValue(token)
+                val size = screens[ctx.port]
+                if (field == "Connected") (ctx.port in connected).number()
+                else {
+                    val blocks = if (field.startsWith("Width")) size?.width else size?.height
+                    (blocks ?: 0).toDouble() * if (field.endsWith("Blocks")) 1 else ctx.scale
+                }
+            }
+            read
+        } else if (token == "getMeterData" || (peek() == "." && !token.first().isDigit())) {
             val ref = meterReference(token)
             expect(".")
             val field = next()
@@ -624,6 +773,7 @@ internal class PlcProgram(source: String) {
             val op = peek() ?: break
             val rank = operators[op] ?: break
             if (rank < min) break
+            if (op == "+" && tokens.getOrNull(pos + 1)?.value?.firstOrNull() in listOf('"', '\'')) break
             pos++
             val lhs = left
             val rhs = expression(rank + 1, depth + 1, begin)

@@ -8,7 +8,7 @@ Jeder Streifen hat 16 einzeln steuerbare RGB-Pixel. Verlege die Streifen wie Kab
 | --- | --- |
 | Weiß | Erster LED-Streifen der Reihe |
 | Orange | Stromversorgung mit 120 V |
-| Violett | LED-Kabel zu einem Port der Advanced PLC. Eine der beiden Seiten verwenden. |
+| Violett | PLC Data Cable zu einem Port der Advanced PLC. Eine der beiden Seiten verwenden. |
 
 Drehe den Controller mit dem Schraubenschlüssel. Ein vollständig eingeschalteter Streifen benötigt bei 120 V ungefähr 4 W. Ein angeschlossenes Stromkabel hat Vorrang vor der Funkversorgung.
 
@@ -20,13 +20,13 @@ Ohne PLC genügt ein Rechtsklick mit leerer Hand auf den Controller. Die drei Re
 
 Alle drei Rezepte sind formlos.
 
-- **LED Cable** aus einem Signalkabel und einem magentafarbenen Farbstoff
-- **LED Controller** aus einem LED-Kabel und einem Signalprozessor
-- **LED Strip** aus einem LED-Kabel und einer 120-V-LED-Lampe
+- **PLC Data Cable** aus einem Signalkabel und einem magentafarbenen Farbstoff
+- **LED Controller** aus einem PLC Data Cable und einem Signalprozessor
+- **LED Strip** aus einem PLC Data Cable und einer 120-V-LED-Lampe
 
 ## Programmieren
 
-Verbinde einen Port A bis D der [Advanced PLC](advanced-plc-unit.md) über ein LED-Kabel mit dem Controller. Der Editor zeigt am Port **LED** und die Pixelanzahl. Halte Datenleitung und Streifenreihe frei von Abzweigungen und Ringen. Das LED-Kabel überträgt ausschließlich Daten.
+Verbinde einen Port A bis D der [Advanced PLC](advanced-plc-unit.md) über ein PLC Data Cable mit dem Controller. Der Editor zeigt am Port **LED** und die Pixelanzahl. Halte Datenleitung und Streifenreihe frei von Abzweigungen und Ringen. Das PLC Data Cable überträgt ausschließlich Daten.
 
 Pixel 0 liegt direkt am Controller. Der erste Streifen umfasst 0–15, der zweite 16–31. Verwende für Rot, Grün und Blau ganze Zahlen von 0 bis 255.
 

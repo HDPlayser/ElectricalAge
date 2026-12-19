@@ -120,6 +120,11 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     internal val sizes = IntArray(4) { -1 }
     private var ledError: String? = null
 
+    private val clicks = mutableListOf<ScreenClick>()
+    private val video = Array(4) {
+        ScreenInput { if (runtime != null && clicks.size < 32) clicks.add(it) }
+    }
+
     private fun scan() {
         pendingSource.getAndSet(null)?.let {
             try {
@@ -130,11 +135,19 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             }
         }
         val controllers = arrayOf(front.right(), front.inverse(), front.left(), front).map { controller(it) }
-        controllers.forEachIndexed { i, controller -> sizes[i] = controller?.size() ?: -1 }
+        val monitors = mutableMapOf<Int, ScreenSize>()
+        controllers.forEachIndexed { i, endpoint ->
+            val tile = endpoint?.panel
+            if (runtime == null) video[i].connect(tile, null)
+            tile?.area?.size?.let { monitors[i] = it }
+            sizes[i] = if (tile != null) MONITOR_PORT else endpoint?.size() ?: -1
+        }
         val engine = runtime ?: return
         val window = engine.tick {
             val frames = mutableMapOf<Int, IntArray>()
             for ((i, controller) in controllers.withIndex()) {
+                video[i].connect(controller?.panel, engine.images[i])
+                if (sizes[i] == MONITOR_PORT) continue
                 val writes = engine.leds.filter { it.port == i }
                 val valid = controller?.drive(engine.ledOwner, writes, sizes[i]) ?: writes.isEmpty()
                 if (!valid) ledError = tr("LED %1$: Check connection, pixel number and RGB values.", 'A' + i)
@@ -151,7 +164,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
                 engine.meterOutputs[id]?.let { meter?.setEnabledState(it) }
                 meter?.readForPlc() ?: PlcMeterData(id)
             }
-            PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames, meters)
+            PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames, meters, monitors, clicks.toList()).also { clicks.clear() }
         }
         log = (engine.log + listOfNotNull(ledError)).takeLast(LOG_LINES)
         for ((i, driver) in drivers.withIndex()) {
@@ -214,11 +227,13 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     }
 
     override fun unload() {
+        video.forEach { it.connect(null, null) }
         closeRadio()
         super.unload()
     }
 
     override fun destroy(entityPlayer: EntityPlayerMP?) {
+        video.forEach { it.connect(null, null) }
         closeRadio()
         super.destroy(entityPlayer)
     }
@@ -229,6 +244,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         source = text
         ledError = null
         closeRadio()
+        clicks.clear()
         runtime = compiled
         log = emptyList()
         fault = false

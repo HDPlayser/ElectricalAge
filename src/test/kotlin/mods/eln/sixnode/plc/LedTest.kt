@@ -32,7 +32,12 @@ class LedTest {
         for (kind in LedKind.values()) {
             val descriptor = LedDescriptor("test $kind", kind)
             assertTrue(descriptor.handleRenderType(ItemStack(net.minecraft.init.Items.stick), ItemRenderType.INVENTORY))
-            val path = "/assets/eln/textures/blocks/led" + (if (kind == LedKind.DATA) "cable" else kind.name.lowercase()) + ".png"
+            val icon = when (kind) {
+                LedKind.SCREEN -> "industrialdatalogger"
+                LedKind.DATA -> "ledcable"
+                else -> "led" + kind.name.lowercase()
+            }
+            val path = "/assets/eln/textures/blocks/$icon.png"
             assertNotNull(javaClass.getResource(path))
         }
     }

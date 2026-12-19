@@ -1943,7 +1943,7 @@ object SixNodeRegistration {
             Eln.sixNodeItem.addDescriptor(7 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
                 I18N.TR_NAME(I18N.Type.NONE, "LED Strip"), mods.eln.sixnode.plc.LedKind.STRIP))
             Eln.sixNodeItem.addDescriptor(8 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
-                I18N.TR_NAME(I18N.Type.NONE, "LED Cable"), mods.eln.sixnode.plc.LedKind.DATA))
+                I18N.TR_NAME(I18N.Type.NONE, "PLC Data Cable"), mods.eln.sixnode.plc.LedKind.DATA))
             Eln.sixNodeItem.addDescriptor(9 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
                 I18N.TR_NAME(I18N.Type.NONE, "LED Controller"), mods.eln.sixnode.plc.LedKind.CONTROLLER))
             val desc = mods.eln.sixnode.plc.PlcDescriptor(name, Eln.obj.getObj("PLC"))
@@ -1980,6 +1980,8 @@ object SixNodeRegistration {
     }
 
     private fun registerElectricalDataLogger(id: Int) {
+        Eln.sixNodeItem.addDescriptor(3 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
+            I18N.TR_NAME(I18N.Type.NONE, "Flatscreen"), mods.eln.sixnode.plc.LedKind.SCREEN))
         var subId: Int
         var name: String?
         run {

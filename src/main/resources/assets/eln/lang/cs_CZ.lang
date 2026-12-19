@@ -1561,6 +1561,7 @@ Electrical_Timer.name=Elektrický časovač
 Electrical_Weather_Sensor.name=Elektrický snímač počasí
 Energy_Meter.name=Elektroměr
 Flat_Lamp_Socket.name=Plochá objímka lampy
+Flatscreen.name=Flatscreen
 Floodlight_Lamp_Socket.name=Floodlight Lamp Socket
 Fluorescent_Lamp_Socket.name=Objímka zářivky
 Ground_Cable.name=Zemnící kabel
@@ -1575,7 +1576,6 @@ Indirect_Wall_Lamp_Socket.name=Indirect Wall Lamp Socket
 Industrial_Data_Logger.name=Průmyslový záznamník dat
 Industrial_High_Bay_Lamp_Socket.name=Industrial High Bay Lamp Socket
 JK_Flip_Flop_Chip.name=JK klopný obvod čip
-LED_Cable.name=LED Cable
 LED_Controller.name=LED Controller
 LED_Strip.name=LED Strip
 LED_vuMeter.name=LED vuMeter
@@ -1610,6 +1610,7 @@ OpAmp.name=Operační zesilovač
 Oscillator_Chip.name=Čip oscilátoru
 PAL_Chip.name=Čip PAL
 PID_Regulator.name=PID regulátor
+PLC_Data_Cable.name=PLC Data Cable
 Portable_NaN.name=Přenosný NaN (VÝVOJÁŘSKÝ PŘEDMĚT)
 Power_Capacitor.name=Výkonový kondenzátor
 Power_Inductor.name=Výkonová tlumivka
@@ -1976,6 +1977,9 @@ Read_-_publish_voltage_only=Čtení - pouze publikovat napětí
 Signal_Controller_Name=Název signálového ovladače
 Write_-_driven_by_MQTT=Zápis - řízeno MQTT
 
+# src/main/kotlin/mods/eln/sixnode/plc/FlatscreenRenderer.kt
+Multiple_Inputs=Multiple Inputs
+
 # src/main/kotlin/mods/eln/sixnode/plc/LedRender.kt
 LED_color=LED color
 
@@ -1987,6 +1991,7 @@ LED_%1$\:_Check_connection,_pixel_number_and_RGB_values.=LED %1$: Check connecti
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
 LED=LED
 Log=Log
+MON=MON
 Outputs=Outputs
 PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply
 PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close

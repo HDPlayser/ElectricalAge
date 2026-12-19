@@ -270,6 +270,10 @@ every(20) {
 - `AttachEventHandler(wirelessChannel("Name"), callback)` meldet wie ein Kabeleingang den ersten Wert und spätere Änderungen. Auch die PLC selbst kann auf demselben Kanal senden und empfangen.
 - Die Reichweite folgt der Konfiguration der normalen Funksender. Die PLC aktualisiert die Empfangswege alle 20 Ticks und bei Änderungen der Senderliste. Signalwerte werden in jedem Tick gelesen. Verwende höchstens 64 verschiedene Kanalnamen pro Programm mit je 1 bis 64 Zeichen in Anführungszeichen.
 
+## Flatscreen
+
+Ein [Flatscreen](flatscreen.md) am PLC Data Cable erscheint als `MON`. Mit `renderMonitor(A, context)` zeigst du die vorbereiteten Texte und Formen gemeinsam an.
+
 ## LED-Streifen
 
 ```js
@@ -286,4 +290,4 @@ if (pixels > 0) {
 
 `getLedPixel(A, n)` liest die eingestellte Controllerfarbe als Zahl im Format `0xRRGGBB`. Rot ist 16711680, Grün 65280, Blau 255 und Schwarz 0. Der Index beginnt bei 0. Ein ungültiger Index oder ein fehlender Streifen liefert −1. Schreibzugriffe im selben Durchlauf sind sofort lesbar. Die Farbe beschreibt den Sollwert, auch wenn die Versorgungsspannung zum Leuchten fehlt.
 
-Ein LED-Kabel zum LED-Controller schaltet den angeschlossenen Port automatisch auf LED-Anzeige. Mit `setLedOf(A, 0, 0, 255)` leuchtet die gesamte Reihe blau. Mit `setLedPixelOf(A, 15, 255, 0, 0)` wird das letzte Pixel des ersten Streifens rot. `clearLedOf(A)` schaltet die Reihe aus. [Anschlüsse, Funkversorgung und Beispielprogramm](led-strip.md)
+Ein PLC Data Cable zum LED-Controller schaltet den angeschlossenen Port automatisch auf LED-Anzeige. Mit `setLedOf(A, 0, 0, 255)` leuchtet die gesamte Reihe blau. Mit `setLedPixelOf(A, 15, 255, 0, 0)` wird das letzte Pixel des ersten Streifens rot. `clearLedOf(A)` schaltet die Reihe aus. [Anschlüsse, Funkversorgung und Beispielprogramm](led-strip.md)

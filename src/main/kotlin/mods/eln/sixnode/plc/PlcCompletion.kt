@@ -22,7 +22,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         if (!force && !property && word.isEmpty()) return emptyList()
         val candidates = when {
             color -> colors
-            property -> meterFields
+            property -> monitorMembers() ?: meterFields
             portArgument.containsMatchIn(context) -> if (context.substringBeforeLast('(').trimEnd().endsWith("AttachEventHandler"))
                 ports + wireless + meter else ports
             else -> {
@@ -35,6 +35,25 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             }
         }
         return candidates.filter { it.name.startsWith(word, ignoreCase = true) && (force || it.name != word || it.template != word) }
+    }
+
+    private fun monitorMembers(): List<Suggestion>? {
+        val name = context.dropLast(1).trimEnd().takeLastWhile { it.isLetterOrDigit() || it == '_' }
+        val assignment = Regex("""\b$name\s*=\s*(?:new\s+MonitorContext|[A-Za-z_]\w*\s*\.\s*Add(RectFilled|Text|Rect|Line))\s*\(""")
+        val type = assignment.find(comments.replace(before, ""))?.groupValues?.get(1) ?: return null
+        if (type.isEmpty()) return listOf("Width", "Height", "WidthBlocks", "HeightBlocks", "Connected").map { Suggestion(it) } +
+            listOf(Suggestion("AddText", "AddText(|0, 0, 16, \"#FFFFFF\")"),
+                Suggestion("AddRect", "AddRect(|0, 0, 32, 32, \"#FFFFFF\", 1)"),
+                Suggestion("AddRectFilled", "AddRectFilled(|0, 0, 32, 32, \"#FFFFFF\")"),
+                Suggestion("AddLine", "AddLine(|0, 0, 32, 32, \"#FFFFFF\", 1)"))
+        val methods = when (type) {
+            "Text" -> listOf("Text", "FontSize")
+            "Rect" -> listOf("Size", "Border")
+            "Line" -> listOf("Points", "Thickness")
+            else -> listOf("Size")
+        }
+        return (methods + listOf("Position", "Color", "Visible", "Remove")).map { Suggestion(it, "$it(|);") } +
+            Suggestion("OnClick", "OnClick((x, y) => {\n    |\n});")
     }
 
     /** Replace the entire identifier, preserving an argument list already present. */
@@ -60,7 +79,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             return quote != null
         }
         private val portSuffix = Regex("""\b[A-D]\s*\.$""")
-        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|getLedBlocks|getLedPixels|getLedPixel|setLedPixelOf|setLedOf|clearLedOf|analog|digital|release|onChange|onRead)\s*\($""")
+        private val portArgument = Regex("""\b(?:AttachEventHandler|AttachReadHandler|read|MonitorContext|renderMonitor|getLedBlocks|getLedPixels|getLedPixel|setLedPixelOf|setLedOf|clearLedOf|analog|digital|release|onChange|onRead)\s*\($""")
         private val comments = Regex("""//[^\n]*""")
         private val declaration = Regex("""\b(?:function|let|var|const)\s+([A-Za-z_]\w*)""")
         private val callbackArgs = Regex("""(?:\bfunction\s*\w*\s*\(([\w,\s]*)\)|\(([\w,\s]*)\)\s*=>|(\w+)\s*=>)\s*\{[^}]*$""")
@@ -70,6 +89,8 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         private val meter = Suggestion("mqttMeter(id)", "mqttMeter(\"|\")")
         private val wireless = Suggestion("wirelessChannel(\"name\")", "wirelessChannel(\"|\")")
         private val builtins = listOf(
+            Suggestion("MonitorContext", "MonitorContext(A, |64)"),
+            Suggestion("renderMonitor", "renderMonitor(A, |context);"),
             meter,
             Suggestion("getMeterData(id)", "getMeterData(\"|\")"),
             Suggestion("setMeterOutput(id, onOff)", "setMeterOutput(\"|\", true);"),

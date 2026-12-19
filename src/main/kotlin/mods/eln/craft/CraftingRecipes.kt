@@ -2420,9 +2420,11 @@ object CraftingRecipes {
     }
 
     private fun recipeElectricalGate() {
-        addShapelessRecipe(findItemStack("LED Cable"), findItemStack("Signal Cable"), ItemStack(Items.dye, 1, 13))
-        addShapelessRecipe(findItemStack("LED Strip"), findItemStack("LED Cable"), findItemStack("120V LED Light Bulb"))
-        addShapelessRecipe(findItemStack("LED Controller"), findItemStack("LED Cable"), findItemStack("Signal Processor"))
+        addShapelessRecipe(findItemStack("PLC Data Cable"), findItemStack("Signal Cable"), ItemStack(Items.dye, 1, 13))
+        addShapelessRecipe(findItemStack("LED Strip"), findItemStack("PLC Data Cable"), findItemStack("120V LED Light Bulb"))
+        addShapelessRecipe(findItemStack("Flatscreen"),
+            findItemStack("LED Strip"), findItemStack("Signal Processor"), ItemStack(Blocks.glass_pane))
+        addShapelessRecipe(findItemStack("LED Controller"), findItemStack("PLC Data Cable"), findItemStack("Signal Processor"))
         addShapelessRecipe(findItemStack("Advanced PLC Unit"), findItemStack("Signal Processor"),
             findItemStack("Signal Bus Cable"), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))
         addShapelessRecipe(findItemStack("Electrical Timer"), ItemStack(Items.repeater), Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic"))

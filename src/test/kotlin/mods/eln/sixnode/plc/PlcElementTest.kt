@@ -56,6 +56,33 @@ class PlcElementTest {
         Eln.instance = savedInstance
     }
 
+    @Test fun wallScreenAcceptsDataCableFromEveryEdge() {
+        for (face in Direction.values().filter { it.isNotY }) for (edge in LRDU.values()) {
+            val unit = SixNode()
+            val wire = SixNode()
+            val panel = SixNode()
+            val plc = PlcElement(unit, face, descriptor)
+            unit.sideElementList[face.int] = plc
+            wire.sideElementList[face.int] = LedElement(wire, face, LedDescriptor("wire", LedKind.DATA))
+            val screen = LedElement(panel, face, LedDescriptor("screen", LedKind.SCREEN))
+            panel.sideElementList[face.int] = screen
+            val toward = face.applyLRDU(edge)
+            fun link(a: SixNode, b: SixNode) {
+                val connection = NodeConnection(a, toward, toward.getLRDUGoingTo(face)!!,
+                    b, toward.inverse, toward.inverse.getLRDUGoingTo(face)!!)
+                a.nodeConnectionList.add(connection)
+                b.nodeConnectionList.add(connection)
+                a.lrduElementMask[face, edge] = true
+                b.lrduElementMask[face, edge.inverse()] = true
+            }
+            link(unit, wire)
+            link(wire, panel)
+            assertEquals(LED_DATA, screen.getConnectionMask(edge.inverse()))
+            assertSame(screen, plc.controller(edge))
+            assertNotNull(screen.panel)
+        }
+    }
+
     @Test fun ledPortFollowsCableAndStripAroundCorners() {
         val node = SixNode()
         val plc = PlcElement(node, Direction.ZP, descriptor)
