@@ -1,0 +1,150 @@
+package mods.eln.transparentnode.fence
+
+import mods.eln.Eln
+import mods.eln.ghost.GhostBlock
+import mods.eln.misc.Direction
+import mods.eln.node.transparent.TransparentNode
+import mods.eln.node.transparent.TransparentNodeEntity
+import net.minecraft.entity.Entity
+import net.minecraft.entity.EntityLivingBase
+import net.minecraft.util.AxisAlignedBB
+import net.minecraft.util.DamageSource
+import net.minecraft.util.MovingObjectPosition
+import net.minecraft.util.Vec3
+import net.minecraft.world.World
+
+internal fun TransparentNodeEntity.hasFenceTop(): Boolean =
+    worldObj.getBlock(xCoord, yCoord + 2, zCoord) === Eln.ghostBlock &&
+        worldObj.getBlockMetadata(xCoord, yCoord + 2, zCoord) == GhostBlock.tFenceTop
+
+internal fun TransparentNodeEntity.adjoiningFence(side: Direction): FenceView? {
+    val d = side.toForge()
+    val x = xCoord + d.offsetX
+    val z = zCoord + d.offsetZ
+    if (!worldObj.blockExists(x, yCoord, z)) return null
+    val tile = worldObj.getTileEntity(x, yCoord, z) as? TransparentNodeEntity ?: return null
+    return tile.fenceView()?.takeUnless { it.door }
+}
+
+// Old saves have only the middle ghost. Never replace existing blocks above them.
+internal fun TransparentNodeEntity.syncFenceTop(element: FenceElement) {
+    if (yCoord + 2 >= worldObj.height) return
+    val present = hasFenceTop()
+    if (present && !element.view.door) return
+    val left = element.front.left()
+    val right = element.front.right()
+    val required = !element.view.door || adjoiningFence(left) != null || adjoiningFence(right) != null
+    if (required == present) return
+    val base = element.coordinate()
+    val top = base.newWithOffset(0, 2, 0)
+    if (required) {
+        if (worldObj.isAirBlock(top.x, top.y, top.z)) {
+            Eln.ghostManager.createGhost(top, base, element.transparentNodeDescriptor.ghostGroupUuid,
+                Eln.ghostBlock, GhostBlock.tFenceTop)
+        }
+    } else {
+        // A missing chunk is not evidence that the adjacent fence was removed.
+        for (dir in listOf(left, right)) {
+            val d = dir.toForge()
+            if (!worldObj.blockExists(xCoord + d.offsetX, yCoord, zCoord + d.offsetZ)) return
+        }
+        if (Eln.ghostManager.getGhost(top)?.observatorCoordonate == base)
+            Eln.ghostManager.removeGhostAndBlock(top)
+    }
+}
+
+internal fun TransparentNodeEntity.fenceView(): FenceView? =
+    if (worldObj.isRemote) (elementRender as? FenceRender)?.view
+    else ((node as? TransparentNode)?.element as? FenceElement)?.view
+
+internal val horizontal = listOf(Direction.XN, Direction.XP, Direction.ZN, Direction.ZP)
+
+// Each axis runs from its negative to its positive end. Only one post draws a shared sign.
+internal fun signOffset(positive: Boolean, neighbor: FenceKind?): Double? = when {
+    neighbor == FenceKind.ELECTRIC -> if (positive) 8.0 else null
+    positive -> 4.0
+    else -> -4.0
+}
+
+internal fun arms(tile: TransparentNodeEntity?, view: FenceView): List<Direction> {
+    if (tile == null || view.door) return listOf(view.front.left(), view.front.right())
+    val adjacent = horizontal.filter { side ->
+        val d = side.toForge()
+        val w = tile.worldObj
+        val x = tile.xCoord + d.offsetX
+        val z = tile.zCoord + d.offsetZ
+        val y = tile.yCoord
+        if (!w.blockExists(x, y, z)) return@filter false
+        val other = (w.getTileEntity(x, y, z) as? TransparentNodeEntity)?.fenceView()
+        if (other != null) !other.door || side == other.front.left() || side == other.front.right()
+        else w.isSideSolid(x, y, z, d.opposite)
+    }
+    return adjacent.ifEmpty { listOf(view.front.left(), view.front.right()) }
+}
+
+internal fun fenceBoxes(tile: TransparentNodeEntity, accept: (AxisAlignedBB) -> Unit) {
+    val view = tile.fenceView() ?: return
+    val top = tile.hasFenceTop()
+    val height = if (top && !view.door) 3 else 2
+    fun box(x: Double, z: Double, rx: Double, rz: Double, layers: IntRange = 0 until height) {
+        val cx = tile.xCoord + 0.5 + x
+        val cz = tile.zCoord + 0.5 + z
+        for (layer in layers) {
+            val y = tile.yCoord + layer.toDouble()
+            accept(AxisAlignedBB.getBoundingBox(cx-rx, y, cz-rz, cx+rx, y+1, cz+rz))
+        }
+    }
+    if (view.door) {
+        val d = view.front.left().toForge()
+        if (top) box(0.0, 0.0, if (d.offsetX == 0) .06 else .5, if (d.offsetZ == 0) .06 else .5, 2..2)
+        if (!view.open) box(0.0, 0.0, if (d.offsetX == 0) .06 else .5, if (d.offsetZ == 0) .06 else .5)
+        else {
+            val front = view.front.toForge()
+            box(d.offsetX*.45, d.offsetZ*.45, .05, .06)
+            box(d.offsetX*.4 - front.offsetX*.4, d.offsetZ*.4 - front.offsetZ*.4,
+                if (d.offsetX == 0) .4 else .04, if (d.offsetZ == 0) .4 else .04)
+            box(-d.offsetX*.45, -d.offsetZ*.45, .05, .05)
+        }
+        return
+    }
+    for (side in arms(tile, view)) {
+        val d = side.toForge()
+        box(d.offsetX*.25, d.offsetZ*.25, if (d.offsetX == 0) .0625 else .25, if (d.offsetZ == 0) .0625 else .25)
+    }
+}
+
+internal fun traceFence(tile: TransparentNodeEntity, y: Int, start: Vec3, end: Vec3): MovingObjectPosition? {
+    var closest: MovingObjectPosition? = null
+    var distance = Double.POSITIVE_INFINITY
+    fenceBoxes(tile) { box ->
+        if (box.minY != y.toDouble()) return@fenceBoxes
+        val hit = box.calculateIntercept(start, end) ?: return@fenceBoxes
+        val d = start.squareDistanceTo(hit.hitVec)
+        if (d < distance) {
+            distance = d
+            closest = MovingObjectPosition(tile.xCoord, y, tile.zCoord, hit.sideHit, hit.hitVec)
+        }
+    }
+    return closest
+}
+
+internal fun touchFence(world: World, x: Int, y: Int, z: Int, entity: Entity) {
+    if (world.isRemote || entity !is EntityLivingBase) return
+    val tile = world.getTileEntity(x, y, z) as? TransparentNodeEntity ?: return
+    val element = (tile.node as? TransparentNode)?.element as? FenceElement ?: return
+    if (element.view.kind == FenceKind.PLAIN) return
+    val data = entity.entityData
+    val now = world.totalWorldTime
+    val key = "elnFenceHit"
+    if (data.hasKey(key) && !canShock(now, data.getLong(key))) return
+    val contact = entity.boundingBox.expand(.005, .005, .005)
+    var damage = 0f
+    fenceBoxes(tile) { box ->
+        if (!box.intersectsWith(contact)) return@fenceBoxes
+        val header = element.view.door && box.minY == y + 2.0
+        if (header && tile.adjoiningFence(element.front.left())?.kind != FenceKind.ELECTRIC &&
+            tile.adjoiningFence(element.front.right())?.kind != FenceKind.ELECTRIC) return@fenceBoxes
+        damage = maxOf(damage, fenceDamage(if (header) element.railVoltage() else element.voltage()))
+    }
+    if (damage > 0 && entity.attackEntityFrom(DamageSource("electrical_cable"), damage)) data.setLong(key, now)
+}

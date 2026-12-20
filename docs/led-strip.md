@@ -7,14 +7,16 @@ Jeder Streifen hat 16 einzeln steuerbare RGB-Pixel. Verlege die Streifen wie Kab
 | Markierung am Controller | Anschluss |
 | --- | --- |
 | Weiß | Erster LED-Streifen der Reihe |
-| Orange | Stromversorgung mit 120 V |
+| Orange | Stromversorgung mit 240 V |
 | Violett | PLC Data Cable zu einem Port der Advanced PLC. Eine der beiden Seiten verwenden. |
 
-Drehe den Controller mit dem Schraubenschlüssel. Ein vollständig eingeschalteter Streifen benötigt bei 120 V ungefähr 4 W. Ein angeschlossenes Stromkabel hat Vorrang vor der Funkversorgung.
+Drehe den Controller mit dem Schraubenschlüssel. Bei 240 V benötigt ein vollständig eingeschalteter Streifen standardmäßig 4 W. Die maximale Leistung pro Streifen und die Helligkeit lassen sich am Controller einstellen. Unter 180 V erlöschen die LEDs. Ein angeschlossenes Stromkabel hat Vorrang vor der Funkversorgung.
 
 Für Funkbetrieb den orangefarbenen Anschluss frei lassen. Der Controller verwendet zunächst den Kanal `Default channel` der Lamp Supply. Im LED-Controller unter **Kanal** den Namen aus der Lamp Supply eingeben. Eingabe mit **Enter**, Klick außerhalb des Feldes oder Schließen des Fensters speichern. Alternativ funktioniert weiterhin ein Rechtsklick mit einem entsprechend benannten Namensschild.
 
-Ohne PLC genügt ein Rechtsklick mit leerer Hand auf den Controller. Die drei Regler bestimmen die gemeinsame Farbe aller Pixel. Der Controller speichert die Farbe auch bei Verwendung der PLC.
+Bewege den Mauszeiger nach dem Speichern über das Kanalfeld. **Connected to** zeigt eine aktive Lamp Supply in Reichweite an. **Disconnected** erscheint auch bei direkter Kabelversorgung. Die tatsächliche Spannung steht unter den elektrischen Messwerten.
+
+Ohne PLC genügt ein Rechtsklick mit leerer Hand auf den Controller. Die drei Farbregler bestimmen die gemeinsame Farbe aller Pixel. Der Controller speichert die Farbe auch bei Verwendung der PLC.
 
 ## Herstellung
 

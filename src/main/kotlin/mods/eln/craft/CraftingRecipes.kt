@@ -753,6 +753,13 @@ object CraftingRecipes {
                         "Block"
             ), 'm', findItemStack("Advanced Electrical Motor"), 'E', findItemStack("Very High Voltage Cable")
         )
+        addRecipe(Eln.findItemStack("Industrial Fence", 4), "IBI", "IBI",
+            'I', "ingotIron", 'B', ItemStack(Blocks.iron_bars))
+        addRecipe(findItemStack("Electric Fence"), "CCC", " F ",
+            'C', findItemStack("Copper Cable"), 'F', findItemStack("Industrial Fence"))
+        addRecipe(findItemStack("Safety Door"), "FS", "FC",
+            'F', findItemStack("Industrial Fence"), 'S', findItemStack("Signal Cable"),
+            'C', findItemStack("Copper Cable"))
         addRecipe(findItemStack("Steam Boiler"), "IPI", "TBT", "ICI",
             'I', firstExistingOre("ingotSteel", "ingotIron"), 'P', findItemStack("Copper Cable"),
             'T', findItemStack("Copper Thermal Cable"), 'B', findItemStack("Machine Block"),

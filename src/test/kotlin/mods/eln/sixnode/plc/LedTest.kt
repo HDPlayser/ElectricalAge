@@ -1,6 +1,8 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.misc.Direction
+import mods.eln.misc.LRDU
+import mods.eln.misc.LRDUMask
 import mods.eln.node.six.SixNode
 import net.minecraft.nbt.NBTTagCompound
 import java.io.ByteArrayOutputStream
@@ -10,6 +12,99 @@ import net.minecraftforge.client.IItemRenderer.ItemRenderType
 import kotlin.test.*
 
 class LedTest {
+    @Test fun controllerUses240VoltSupply() {
+        val watts = LedSettings(watts = 50.0, brightness = 80).power(24.0)
+        assertEquals(4.0, watts / LED_VOLTAGE)
+        assertEquals(60.0, ledResistance(watts))
+        assertEquals(960.0, ledActualPower(watts, 240.0))
+        assertEquals(240.0, ledActualPower(watts, 120.0))
+        assertEquals(180.0, LED_MIN_VOLTAGE)
+    }
+
+    @Test fun physicalLinksOrientStripsWithoutControllerAndAfterRewiring() {
+        for (mask in 1..15) {
+            val links = LRDUMask(mask)
+            val arms = stripArms(links, LRDU.Left, LRDU.Right)
+            val connected = LRDU.values().filter { links[it] }
+            if (connected.size == 1) {
+                val end = connected.single()
+                assertEquals(listOf(end, end.inverse()), arms)
+            } else assertEquals(connected.toSet(), arms.toSet())
+        }
+        val corner = LRDUMask(9)
+        assertEquals(listOf(LRDU.Up, LRDU.Left), stripArms(corner, LRDU.Up, LRDU.Left))
+        assertEquals(listOf(LRDU.Down, LRDU.Up), stripArms(LRDUMask(12), LRDU.Up, LRDU.Left))
+    }
+
+    @Test fun projectedLightEndsAtFloorOrAtMaximumThrow() {
+        for (height in listOf(16, 32, 64, 80)) {
+            for (ray in fanOffsets(180)) {
+                var depth = 0
+                var lateral = 0
+                val lights = mutableListOf<Int>()
+                walkBeam(ray, { sideways ->
+                    when {
+                        sideways -> { lateral++; true }
+                        depth + 1 == height -> false
+                        else -> { depth++; true }
+                    }
+                }, { lights.add(depth) })
+                assertEquals(minOf(64, height - 1), lights.last())
+                assertTrue(lateral <= 24)
+                assertTrue(lights.size <= 9)
+            }
+        }
+    }
+
+    @Test fun powerTracksIntensityAndActivePixels() {
+        val settings = LedSettings(watts = 50.0, brightness = 80)
+        val frame = IntArray(24 * PIXELS) { 0xff0000 }
+        assertEquals(960.0, settings.power(equivalentStrips(null, 0xffffff, 24)))
+        assertEquals(960.0, settings.power(equivalentStrips(frame, 0, 24)))
+        frame.fill(0, 0, frame.size / 2)
+        assertEquals(480.0, settings.power(equivalentStrips(frame, 0, 24)))
+        assertEquals(128 / 255.0, equivalentStrips(null, 0x008044, 1))
+        assertEquals(0x804000, dimPixel(0xff8000, 50))
+        settings.brightness = 0
+        assertEquals(0.0, settings.power(24.0))
+        assertEquals(0, dimPixel(0xffffff, 0))
+    }
+
+    @Test fun controllerRestoresSettingsAndClampsInvalidValues() {
+        val controller = LedElement(SixNode(), Direction.ZP, LedDescriptor("controller", LedKind.CONTROLLER))
+        val data = NBTTagCompound()
+        controller.writeToNBT(data)
+        data.setDouble("ledWatts", 900.0)
+        data.setInteger("ledAngle", 240)
+        data.setInteger("ledBrightness", 37)
+        data.setBoolean("ledDiffuser", true)
+        data.setBoolean("ledBeam", true)
+        controller.readFromNBT(data)
+        val saved = NBTTagCompound()
+        controller.writeToNBT(saved)
+        assertEquals(500.0, saved.getDouble("ledWatts"))
+        assertEquals(180, saved.getInteger("ledAngle"))
+        assertEquals(37, saved.getInteger("ledBrightness"))
+        assertTrue(saved.getBoolean("ledDiffuser"))
+        assertTrue(saved.getBoolean("ledBeam"))
+        val invalid = LedSettings(Double.NaN, -1, 0)
+        invalid.validate(2.0)
+        assertEquals(LedSettings(2.0, 0, 15), invalid)
+    }
+
+    @Test fun beamKeepsPositiveLightAndBoundsTheFan() {
+        assertEquals(0, beamLevel(0.0, 90))
+        assertEquals(1, beamLevel(0.001, 180))
+        assertTrue(beamLevel(20.0, 45) > beamLevel(20.0, 120))
+        for (angle in 15..180) {
+            val rays = fanOffsets(angle)
+            assertTrue(rays.size <= 9)
+            assertTrue(rays.any { it.slope == 0.0 })
+            assertTrue(rays.all { it.slope.isFinite() && it.limit <= 24 })
+            assertEquals(-rays.first().slope, rays.last().slope)
+        }
+    }
+
     @Test fun controllerPublishesSavedSupplyChannelAlongsideColor() {
         val controller = LedElement(SixNode(), Direction.ZP, LedDescriptor("test controller", LedKind.CONTROLLER))
         val saved = NBTTagCompound()
@@ -24,6 +119,13 @@ class LedTest {
             it.readByte() // SixNode orientation and connections
             assertEquals(0x112233, it.readInt())
             assertEquals("Küche 2", it.readUTF())
+            assertEquals(LedSettings(), LedSettings.read(it))
+            assertEquals(500.0, it.readDouble())
+            assertEquals(0, it.readUnsignedByte())
+            assertEquals(0.0, it.readDouble())
+            assertEquals(0.0, it.readDouble())
+            assertFalse(it.readBoolean())
+            assertFalse(it.readBoolean()) // no active lamp supply channel
             assertEquals(0, it.available())
         }
     }

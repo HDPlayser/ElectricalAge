@@ -7,6 +7,8 @@ import mods.eln.Eln
 import mods.eln.misc.Coordinate
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
 import mods.eln.node.transparent.TransparentNodeEntity
+import mods.eln.transparentnode.fence.fenceBoxes
+import mods.eln.transparentnode.fence.traceFence
 import net.minecraft.block.Block
 import net.minecraft.block.material.Material
 import net.minecraft.entity.Entity
@@ -22,6 +24,11 @@ import net.minecraft.world.World
 import java.util.*
 
 class GhostBlock : Block(Material.iron) {
+    override fun onEntityCollidedWithBlock(world: World, x: Int, y: Int, z: Int, entity: Entity) {
+        val meta = world.getBlockMetadata(x, y, z)
+        if (meta == tFence || meta == tFenceTop)
+            mods.eln.transparentnode.fence.touchFence(world, x, y - fenceOffset(meta), z, entity)
+    }
 
     override fun getItemDropped(p_149650_1_: Int, p_149650_2_: Random, p_149650_3_: Int): Item? {
         return null
@@ -31,6 +38,12 @@ class GhostBlock : Block(Material.iron) {
         @Suppress("UNCHECKED_CAST") var list = list as MutableList<AxisAlignedBB?>
         val meta = world.getBlockMetadata(x, y, z)
         when (meta) {
+            tFence, tFenceTop -> {
+                val tile = world.getTileEntity(x, y - fenceOffset(meta), z) as? TransparentNodeEntity ?: return
+                fenceBoxes(tile) { box ->
+                    if (box.minY == y.toDouble() && par5AxisAlignedBB.intersectsWith(box)) list.add(box)
+                }
+            }
             tFloor -> {
                 val axisalignedbb1 = AxisAlignedBB.getBoundingBox(x.toDouble(), y.toDouble(), z.toDouble(), x.toDouble() + 1, y.toDouble() + 0.0625, z.toDouble() + 1)
                 if (axisalignedbb1 != null && par5AxisAlignedBB.intersectsWith(axisalignedbb1)) {
@@ -65,6 +78,10 @@ class GhostBlock : Block(Material.iron) {
     override fun collisionRayTrace(world: World, x: Int, y: Int, z: Int, startVec: Vec3, endVec: Vec3): MovingObjectPosition? {
         val meta = world.getBlockMetadata(x, y, z)
         when (meta) {
+            tFence, tFenceTop -> {
+                val tile = world.getTileEntity(x, y - fenceOffset(meta), z) as? TransparentNodeEntity ?: return null
+                return traceFence(tile, y, startVec, endVec)
+            }
             tFloor -> maxY = 0.0625
             tLadder -> {
                 maxX = 0.01
@@ -153,6 +170,9 @@ class GhostBlock : Block(Material.iron) {
 
     companion object {
         const val tSteamOutlet = 3
+        const val tFence = 4
+        const val tFenceTop = 5
+        private fun fenceOffset(meta: Int) = if (meta == tFenceTop) 2 else 1
         const val tCube = 0
         const val tFloor = 1
         const val tLadder = 2

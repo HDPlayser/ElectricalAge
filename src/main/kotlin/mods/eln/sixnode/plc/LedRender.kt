@@ -6,7 +6,7 @@ import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
 import mods.eln.node.six.*
 import net.minecraft.client.gui.GuiScreen
-import net.minecraft.client.gui.GuiTextField
+import mods.eln.gui.*
 import org.lwjgl.input.Keyboard
 import net.minecraft.client.renderer.OpenGlHelper
 import net.minecraft.entity.player.EntityPlayer
@@ -17,11 +17,19 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     SixNodeElementRender(tile, side, descriptor) {
     private val led = descriptor as LedDescriptor
     private val panel = if (led.kind == LedKind.SCREEN) ScreenPanel() else null
-    private var input = LRDU.Left
-    private var output = LRDU.Right
+    private var arms = listOf(LRDU.Left, LRDU.Right)
     private val pixels = IntArray(PIXELS)
     private var color = 0xffffff
-    private var channel = ""
+    internal var channel = ""
+        private set
+    internal var channelConnected = false
+        private set
+    internal var settings = LedSettings()
+    internal var limit = 500.0
+    internal var strips = 0
+    internal var equivalent = 0.0
+    internal var voltage = 0.0
+    internal var plcActive = false
 
     override fun publishUnserialize(stream: DataInputStream) {
         super.publishUnserialize(stream)
@@ -29,10 +37,19 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         if (led.kind == LedKind.CONTROLLER) {
             color = stream.readInt()
             channel = stream.readUTF()
+            settings = LedSettings.read(stream)
+            limit = stream.readDouble()
+            strips = stream.readUnsignedByte()
+            equivalent = stream.readDouble()
+            voltage = stream.readDouble()
+            plcActive = stream.readBoolean()
+            channelConnected = stream.readBoolean()
         }
         if (led.kind == LedKind.STRIP) {
-            input = LRDU.fromInt(stream.readUnsignedByte())
-            output = LRDU.fromInt(stream.readUnsignedByte())
+            settings.diffuser = stream.readBoolean()
+            val input = LRDU.fromInt(stream.readUnsignedByte())
+            val output = LRDU.fromInt(stream.readUnsignedByte())
+            arms = stripArms(connectedSide, input, output)
             for (i in pixels.indices) pixels[i] = stream.readInt()
         }
     }
@@ -92,20 +109,25 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
             LedKind.STRIP -> {
                 val oldX = OpenGlHelper.lastBrightnessX
                 val oldY = OpenGlHelper.lastBrightnessY
-                for (i in pixels.indices) {
+                val bend = arms.size != 2 || arms[0].inverse() != arms[1]
+                for ((index, arm) in arms.withIndex()) {
                     glPushMatrix()
-                    (if (i < 8) input else output).glRotateOnX()
-                    val bend = input.inverse() != output
-                    val z = -kotlin.math.abs(i - 7.5f)
-                    val center = if (bend) z * 0.92f - 0.62f else z
-                    face(0.64f, 0f, z, 0.94f, 0.5f, 0x222836)
-                    for (edge in -1..1 step 2) {
-                        face(0.65f, edge * 0.79f, center, 0.075f, 0.17f, 0xe7a454)
+                    arm.glRotateOnX()
+                    for (step in 0 until PIXELS / 2) {
+                        val i = if (index == 0) PIXELS / 2 - 1 - step else PIXELS / 2 + step
+                        val z = -step - 0.5f
+                        val center = if (bend) z * 0.92f - 0.62f else z
+                        face(0.64f, 0f, z, 0.94f, 0.5f, 0x222836)
+                        for (edge in -1..1 step 2) {
+                            face(0.65f, edge * 0.79f, center, 0.075f, 0.17f, 0xe7a454)
+                        }
+                        face(0.67f, 0f, center, 0.58f, 0.4f, 0xa2aebb)
+                        if (pixels[i] != 0) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f)
+                        val tint = if (pixels[i] == 0) 0x465063 else pixels[i]
+                        if (settings.diffuser) face(0.69f, 0f, z, 0.94f, 0.5f, tint)
+                        else face(0.69f, 0f, center, 0.45f, 0.34f, tint)
+                        if (pixels[i] != 0) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldX, oldY)
                     }
-                    face(0.67f, 0f, center, 0.58f, 0.4f, 0xa2aebb)
-                    if (pixels[i] != 0) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f)
-                    face(0.69f, 0f, center, 0.45f, 0.34f, if (pixels[i] == 0) 0x465063 else pixels[i])
-                    if (pixels[i] != 0) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldX, oldY)
                     glPopMatrix()
                 }
             }
@@ -115,87 +137,155 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     }
 }
 
-private class ColorScreen(private val render: LedRender, private var rgb: Int, private var savedChannel: String) : GuiScreen() {
-    private val left get() = width / 2 - 80
-    private val top get() = height / 2 - 42
-    private var drag = -1
+private class ColorScreen(private val render: LedRender, private val rgb: Int, private val savedChannel: String) : GuiScreenEln() {
+    private val options = render.settings.copy()
+    private lateinit var channelField: GuiTextFieldEln
+    private lateinit var wattsField: GuiTextFieldEln
+    private lateinit var channels: List<GuiHorizontalTrackBar>
+    private lateinit var brightness: GuiHorizontalTrackBar
+    private lateinit var angle: GuiHorizontalTrackBar
+    private lateinit var diffuser: GuiButtonEln
+    private lateinit var beam: GuiButtonEln
 
-    private lateinit var channelField: GuiTextField
+    override fun newHelper() = GuiHelper(this, 304, 222)
+
+    private fun slider(x: Int, y: Int, width: Int, range: IntRange, initial: Int) =
+        GuiHorizontalTrackBar(x, y, width, 12, helper).also {
+            it.setRange(range.first.toFloat(), range.last.toFloat())
+            it.setStepIdMax(range.last - range.first)
+            it.value = initial.toFloat()
+            it.setObserver(this)
+            add(it)
+        }
 
     override fun initGui() {
         super.initGui()
         Keyboard.enableRepeatEvents(true)
         val current = if (::channelField.isInitialized) channelField.text else savedChannel
-        channelField = GuiTextField(fontRendererObj, left, top + 81, 160, 16).apply {
+        val power = if (::wattsField.isInitialized) wattsField.text else options.watts.toString()
+        val color = if (::channels.isInitialized) selectedColor() else rgb
+        channels = List(3) { row ->
+            slider(22, 27 + row * 18, 100, 0..255, color shr (16 - row * 8) and 255)
+        }
+        wattsField = newGuiTextField(11, 94, 65).apply {
+            setMaxStringLength(12)
+            setText(power)
+            setComment(0, tr("Power per strip"))
+        }
+        brightness = slider(10, 124, 137, 0..100, options.brightness)
+        diffuser = newGuiButton(107, 141, 41, "")
+        beam = newGuiButton(107, 163, 41, "")
+        angle = slider(10, 199, 137, 15..180, options.angle)
+        channelField = newGuiTextField(163, 199, 130).apply {
             setMaxStringLength(CHANNEL_LIMIT)
-            text = current
+            setText(current)
+            setComment(0, tr("Specify the lamp supply channel"))
         }
     }
 
-    private fun saveChannel() {
-        if (channelField.text == savedChannel) return
-        savedChannel = channelField.text
-        render.clientSetString(SET_CHANNEL, savedChannel)
-    }
+    private fun selectedColor() = channels.fold(0) { color, bar -> (color shl 8) or bar.value.toInt() }
 
-    override fun updateScreen() = channelField.updateCursorCounter()
+    private fun enteredPower() = wattsField.text.replace(',', '.').toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it >= 0 }?.coerceAtMost(render.limit)
 
-    override fun keyTyped(c: Char, key: Int) {
-        if (channelField.isFocused && (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER)) {
-            saveChannel()
-            channelField.isFocused = false
-        } else if (!channelField.textboxKeyTyped(c, key)) {
-            super.keyTyped(c, key)
-        }
+    override fun updateScreen() {
+        channelField.updateCursorCounter()
+        wattsField.updateCursorCounter()
     }
 
     override fun onGuiClosed() {
-        saveChannel()
+        channelField.isFocused = false
+        wattsField.isFocused = false
         Keyboard.enableRepeatEvents(false)
         super.onGuiClosed()
     }
 
-    override fun doesGuiPauseGame() = false
-    override fun drawScreen(x: Int, y: Int, partial: Float) {
-        drawDefaultBackground()
-        drawRect(left - 14, top - 32, left + 174, top + 109, 0xff15202d.toInt())
-        fontRendererObj.drawString(tr("Channel"), left, top + 69, 0xffffff)
-        channelField.drawTextBox()
-        drawRect(left, top - 21, left + 26, top - 7, rgb or -0x1000000)
-        fontRendererObj.drawString(tr("LED color"), left + 32, top - 18, 0xffffff)
-        fontRendererObj.drawString("#%06X".format(rgb), left + 116, top - 18, 0xffffff)
-        for (row in 0..2) {
-            val shift = 16 - row * 8
-            val v = rgb shr shift and 255
-            val yy = top + row * 22
-            for (i in 0..127) {
-                drawRect(left + i, yy, left + i + 1, yy + 14, -0x1000000 or ((i * 255 / 127) shl shift))
+    override fun guiObjectEvent(obj: IGuiObject) {
+        when (obj) {
+            channelField -> render.clientSetString(SET_CHANNEL, channelField.text)
+            wattsField -> {
+                options.watts = enteredPower() ?: options.watts
+                wattsField.setText(options.watts.toString())
+                render.clientSetDouble(SET_WATTS, options.watts)
             }
-            val xx = left + v / 2
-            drawRect(xx, yy - 1, xx + 2, yy + 15, -1)
-            fontRendererObj.drawString(v.toString(), left + 136, yy + 3, 0xffffff)
+            diffuser -> {
+                options.diffuser = !options.diffuser
+                render.clientSetInt(SET_DIFFUSER, if (options.diffuser) 1 else 0)
+            }
+            beam -> {
+                options.beam = !options.beam
+                render.clientSetInt(SET_BEAM, if (options.beam) 1 else 0)
+            }
+            brightness -> {
+                options.brightness = brightness.value.toInt()
+                render.clientSetInt(SET_DIMMER, options.brightness)
+            }
+            angle -> {
+                options.angle = angle.value.toInt()
+                render.clientSetInt(SET_ANGLE, options.angle)
+            }
+            else -> if (obj in channels) render.clientSetInt(SET_COLOR, selectedColor())
         }
     }
 
-    override fun mouseClicked(x: Int, y: Int, button: Int) {
-        channelField.mouseClicked(x, y, button)
-        if (!channelField.isFocused) saveChannel()
-        if (button == 0 && x - left in 0..127 && y - top in 0..57 && (y - top) % 22 < 14) {
-            drag = (y - top) / 22
-            change(x)
+    override fun preDraw(f: Float, x: Int, y: Int) {
+        channelField.setComment(1, when {
+            channelField.text != render.channel -> "§6" + tr("Not applied")
+            render.channelConnected -> "§2" + tr("Connected to %1$", render.channel)
+            else -> "§4" + tr("Disconnected")
+        })
+        diffuser.displayString = if (options.diffuser) tr("On") else tr("Off")
+        beam.displayString = if (options.beam) tr("On") else tr("Off")
+        angle.setEnable(options.beam)
+        angle.sliderDrawEnable = options.beam
+        brightness.setComment(0, tr("%1$ %", brightness.value.toInt()))
+        angle.setComment(0, tr("%1$°", angle.value.toInt()))
+    }
+
+    private fun right(edge: Int, y: Int, text: String) {
+        drawString(edge - fontRendererObj.getStringWidth(text), y, text)
+    }
+
+    override fun postDraw(f: Float, x: Int, y: Int) {
+        val color = selectedColor()
+        helper.drawRect(153, 9, 154, 213, 0xff808080.toInt())
+        helper.drawRect(154, 9, 155, 213, -1)
+        drawString(10, 11, tr("LED color"))
+        helper.drawRect(66, 8, 95, 22, 0xff555555.toInt())
+        helper.drawRect(67, 9, 94, 21, color or -0x1000000)
+        right(147, 11, "#%06X".format(color))
+        channels.forEachIndexed { row, bar ->
+            val y = 29 + row * 18
+            helper.drawRect(10, y, 18, y + 8, -0x1000000 or (255 shl (16 - row * 8)))
+            right(147, y, bar.value.toInt().toString())
         }
-    }
+        drawString(10, 81, tr("Power per strip"))
+        right(147, 96, tr("Max. %1$ W", render.limit))
+        drawString(10, 112, tr("LED brightness"))
+        right(147, 112, tr("%1$ %", brightness.value.toInt()))
+        drawString(10, 147, tr("Diffuser"))
+        drawString(10, 169, tr("Long range lighting"))
+        drawString(10, 187, if (options.beam) 0x404040 else 0x808080, tr("Beam angle"))
+        if (options.beam) right(147, 187, tr("%1$°", angle.value.toInt()))
 
-    private fun change(x: Int) {
-        if (drag < 0) return
-        val shift = 16 - drag * 8
-        val value = (x - left).coerceIn(0, 127) * 255 / 127
-        rgb = (rgb and (255 shl shift).inv()) or (value shl shift)
-    }
-
-    override fun mouseClickMove(x: Int, y: Int, button: Int, elapsed: Long) = change(x)
-    override fun mouseMovedOrUp(x: Int, y: Int, button: Int) {
-        if (drag >= 0) render.clientSetInt(SET_COLOR, rgb)
-        drag = -1
+        drawString(162, 11, tr("Electrical data"))
+        val effective = if (render.plcActive) render.equivalent else equivalentStrips(null, color, render.strips)
+        val preview = options.copy(watts = enteredPower() ?: options.watts, brightness = brightness.value.toInt())
+        val expected = preview.power(effective)
+        val actual = ledActualPower(render.settings.power(render.equivalent), render.voltage)
+        fun metric(row: Int, title: String, value: String) {
+            val yy = 27 + row * 24
+            drawString(162, yy, title)
+            right(294, yy + 10, value)
+        }
+        fun watts(value: Double) = tr("%1$ W", "%.2f".format(value))
+        metric(0, tr("Connected strips"), render.strips.toString())
+        metric(1, tr("Maximum power"), watts(preview.watts * render.strips))
+        metric(2, tr("Expected power"), watts(expected))
+        metric(3, tr("Expected current at %1$ V", LED_VOLTAGE.toInt()), tr("%1$ A", "%.2f".format(expected / LED_VOLTAGE)))
+        metric(4, tr("Actual power"), watts(actual))
+        metric(5, tr("Supply voltage"), tr("%1$ V", "%.2f".format(render.voltage)))
+        drawString(162, 172, if (render.plcActive) tr("PLC control") else tr("Manual control"))
+        drawString(162, 187, tr("Channel"))
     }
 }

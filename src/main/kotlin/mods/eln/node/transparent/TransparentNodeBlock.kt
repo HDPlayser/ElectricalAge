@@ -4,6 +4,8 @@ import mods.eln.Eln
 import mods.eln.node.NodeBase
 import mods.eln.node.NodeBlock
 import mods.eln.node.NodeBlockEntity
+import mods.eln.transparentnode.fence.fenceView
+import mods.eln.transparentnode.fence.traceFence
 import net.minecraft.block.material.Material
 import net.minecraft.creativetab.CreativeTabs
 import net.minecraft.entity.Entity
@@ -13,6 +15,8 @@ import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
 import net.minecraft.tileentity.TileEntity
 import net.minecraft.util.AxisAlignedBB
+import net.minecraft.util.MovingObjectPosition
+import net.minecraft.util.Vec3
 import net.minecraft.world.IBlockAccess
 import net.minecraft.world.World
 import java.lang.RuntimeException
@@ -72,6 +76,16 @@ class TransparentNodeBlock(material: Material?, tileEntityClass: Class<*>?) : No
 
     override fun canPlaceBlockOnSide(par1World: World, par2: Int, par3: Int, par4: Int, par5: Int): Boolean {
         return true
+    }
+
+    override fun collisionRayTrace(world: World, x: Int, y: Int, z: Int, start: Vec3, end: Vec3): MovingObjectPosition? {
+        val tile = world.getTileEntity(x, y, z) as? TransparentNodeEntity
+        if (tile != null && tile.fenceView() != null) return traceFence(tile, y, start, end)
+        return super.collisionRayTrace(world, x, y, z, start, end)
+    }
+
+    override fun onEntityCollidedWithBlock(world: World, x: Int, y: Int, z: Int, entity: Entity) {
+        mods.eln.transparentnode.fence.touchFence(world, x, y, z, entity)
     }
 
     override fun addCollisionBoxesToList(world: World, x: Int, y: Int, z: Int, par5AxisAlignedBB: AxisAlignedBB, list: List<*>?, entity: Entity?) {

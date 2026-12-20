@@ -146,6 +146,7 @@ class JsonConfig @JvmOverloads constructor(
         spec(path = "worldgen.ores.lead.enabled", defaultValue = true),
         spec(path = "worldgen.ores.tungsten.enabled", defaultValue = true),
         spec(path = "worldgen.ores.cinnabar.enabled", defaultValue = true),
+        spec(path = "machines.ledController.maxWattsPerStrip", defaultValue = 500.0),
         spec(path = "machines.fuelGenerator.tankCapacitySecondsAtNominalPower", defaultValue = 20.0 * 60.0),
         spec(path = "machines.heatFurnace.consumeFuel", defaultValue = true, comment = "Controls whether heat furnaces consume fuel."),
         spec(path = "tools.xrayScanner.autoDiscoverOreDictionaryOres", defaultValue = true, comment = "Auto-discover ores from the Ore Dictionary that are not in oreFactors."),

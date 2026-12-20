@@ -4,6 +4,7 @@ import mods.eln.cable.CableRenderDescriptor
 import mods.eln.i18n.I18N.tr
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
+import mods.eln.misc.LRDUMask
 import mods.eln.misc.VoltageLevelColor
 import mods.eln.node.NodeBase
 import mods.eln.node.six.*
@@ -35,7 +36,8 @@ class LedDescriptor(name: String?, val kind: LedKind) :
     val dataCable = CableRenderDescriptor("eln", "sprites/leddata.png", 1f, 0.6f)
 
     init {
-        voltageLevelColor = VoltageLevelColor.Neutral
+        voltageLevelColor = if (kind == LedKind.CONTROLLER) VoltageLevelColor.fromVoltage(LED_VOLTAGE)
+        else VoltageLevelColor.Neutral
         if (kind == LedKind.SCREEN) setPlaceDirection(arrayOf(Direction.XN, Direction.XP, Direction.ZN, Direction.ZP))
         setDefaultIcon(when (kind) {
             LedKind.SCREEN -> "industrialdatalogger"
@@ -53,6 +55,17 @@ internal data class LedWrite(val port: Int, val pixel: Double?, val color: Int) 
         else if (pixel % 1 == 0.0 && pixel.toInt() in frame.indices) frame[pixel.toInt()] = color
         else return false
         return true
+    }
+}
+
+// The controller determines pixel order, but the physical links determine the shape.
+internal fun stripArms(links: LRDUMask, input: LRDU, output: LRDU): List<LRDU> {
+    val sides = LRDU.values().filter { links[it] }
+    return when {
+        sides.isEmpty() -> listOf(LRDU.Left, LRDU.Right)
+        sides.size == 1 -> listOf(sides.first(), sides.first().inverse())
+        sides.size == 2 && links[input] && links[output] -> listOf(input, output)
+        else -> sides
     }
 }
 
@@ -116,8 +129,20 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     internal val panel = if (kind == LedKind.SCREEN) ScreenPanel { needPublish() } else null
     private val supply = NbtElectricalLoad("ledSupply")
     private val load = Resistor(supply, null)
+    private var channelConnected = false
     private var channel = "Default channel"
+        set(value) {
+            if (field != value) channelConnected = false
+            field = value
+        }
     private var color = 0xffffff
+    private val settings = LedSettings()
+    private var strips = 0
+    private var equivalent = 0.0
+    private var plcActive = false
+    private var measuredVoltage = 0.0
+    private var limit = 500.0
+    private var refresh = 0
     private var owner: Any? = null
     private var frame: IntArray? = null
     private var lease = 0
@@ -187,11 +212,14 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         val path = trace(front, LedKind.STRIP).orEmpty()
         val count = path.size * PIXELS
         frame = frame?.copyOfIfNeeded(count)
-        val active = frame?.count { it != 0 } ?: if (color == 0) 0 else count
-        // 120 V, 4 W per fully lit strip.
-        val resistance = 120.0 * 120.0 * PIXELS / (4 * active.coerceAtLeast(1))
+        val maxWatts = ledLimit()
+        settings.validate(maxWatts)
+        val equivalentStrips = equivalentStrips(frame, color, path.size)
+        val power = settings.power(equivalentStrips)
+        val resistance = ledResistance(power)
         val wired = connected(front.inverse())
-        if (wired && active > 0) load.setResistance(resistance) else load.highImpedance()
+        if (wired && power > 0) load.setResistance(resistance) else load.highImpedance()
+        var usingChannel = false
         val voltage = if (wired) supply.voltage else {
             val here = sixNode!!.coordinate
             val source = LampSupplyElement.channelMap[channel]?.mapNotNull {
@@ -200,22 +228,71 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
                 val distance = at.trueDistanceTo(here)
                 if (distance < it.element.range && it.element.getChannelState(it.id)) distance to it.element else null
             }?.minByOrNull { it.first }?.second
-            if (active > 0) source?.addToRp(resistance)
+            usingChannel = source != null
+            if (power > 0) source?.addToRp(resistance)
             source?.powerLoad?.voltage ?: 0.0
         }
-        val colors = if (abs(voltage) >= 90) frame ?: IntArray(count) { color } else null
+        val reading = abs(voltage).takeIf { it.isFinite() } ?: 0.0
+        val refreshBeam = refresh++ % BEAM_PERIOD == 0
+        if (channelConnected != usingChannel || plcActive != (frame != null) ||
+            strips != path.size || limit != maxWatts || equivalent != equivalentStrips ||
+            (refreshBeam && abs(measuredVoltage - reading) >= 0.005)) {
+            channelConnected = usingChannel
+            plcActive = frame != null
+            strips = path.size
+            limit = maxWatts
+            equivalent = equivalentStrips
+            measuredVoltage = reading
+            needPublish()
+        }
+        val colors = if (reading >= LED_MIN_VOLTAGE && power > 0) frame ?: IntArray(count) { color } else null
         path.forEachIndexed { index, segment ->
-            segment.element.show(colors, index * PIXELS, segment.input, segment.output)
+            segment.element.show(colors, index * PIXELS, segment.input, segment.output, settings)
+        }
+        if (refreshBeam && colors != null && settings.beam) project(path, colors)
+    }
+
+    private fun project(path: List<Segment>, colors: IntArray) {
+        val rays = fanOffsets(settings.angle)
+        var start = 0
+        while (start < path.size) {
+            val first = path[start]
+            var end = start + 1
+            // Share a fan across up to four adjacent straight strips, never around a bend.
+            if (first.input.inverse() == first.output) {
+                while (end < path.size && end - start < 4 && path[end].element.side == first.element.side &&
+                    path[end].input == first.input && path[end].output == first.output) end++
+            }
+            var sum = 0
+            var brightest = 0
+            var origin = start
+            for (index in start until end) {
+                var value = 0
+                for (i in 0 until PIXELS) value += intensity(colors[index * PIXELS + i])
+                sum += value
+                if (value > brightest || value == brightest && index == (start + end) / 2) {
+                    brightest = value
+                    origin = index
+                }
+            }
+            val watts = settings.power(sum / (255.0 * PIXELS * (end - start)))
+            val strip = path[origin].element
+            if (watts > 0) strip.coordinate?.let {
+                projectLed(it, strip.side.inverse, strip.side.applyLRDU(first.input.left()), rays,
+                    beamLevel(watts, settings.angle))
+            }
+            start = end
         }
     }
 
-    private fun show(colors: IntArray?, offset: Int, from: LRDU, to: LRDU) {
+    private fun show(colors: IntArray?, offset: Int, from: LRDU, to: LRDU, controller: LedSettings = settings) {
         lease = if (colors == null) 0 else 3
-        var changed = from != input || to != output
+        var changed = from != input || to != output || settings.diffuser != controller.diffuser
+        settings.diffuser = controller.diffuser
         input = from
         output = to
         for (i in pixels.indices) {
-            val rgb = colors?.get(offset + i) ?: 0
+            val rgb = dimPixel(colors?.get(offset + i) ?: 0, controller.brightness)
             if (pixels[i] != rgb) changed = true
             pixels[i] = rgb
         }
@@ -256,10 +333,16 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         if (!hasGui() || player == null || player.worldObj !== at.world() ||
             player.getDistanceSq(at.x + 0.5, at.y + 0.5, at.z + 0.5) > 64) return
         when (stream.readByte()) {
+            SET_WATTS -> settings.watts = stream.readDouble().takeIf { it.isFinite() } ?: return
+            SET_DIMMER -> settings.brightness = stream.readInt()
+            SET_ANGLE -> settings.angle = stream.readInt()
+            SET_DIFFUSER -> settings.diffuser = stream.readInt() != 0
+            SET_BEAM -> settings.beam = stream.readInt() != 0
             SET_COLOR -> color = stream.readInt() and 0xffffff
             SET_CHANNEL -> channel = stream.readUTF().take(CHANNEL_LIMIT)
             else -> return
         }
+        settings.validate(ledLimit())
         needPublish()
     }
 
@@ -269,8 +352,16 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         if (hasGui()) {
             stream.writeInt(color)
             stream.writeUTF(channel)
+            settings.write(stream)
+            stream.writeDouble(ledLimit())
+            stream.writeByte(strips)
+            stream.writeDouble(equivalent)
+            stream.writeDouble(measuredVoltage)
+            stream.writeBoolean(frame != null)
+            stream.writeBoolean(channelConnected)
         }
         if (kind == LedKind.STRIP) {
+            stream.writeBoolean(settings.diffuser)
             stream.writeByte(input.dir)
             stream.writeByte(output.dir)
             pixels.forEach(stream::writeInt)
@@ -283,6 +374,11 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         if (hasGui()) {
             nbt.setInteger("ledColor", color)
             nbt.setString("ledChannel", channel)
+            nbt.setDouble("ledWatts", settings.watts)
+            nbt.setInteger("ledBrightness", settings.brightness)
+            nbt.setInteger("ledAngle", settings.angle)
+            nbt.setBoolean("ledDiffuser", settings.diffuser)
+            nbt.setBoolean("ledBeam", settings.beam)
         }
     }
 
@@ -291,5 +387,13 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         panel?.load(nbt)
         if (nbt.hasKey("ledColor")) color = nbt.getInteger("ledColor") and 0xffffff
         if (nbt.hasKey("ledChannel")) channel = nbt.getString("ledChannel").take(CHANNEL_LIMIT)
+        if (hasGui()) {
+            if (nbt.hasKey("ledWatts")) settings.watts = nbt.getDouble("ledWatts")
+            if (nbt.hasKey("ledBrightness")) settings.brightness = nbt.getInteger("ledBrightness")
+            if (nbt.hasKey("ledAngle")) settings.angle = nbt.getInteger("ledAngle")
+            settings.diffuser = nbt.getBoolean("ledDiffuser")
+            settings.beam = nbt.getBoolean("ledBeam")
+            settings.validate(ledLimit())
+        }
     }
 }

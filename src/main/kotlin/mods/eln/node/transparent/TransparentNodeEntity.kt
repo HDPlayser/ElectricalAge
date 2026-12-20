@@ -3,6 +3,8 @@ package mods.eln.node.transparent
 import cpw.mods.fml.relauncher.Side
 import cpw.mods.fml.relauncher.SideOnly
 import mods.eln.Eln
+import mods.eln.transparentnode.fence.FenceElement
+import mods.eln.transparentnode.fence.syncFenceTop
 import mods.eln.cable.CableRenderDescriptor
 import mods.eln.misc.Coordinate
 import mods.eln.misc.Direction
@@ -142,6 +144,14 @@ open class TransparentNodeEntity : NodeBlockEntity(), ISidedInventory {
     override fun destructor() {
         if (elementRender != null) elementRender!!.destructor()
         super.destructor()
+    }
+
+    override fun updateEntity() {
+        val first = updateEntityFirst
+        super.updateEntity()
+        if (worldObj.isRemote) return
+        val element = ((if (first) node else internalNode) as? TransparentNode)?.element as? FenceElement ?: return
+        if (first || (worldObj.totalWorldTime + xCoord + zCoord) % 10 == 0L) syncFenceTop(element)
     }
 
     override fun clientRefresh(deltaT: Float) {

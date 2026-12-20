@@ -149,6 +149,14 @@ object TransparentNodeRegistration {
         registerFab(70)
         registerRailroad(71)
         registerWireProcessingMachines(72)
+        val fenceId = 73 shl 6
+        Eln.transparentNodeItem.setCreativeTabForGroup(73, Eln.creativeTabPowerDistribution)
+        Eln.transparentNodeItem.addDescriptor(fenceId, mods.eln.transparentnode.fence.FenceDescriptor(
+            TR_NAME(I18N.Type.NONE, "Industrial Fence"), mods.eln.transparentnode.fence.FenceKind.PLAIN))
+        Eln.transparentNodeItem.addDescriptor(fenceId + 1, mods.eln.transparentnode.fence.FenceDescriptor(
+            TR_NAME(I18N.Type.NONE, "Electric Fence"), mods.eln.transparentnode.fence.FenceKind.ELECTRIC))
+        Eln.transparentNodeItem.addDescriptor(fenceId + 2, mods.eln.transparentnode.fence.FenceDescriptor(
+            TR_NAME(I18N.Type.NONE, "Safety Door"), mods.eln.transparentnode.fence.FenceKind.DOOR))
         registerLargeRheostat() // 96, but from the wrong side.
         registerNixieTube() // 117, but from the wrong side.
         registerGridDevices(123)
