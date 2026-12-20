@@ -59,6 +59,29 @@ internal fun TransparentNodeEntity.fenceView(): FenceView? =
 
 internal val horizontal = listOf(Direction.XN, Direction.XP, Direction.ZN, Direction.ZP)
 
+// Eln stores the face looking back at the player. The bracket leans along the placement gaze.
+internal val FenceView.lean get() = front.inverse
+
+internal data class WirePoint(val x: Double, val z: Double) {
+    fun midpoint(other: WirePoint) = WirePoint((x + other.x) / 2, (z + other.z) / 2)
+
+    fun shifted(side: Direction, distance: Double): WirePoint {
+        val d = side.toForge()
+        return WirePoint(x + d.offsetX * distance, z + d.offsetZ * distance)
+    }
+
+    // Clip a free end to the panel edge, including when the bracket leans along the run.
+    fun edge(side: Direction) = if (side.toForge().offsetX == 0)
+        WirePoint(x, 0.0).shifted(side, 8.0) else WirePoint(0.0, z).shifted(side, 8.0)
+}
+
+internal fun FenceView.anchor(offset: Double) = WirePoint(0.0, 0.0).shifted(lean, offset)
+
+internal fun WirePoint.wireEnd(side: Direction, neighbor: FenceView?, offset: Double): WirePoint =
+    if (neighbor?.kind == FenceKind.ELECTRIC)
+        midpoint(neighbor.anchor(offset).shifted(side, 16.0))
+    else edge(side)
+
 // Each axis runs from its negative to its positive end. Only one post draws a shared sign.
 internal fun signOffset(positive: Boolean, neighbor: FenceKind?): Double? = when {
     neighbor == FenceKind.ELECTRIC -> if (positive) 8.0 else null

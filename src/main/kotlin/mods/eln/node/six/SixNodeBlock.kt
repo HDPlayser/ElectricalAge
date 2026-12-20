@@ -1,5 +1,10 @@
 package mods.eln.node.six
 
+import mods.eln.sixnode.plc.LedDescriptor
+import mods.eln.sixnode.plc.LedKind
+import mods.eln.sixnode.plc.LedElement
+import mods.eln.sixnode.plc.tubeShape
+
 import cpw.mods.fml.relauncher.Side
 import cpw.mods.fml.relauncher.SideOnly
 import mods.eln.Eln
@@ -38,7 +43,8 @@ class SixNodeBlock  // public static ArrayList<Integer> repertoriedItemStackId =
     override fun getPickBlock(target: MovingObjectPosition, world: World, x: Int, y: Int, z: Int, player: EntityPlayer): ItemStack {
         val entity = world.getTileEntity(x, y, z) as SixNodeEntity?
         if (entity != null) {
-            val render = entity.elementRenderList[fromIntMinecraftSide(target.sideHit)!!.int]
+            val slot = if (entity.tubeShape() != null) Direction.YP else fromIntMinecraftSide(target.sideHit)!!
+            val render = entity.elementRenderList[slot.int]
             if (render != null) {
                 findClosestMatchingHotbarStack(player, render.sixNodeDescriptor)?.let { return it.copy() }
                 return render.sixNodeDescriptor.newCreativeTabStack()
@@ -233,11 +239,24 @@ class SixNodeBlock  // public static ArrayList<Integer> repertoriedItemStackId =
         super.breakBlock(par1World, x, y, z, par5, par6)
     }
 
+    override fun onBlockActivated(world: World, x: Int, y: Int, z: Int, entityPlayer: EntityPlayer,
+                                  side: Int, vx: Float, vy: Float, vz: Float): Boolean {
+        // Let ItemBlock handle an end click instead of consuming it as a node interaction.
+        val stack = entityPlayer.currentEquippedItem
+        if (stack?.item === Eln.sixNodeItem && fromIntMinecraftSide(side)?.isNotY == true) {
+            val held = Eln.sixNodeItem.getDescriptor(stack) as? LedDescriptor
+            if ((held?.tube == true || held?.kind == LedKind.CONTROLLER) &&
+                getEntity(world, x, y, z)?.tubeShape()?.controller == false) return false
+        }
+        return super.onBlockActivated(world, x, y, z, entityPlayer, side, vx, vy, vz)
+    }
+
     override fun onNeighborBlockChange(world: World, x: Int, y: Int, z: Int, b: Block) {
         val tileEntity = world.getTileEntity(x, y, z) as SixNodeEntity
         val sixNode = tileEntity.node as SixNode? ?: return
         for (direction in Direction.values()) {
             if (sixNode.getSideEnable(direction)) {
+                if ((sixNode.getElement(direction) as? LedElement)?.tubeMounted == true) continue
                 if (!getIfOtherBlockIsSolid(world, x, y, z, direction)) {
                     println("SixNodeBlock.onNeighborBlockChange deleting side=$direction at $x,$y,$z dueTo=${b.javaClass.simpleName}")
                     sixNode.deleteSubBlock(null, direction)
@@ -256,6 +275,7 @@ class SixNodeBlock  // public static ArrayList<Integer> repertoriedItemStackId =
     override fun collisionRayTrace(world: World, x: Int, y: Int, z: Int, start: Vec3, end: Vec3): MovingObjectPosition? {
         if (nodeHasCache(world, x, y, z)) return super.collisionRayTrace(world, x, y, z, start, end)
         val tileEntity = world.getTileEntity(x, y, z) as SixNodeEntity? ?: return null
+        tileEntity.tubeShape()?.let { return it.hit(x, y, z, start, end) }
         if (world.isRemote) {
             booltemp[0] = tileEntity.getSyncronizedSideEnable(Direction.XN)
             booltemp[1] = tileEntity.getSyncronizedSideEnable(Direction.XP)
@@ -492,6 +512,9 @@ class SixNodeBlock  // public static ArrayList<Integer> repertoriedItemStackId =
 
     @SideOnly(Side.CLIENT)
     override fun getSelectedBoundingBoxFromPool(w: World, x: Int, y: Int, z: Int): AxisAlignedBB {
+        (w.getTileEntity(x, y, z) as? SixNodeEntity)?.tubeShape()?.let { shape ->
+            return shape.boxes(x, y, z).reduce { a, b -> a.func_111270_a(b) }
+        }
         if (hasVolume(w, x, y, z)) return super.getSelectedBoundingBoxFromPool(w, x, y, z)
         val col = collisionRayTrace(w, x, y, z, Minecraft.getMinecraft().thePlayer)
         val h = 0.2

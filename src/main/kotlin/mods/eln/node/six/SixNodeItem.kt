@@ -4,6 +4,10 @@ package mods.eln.node.six
 import mods.eln.Eln
 import mods.eln.generic.GenericItemBlockUsingDamage
 import mods.eln.misc.Coordinate
+import mods.eln.misc.Direction
+import mods.eln.sixnode.plc.LedDescriptor
+import mods.eln.sixnode.plc.LedElement
+import mods.eln.sixnode.plc.LedKind
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
 import mods.eln.misc.Utils.addChatMessage
 import mods.eln.sixnode.electricalcable.UtilityCableDescriptor
@@ -98,27 +102,38 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
     override fun placeBlockAt(stack: ItemStack, player: EntityPlayer, world: World, x: Int, y: Int, z: Int, side: Int, hitX: Float, hitY: Float, hitZ: Float, metadata: Int): Boolean {
         if (world.isRemote) return false
         if (!isStackValidToPlace(stack)) return false
-        val direction = fromIntMinecraftSide(side)!!.inverse
+        val clicked = fromIntMinecraftSide(side)!!.inverse
+        val descriptor = getDescriptor(stack) ?: return false
+        val led = descriptor as? LedDescriptor
+        // All suspended fixtures occupy the upper node slot, with the lens facing down.
+        val mountController = if (led?.kind == LedKind.CONTROLLER && clicked.isNotY) {
+            val pos = intArrayOf(x, y, z)
+            clicked.applyTo(pos, 1)
+            val neighbor = world.getTileEntity(pos[0], pos[1], pos[2]) as? SixNodeEntity
+            val end = (neighbor?.node as? SixNode)?.getElement(Direction.YP) as? LedElement
+            end?.kind == LedKind.STRIP && end.tubeMounted
+        } else false
+        val suspended = led?.tube == true || mountController
+        val direction = if (suspended) Direction.YP else clicked
+        val tubeFront = if (suspended) direction.getLRDUGoingTo(clicked) else null
         val blockOld = world.getBlock(x, y, z)
         val block = Block.getBlockFromItem(this) as SixNodeBlock
         if (blockOld === Blocks.air || blockOld.isReplaceable(world, x, y, z)) {
             val coord = Coordinate(x, y, z, world)
-            val descriptor = getDescriptor(stack) ?: return false
-            val front = descriptor.getFrontFromPlace(direction, player)
+            val front = tubeFront ?: descriptor.getFrontFromPlace(direction, player)
             val error = descriptor.checkCanPlace(coord, direction, front)
             if (error != null) {
                 addChatMessage(player, error)
                 return false
             }
-            if (block.getIfOtherBlockIsSolid(world, x, y, z, direction)) {
+            if (suspended || block.getIfOtherBlockIsSolid(world, x, y, z, direction)) {
                 val ghostgroup = descriptor.getGhostGroup(direction, front)
                 if (ghostgroup != null && !ghostgroup.plot(coord, coord, descriptor.ghostGroupUuid)) return false
                 val sixNode = SixNode()
                 sixNode.onBlockPlacedBy(Coordinate(x, y, z, world), direction, player, stack)
-                sixNode.createSubBlock(stack, direction, player)
+                if (!sixNode.createSubBlock(stack, direction, player, tubeFront)) return false
                 world.setBlock(x, y, z, block, metadata, 0x03)
-                block.getIfOtherBlockIsSolid(world, x, y, z, direction)
-                block.onBlockPlacedBy(world, x, y, z, fromIntMinecraftSide(side)!!.inverse, player, metadata)
+                block.onBlockPlacedBy(world, x, y, z, direction, player, metadata)
                 return true
             }
         } else if (blockOld === block) {
@@ -129,6 +144,7 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
                 world.setBlockToAir(x, y, z)
                 return false
             }
+            if (suspended || (sixNode.getElement(Direction.YP) as? LedElement)?.tubeMounted == true) return false
             if (!sixNode.getSideEnable(direction) && block.getIfOtherBlockIsSolid(world, x, y, z, direction)) {
                 sixNode.createSubBlock(stack, direction, player)
                 block.onBlockPlacedBy(world, x, y, z, fromIntMinecraftSide(side)!!.inverse, player, metadata)

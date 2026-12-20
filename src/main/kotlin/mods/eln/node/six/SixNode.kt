@@ -75,7 +75,7 @@ class SixNode : Node() {
         return value
     }
 
-    fun createSubBlock(itemStack: ItemStack, direction: Direction, player: EntityPlayer?): Boolean {
+    fun createSubBlock(itemStack: ItemStack, direction: Direction, player: EntityPlayer?, tubeFront: LRDU? = null): Boolean {
         val descriptor = Eln.sixNodeItem.getDescriptor(itemStack)
         if (sideElementList[direction.int] != null) return false
         try {
@@ -86,7 +86,11 @@ class SixNode : Node() {
             }
             sideElementIdList[direction.int] = 0
             disconnect()
-            sideElementList[direction.int]!!.front = descriptor.getFrontFromPlace(direction, player!!)!!
+            val element = sideElementList[direction.int]!!
+            element.front = tubeFront ?: descriptor.getFrontFromPlace(direction, player!!)!!
+            if (tubeFront != null && element is mods.eln.sixnode.plc.LedElement && element.kind == mods.eln.sixnode.plc.LedKind.CONTROLLER) {
+                element.mountTubeController()
+            }
             sideElementList[direction.int]!!.initialize()
             sideElementIdList[direction.int] = itemStack.itemDamage
             connect()

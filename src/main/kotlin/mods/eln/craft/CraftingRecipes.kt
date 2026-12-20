@@ -2429,6 +2429,7 @@ object CraftingRecipes {
     private fun recipeElectricalGate() {
         addShapelessRecipe(findItemStack("PLC Data Cable"), findItemStack("Signal Cable"), ItemStack(Items.dye, 1, 13))
         addShapelessRecipe(findItemStack("LED Strip"), findItemStack("PLC Data Cable"), findItemStack("120V LED Light Bulb"))
+        addShapelessRecipe(findItemStack("LED Tube"), findItemStack("LED Strip"), ItemStack(Items.iron_ingot), ItemStack(Blocks.glass_pane))
         addShapelessRecipe(findItemStack("Flatscreen"),
             findItemStack("LED Strip"), findItemStack("Signal Processor"), ItemStack(Blocks.glass_pane))
         addShapelessRecipe(findItemStack("LED Controller"), findItemStack("PLC Data Cable"), findItemStack("Signal Processor"))

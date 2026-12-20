@@ -17,6 +17,8 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     SixNodeElementRender(tile, side, descriptor) {
     private val led = descriptor as LedDescriptor
     private val panel = if (led.kind == LedKind.SCREEN) ScreenPanel() else null
+    internal var tubeMounted = led.tube
+        private set
     private var arms = listOf(LRDU.Left, LRDU.Right)
     private val pixels = IntArray(PIXELS)
     private var color = 0xffffff
@@ -44,12 +46,14 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
             voltage = stream.readDouble()
             plcActive = stream.readBoolean()
             channelConnected = stream.readBoolean()
+            tubeMounted = stream.readBoolean()
         }
         if (led.kind == LedKind.STRIP) {
             settings.diffuser = stream.readBoolean()
             val input = LRDU.fromInt(stream.readUnsignedByte())
             val output = LRDU.fromInt(stream.readUnsignedByte())
-            arms = stripArms(connectedSide, input, output)
+            arms = if (led.tube && connectedSide.mask == 0) tubeArms(connectedSide, front ?: LRDU.Left)
+                else stripArms(connectedSide, input, output)
             for (i in pixels.indices) pixels[i] = stream.readInt()
         }
     }
@@ -74,12 +78,18 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         glEnd()
     }
 
-    override fun drawCableAuto() = panel == null
+    override fun drawCableAuto() = panel == null && !tubeMounted
 
     override fun draw() {
         super.draw()
         if (panel != null) {
             FlatscreenRenderer.draw(panel, connectedSide.mask)
+            return
+        }
+        if (tubeMounted) {
+            val controller = led.kind == LedKind.CONTROLLER
+            val axis = front ?: LRDU.Left
+            LedTubeRenderer.draw(if (controller) listOf(axis, axis.inverse()) else arms, pixels, controller, settings.diffuser, connectedSide)
             return
         }
         if (led.kind == LedKind.CONTROLLER) {

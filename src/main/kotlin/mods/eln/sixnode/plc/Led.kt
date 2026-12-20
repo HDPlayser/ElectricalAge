@@ -30,7 +30,7 @@ internal const val PIXELS = 16
 
 enum class LedKind { STRIP, DATA, CONTROLLER, SCREEN }
 
-class LedDescriptor(name: String?, val kind: LedKind) :
+class LedDescriptor(name: String?, val kind: LedKind, val tube: Boolean = false) :
     SixNodeDescriptor(name, LedElement::class.java, LedRender::class.java) {
     val cable = CableRenderDescriptor("eln", "sprites/cable.png", if (kind == LedKind.STRIP) 2f else 1f, 0.6f)
     val dataCable = CableRenderDescriptor("eln", "sprites/leddata.png", 1f, 0.6f)
@@ -126,6 +126,14 @@ internal fun PlcElement.controller(dir: LRDU): LedElement? =
 class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) :
     SixNodeElement(node, side, descriptor) {
     val kind = (descriptor as LedDescriptor).kind
+    internal var tubeMounted = (descriptor as LedDescriptor).tube
+        private set
+
+    internal fun mountTubeController() {
+        require(kind == LedKind.CONTROLLER && side == Direction.YP)
+        tubeMounted = true
+    }
+
     internal val panel = if (kind == LedKind.SCREEN) ScreenPanel { needPublish() } else null
     private val supply = NbtElectricalLoad("ledSupply")
     private val load = Resistor(supply, null)
@@ -359,6 +367,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             stream.writeDouble(measuredVoltage)
             stream.writeBoolean(frame != null)
             stream.writeBoolean(channelConnected)
+            stream.writeBoolean(tubeMounted)
         }
         if (kind == LedKind.STRIP) {
             stream.writeBoolean(settings.diffuser)
@@ -379,6 +388,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             nbt.setInteger("ledAngle", settings.angle)
             nbt.setBoolean("ledDiffuser", settings.diffuser)
             nbt.setBoolean("ledBeam", settings.beam)
+            nbt.setBoolean("ledTubeMount", tubeMounted)
         }
     }
 
@@ -393,6 +403,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             if (nbt.hasKey("ledAngle")) settings.angle = nbt.getInteger("ledAngle")
             settings.diffuser = nbt.getBoolean("ledDiffuser")
             settings.beam = nbt.getBoolean("ledBeam")
+            tubeMounted = side == Direction.YP && nbt.getBoolean("ledTubeMount")
             settings.validate(ledLimit())
         }
     }

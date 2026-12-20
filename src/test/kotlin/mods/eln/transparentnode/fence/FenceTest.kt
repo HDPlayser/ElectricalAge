@@ -1,8 +1,27 @@
 package mods.eln.transparentnode.fence
 
+import mods.eln.misc.Direction
+
 import kotlin.test.*
 
 class FenceTest {
+    @Test fun bracketFollowsPlacementAndWiresMeetAtEveryCorner() {
+        for (look in horizontal) {
+            val post = FenceView(FenceKind.ELECTRIC).apply { front = look.inverse }
+            assertEquals(look, post.lean)
+            for (otherLook in horizontal) {
+                val other = FenceView(FenceKind.ELECTRIC).apply { front = otherLook.inverse }
+                for (side in horizontal) {
+                    val a = post.anchor(4.5).wireEnd(side, other, 4.5)
+                    val b = other.anchor(4.5).wireEnd(side.inverse, post, 4.5)
+                    assertEquals(a, b.shifted(side, 16.0))
+                    val edge = post.anchor(4.5).edge(side)
+                    assertEquals(edge, post.anchor(4.5).edge(side.inverse).shifted(side, 16.0))
+                }
+            }
+        }
+    }
+
     @Test fun warningSignsBelongToSpansRatherThanPosts() {
         // The same rule is applied independently on both axes at corners.
         assertEquals(8.0, signOffset(true, FenceKind.ELECTRIC))

@@ -5,6 +5,7 @@ import mods.eln.misc.LRDU
 import mods.eln.misc.LRDUMask
 import mods.eln.node.six.SixNode
 import net.minecraft.nbt.NBTTagCompound
+import net.minecraft.util.Vec3
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import net.minecraft.item.ItemStack
@@ -12,6 +13,44 @@ import net.minecraftforge.client.IItemRenderer.ItemRenderType
 import kotlin.test.*
 
 class LedTest {
+    @Test fun suspendedTubeUsesTheStripProtocolAndKeepsItsControllerMount() {
+        val tube = LedElement(SixNode(), Direction.YP, LedDescriptor("tube", LedKind.STRIP, tube = true))
+        val strip = LedElement(SixNode(), Direction.YP, LedDescriptor("strip", LedKind.STRIP))
+        assertTrue(tube.tubeMounted)
+        assertFalse(strip.tubeMounted)
+        for (dir in LRDU.values()) assertEquals(strip.getConnectionMask(dir), tube.getConnectionMask(dir))
+        val descriptor = LedDescriptor("controller", LedKind.CONTROLLER)
+        val controller = LedElement(SixNode(), Direction.YP, descriptor)
+        assertFalse(controller.tubeMounted)
+        controller.mountTubeController()
+        controller.front = LRDU.Right
+        val data = NBTTagCompound()
+        controller.writeToNBT(data)
+        val restored = LedElement(SixNode(), Direction.YP, descriptor)
+        restored.readFromNBT(data)
+        assertTrue(restored.tubeMounted)
+        assertEquals(LRDU.Right, restored.front)
+        assertEquals(tube.getConnectionMask(LRDU.Left), restored.getConnectionMask(restored.front))
+    }
+
+    @Test fun suspendedTubeHasNarrowPickBoxAndClickableEnds() {
+        val arms = tubeArms(LRDUMask(0), LRDU.Up)
+        val tube = TubeShape(false, arms)
+        for (controller in listOf(false, true)) {
+            for (box in TubeShape(controller, arms).boxes(0, 5, 0)) {
+                assertEquals(6.0, box.maxY)
+                assertEquals(5.75, box.minY)
+            }
+        }
+        val start = Vec3.createVectorHelper(2.0, 0.875, 0.5)
+        val end = Vec3.createVectorHelper(-1.0, 0.875, 0.5)
+        val hit = assertNotNull(tube.hit(0, 0, 0, start, end))
+        assertEquals(Direction.XP.toSideValue(), hit.sideHit)
+        assertEquals(1.0, hit.hitVec.xCoord)
+        assertNull(tube.hit(0, 0, 0, Vec3.createVectorHelper(2.0, 0.5, 0.5), Vec3.createVectorHelper(-1.0, 0.5, 0.5)))
+        assertEquals(Direction.YP.toSideValue(), TubeShape(true, arms).hit(0, 0, 0, start, end)?.sideHit)
+    }
+
     @Test fun controllerUses240VoltSupply() {
         val watts = LedSettings(watts = 50.0, brightness = 80).power(24.0)
         assertEquals(4.0, watts / LED_VOLTAGE)
@@ -126,6 +165,7 @@ class LedTest {
             assertEquals(0.0, it.readDouble())
             assertFalse(it.readBoolean())
             assertFalse(it.readBoolean()) // no active lamp supply channel
+            assertFalse(it.readBoolean()) // ordinary wall-mounted controller
             assertEquals(0, it.available())
         }
     }

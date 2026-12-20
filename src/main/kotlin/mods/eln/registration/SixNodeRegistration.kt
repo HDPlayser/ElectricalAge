@@ -1940,6 +1940,8 @@ object SixNodeRegistration {
                 I18N.TR_NAME(I18N.Type.NONE, "PLC Data Cable"), mods.eln.sixnode.plc.LedKind.DATA))
             Eln.sixNodeItem.addDescriptor(9 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
                 I18N.TR_NAME(I18N.Type.NONE, "LED Controller"), mods.eln.sixnode.plc.LedKind.CONTROLLER))
+            Eln.sixNodeItem.addDescriptor(10 + (id shl 6), mods.eln.sixnode.plc.LedDescriptor(
+                I18N.TR_NAME(I18N.Type.NONE, "LED Tube"), mods.eln.sixnode.plc.LedKind.STRIP, tube = true))
             val desc = mods.eln.sixnode.plc.PlcDescriptor(name, Eln.obj.getObj("PLC"))
             Eln.sixNodeItem.addDescriptor(subId + (id shl 6), desc)
         }

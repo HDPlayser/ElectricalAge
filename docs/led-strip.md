@@ -2,6 +2,12 @@
 
 Jeder Streifen hat 16 einzeln steuerbare RGB-Pixel. Verlege die Streifen wie Kabel auf Boden, Wand oder Decke. Die Reihe darf um Ecken führen. Pro Controller sind bis zu 64 Streifen mit zusammen 1024 Pixeln möglich.
 
+## Schwebende LED-Röhren
+
+Setze die erste **LED Tube** an einen Block auf der gewünschten Höhe. Den Hilfsblock kannst du anschließend entfernen. Klicke mit einer weiteren Röhre auf die Stirnseite, um die Reihe waagerecht zu verlängern. Das Gehäuse ist vier Pixel breit und vier Pixel hoch. Die Leuchtfläche zeigt nach unten.
+
+Setze den normalen **LED Controller** direkt an das Ende der Reihe. Er richtet sich zur Röhre aus und erscheint als graues Endstück. Wähle im Controller den Versorgungskanal und aktiviere für eine durchgehende Leuchtfläche den Diffusor. Fernbeleuchtung, Abstrahlwinkel, Leistung und PLC-Pixel funktionieren wie beim Streifen.
+
 ## Anschlüsse
 
 | Markierung am Controller | Anschluss |
@@ -20,11 +26,12 @@ Ohne PLC genügt ein Rechtsklick mit leerer Hand auf den Controller. Die drei Fa
 
 ## Herstellung
 
-Alle drei Rezepte sind formlos.
+Alle vier Rezepte sind formlos.
 
 - **PLC Data Cable** aus einem Signalkabel und einem magentafarbenen Farbstoff
 - **LED Controller** aus einem PLC Data Cable und einem Signalprozessor
 - **LED Strip** aus einem PLC Data Cable und einer 120-V-LED-Lampe
+- **LED Tube** aus einem LED Strip, einem Eisenbarren und einer Glasscheibe
 
 ## Programmieren
 

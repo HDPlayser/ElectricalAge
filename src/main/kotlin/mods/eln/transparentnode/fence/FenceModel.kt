@@ -5,6 +5,10 @@ import mods.eln.node.transparent.TransparentNodeEntity
 import mods.eln.sixnode.plc.PlcMonitor
 import net.minecraft.client.renderer.OpenGlHelper
 import org.lwjgl.opengl.GL11.*
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 private const val DARK = 0x222930
 private const val YELLOW = 0xFFCE19
@@ -143,20 +147,42 @@ private fun door(view: FenceView, metal: Int, angle: Float) {
 
 private fun FenceView.metalColor() = PlcMonitor.colors.getOrNull(paint) ?: 0x939CA4
 
-private fun wires(x: Double, width: Double, h: Double, metal: Int, post: Boolean) {
+private const val LEAN_ANGLE = 32f
+private val insulators = doubleArrayOf(2.5, 6.0)
+private val tilt = Math.toRadians(LEAN_ANGLE.toDouble())
+private val wireOffsets = insulators.map { it * sin(tilt) + 1.42 * cos(tilt) }
+private val wireHeights = insulators.map { it * cos(tilt) - 1.42 * sin(tilt) - .5 }
+
+private fun wire(a: WirePoint, b: WirePoint, y: Double) {
+    val dx = b.x - a.x
+    val dz = b.z - a.z
     glPushMatrix()
-    glTranslated(0.0,h-.5,0.0)
-    glRotatef(32f,1f,0f,0f)
-    if (post) box(0.0,3.4,0.0,1.4,6.9,1.4,metal)
-    for (y in listOf(2.5,6.0)) {
-        if (post) box(0.0,y,.84,1.0,.92,1.0,DARK)
-        box(x,y,1.42,width,.23,.23,0xC8D1D8)
-    }
+    glTranslated((a.x + b.x) / 2, y, (a.z + b.z) / 2)
+    glRotated(Math.toDegrees(atan2(-dz, dx)), 0.0, 1.0, 0.0)
+    box(0.0, 0.0, 0.0, hypot(dx, dz) + .04, .23, .23, 0xC8D1D8)
     glPopMatrix()
 }
 
+private fun fenceTop(tile: TransparentNodeEntity?, view: FenceView, sides: List<Direction>, h: Double, metal: Int) {
+    // A corner has one physical bracket. Both runs terminate at the same pair of insulators.
+    glPushMatrix()
+    orient(view.lean)
+    glTranslated(0.0,h-.5,0.0)
+    glRotatef(LEAN_ANGLE,1f,0f,0f)
+    box(0.0,3.4,0.0,1.4,6.9,1.4,metal)
+    for (y in insulators) box(0.0,y,.84,1.0,.92,1.0,DARK)
+    glPopMatrix()
+    for (side in sides) {
+        val neighbor = tile?.adjoiningFence(side)
+        for (i in wireOffsets.indices) {
+            val start = view.anchor(wireOffsets[i])
+            wire(start, start.wireEnd(side, neighbor, wireOffsets[i]), h + wireHeights[i])
+        }
+    }
+}
+
 private fun header(tile: TransparentNodeEntity, view: FenceView) {
-    // Use the same world axis as the fence so the angled wires meet even on reversed doors.
+    // The fixed header follows its neighbors independently of the door hinge.
     val axis = if (view.front == Direction.XN || view.front == Direction.XP) Direction.XP else Direction.ZP
     val left = tile.adjoiningFence(axis.left())
     val right = tile.adjoiningFence(axis.right())
@@ -173,9 +199,17 @@ private fun header(tile: TransparentNodeEntity, view: FenceView) {
         mesh(x,8.0,h,metal)
         box(sign*7.2,h/2,0.0,1.6,h,1.6,metal)
         box(x,.2,0.0,8.0,.4,.45,metal)
-        if (electric) wires(x,8.0,h,metal,false)
     }
     glPopMatrix()
+    val a = left ?: right ?: return
+    val b = right ?: a
+    for (i in wireOffsets.indices) {
+        val start = a.anchor(wireOffsets[i]).edge(axis.left())
+        val end = b.anchor(wireOffsets[i]).edge(axis.right())
+        val middle = start.midpoint(end)
+        if (a.kind == FenceKind.ELECTRIC) wire(start, middle, 42.0 + wireHeights[i])
+        if (b.kind == FenceKind.ELECTRIC) wire(middle, end, 42.0 + wireHeights[i])
+    }
 }
 
 internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) {
@@ -202,6 +236,7 @@ internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Flo
         box(0.0,h/2,0.0,1.6,h,1.6,metal)
         box(0.0,.5,0.0,2.0,1.0,2.0,DARK)
         val sides = arms(tile,view)
+        if (electric) fenceTop(tile, view, sides, h, metal)
         for (axis in listOf(Direction.ZP, Direction.XP)) {
             val left = axis.left() in sides
             val right = axis.right() in sides
@@ -212,7 +247,6 @@ internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Flo
             val x = if (left && right) 0.0 else if (left) -4.0 else 4.0
             mesh(x,width,h,metal)
             if (electric) {
-                wires(x,width,h,metal,true)
                 if (left) signOffset(false, tile?.adjoiningFence(axis.left())?.kind)?.let {
                     warningSign(it, view.railLive)
                 }
