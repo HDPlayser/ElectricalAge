@@ -13,15 +13,28 @@ import net.minecraft.tileentity.TileEntity
 import net.minecraft.util.AxisAlignedBB
 import kotlin.math.*
 
+internal data class ShadeOutput(val position: Double? = null, val angle: Double? = null, val combined: Boolean = false)
+
 internal class ShadeSender {
-    private var last = emptyMap<Pair<String, Boolean>, Double>()
-    fun update(outputs: Map<Pair<String, Boolean>, Double>, send: (String, Boolean, Double) -> Unit) {
-        for ((key, value) in outputs) if (last[key] != value) send(key.first, key.second, value)
+    private var last = emptyMap<String, ShadeOutput>()
+    fun update(outputs: Map<String, ShadeOutput>, send: (String, ShadeOutput) -> Unit) {
+        for ((name, value) in outputs) {
+            val old = last[name]
+            if (value == old) continue
+            if (value.combined) send(name, value)
+            else {
+                if (value.position != null && value.position != old?.position) send(name, ShadeOutput(position = value.position))
+                if (value.angle != null && value.angle != old?.angle) send(name, ShadeOutput(angle = value.angle))
+            }
+        }
         last = outputs
     }
-    fun transmit(at: Coordinate, outputs: Map<Pair<String, Boolean>, Double>) {
-        if (outputs != last) ShadeRadio.controllers[this] = at to outputs.keys.map { it.first }.toSet()
-        update(outputs) { channel, angle, value -> ShadeRadio.send(at, channel, angle, value) }
+    fun transmit(at: Coordinate, outputs: Map<String, ShadeOutput>) {
+        if (outputs != last) ShadeRadio.controllers[this] = at to outputs.keys.toSet()
+        update(outputs) { channel, output ->
+            ShadeRadio.send(at, channel, output.position == null, output.position ?: output.angle,
+                finalAngle = output.angle.takeIf { output.combined })
+        }
     }
     fun clear() {
         ShadeRadio.controllers.remove(this)
@@ -46,7 +59,8 @@ internal object ShadeRadio {
     }
 
     // Null value stops travel. Relative commands tilt the slats without changing travel.
-    fun send(at: Coordinate, channel: String, tilt: Boolean, value: Double?, relative: Boolean = false) {
+    fun send(at: Coordinate, channel: String, tilt: Boolean, value: Double?, relative: Boolean = false,
+             finalAngle: Double? = null) {
         if (channel.isBlank()) return
         val range = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32)
         for (tile in loaded) {
@@ -54,7 +68,7 @@ internal object ShadeRadio {
             val pos = Coordinate(tile)
             if (pos.dimension != at.dimension || pos.trueDistanceTo(at) > range) continue
             if (relative && tile.kind == 1) tile.command(false, if (value!! > 0) 0.0 else 100.0, false)
-            else tile.command(tilt, if (relative) value?.unaryMinus() else value, relative)
+            else tile.command(tilt, if (relative) value?.unaryMinus() else value, relative, finalAngle)
         }
     }
 }
@@ -108,9 +122,10 @@ class ShadeTile : TileEntity() {
     var last = true
     private var target = 0.0
     private var tilt = 0.0
+    private var finalTilt: Double? = null
     private var active = false
     private var moving = false
-    private var needsRoofSync = true
+    private var needsCollisionSync = true
     var running = false
         private set
     private var powered = false
@@ -168,6 +183,15 @@ class ShadeTile : TileEntity() {
         return generateSequence(head) { it.neighbor(1) }.toList()
     }
 
+    fun flipWallSide() {
+        val direction = getBlockMetadata() xor 2
+        for (part in row()) {
+            worldObj.setBlockMetadataWithNotify(part.xCoord, part.yCoord, part.zCoord, direction, 3)
+            part.collision(part.drop, part.drop, direction)
+            part.changed()
+        }
+    }
+
     fun insert(type: Int) {
         kind = type
         // Extending the row at its leading end must preserve the configured channels.
@@ -177,19 +201,37 @@ class ShadeTile : TileEntity() {
             supply = existing.supply
             target = existing.target
             tilt = existing.tilt
+            finalTilt = existing.finalTilt
         }
         changed()
     }
 
-    fun command(rotate: Boolean, value: Double?, relative: Boolean) {
+    fun command(rotate: Boolean, value: Double?, relative: Boolean, finalAngle: Double? = null) {
         if (rotate) {
             if (kind != 2 || value == null) return
+            finalTilt = null
             tilt = slatAngle(if (relative) tilt + value else value)
         } else {
+            finalTilt = if (kind == 2 && value != null) finalAngle?.let(::slatAngle) else null
             target = value ?: drop * 100 / (height + HOUSING_BOTTOM)
             if (value == null) tilt = angle
         }
         markDirty()
+    }
+
+    internal fun obstacles(): List<ShadeObstacle> {
+        val dir = getBlockMetadata()
+        val mount = ShadeMount.fromMeta(dir)
+        if (kind == 0 || height >= (if (mount.horizontal) ROOF_REACH else yCoord)) return emptyList()
+        return row().mapNotNull { part ->
+            val x = part.xCoord + mount.dx * (height + 1)
+            val y = part.yCoord + mount.dy * (height + 1)
+            val z = part.zCoord + mount.dz * (height + 1)
+            if (!worldObj.blockExists(x, y, z)) return@mapNotNull null
+            val block = worldObj.getBlock(x, y, z)
+            if (worldObj.shadePassage(x, y, z, block, dir)) null
+            else ShadeObstacle(x, y, z, net.minecraft.block.Block.getIdFromBlock(block))
+        }
     }
 
     private fun clearance(): Int? {
@@ -203,11 +245,10 @@ class ShadeTile : TileEntity() {
             val z = zCoord + mount.dz * (count + 1)
             if (mount.horizontal && !worldObj.blockExists(x, y, z)) return null
             val block = worldObj.getBlock(x, y, z)
-            if (block !== net.minecraft.init.Blocks.air) {
-                if (mount.horizontal) {
-                    if (!Shades.isRoof(block) || (worldObj.getBlockMetadata(x, y, z) and 3) != (orientation and 3)) break
-                } else if (!Shades.isCurtain(block)) break
-            }
+            if (!worldObj.shadePassage(x, y, z, block, orientation)) break
+            // Restore collision when a cable is removed or a temporary light expires.
+            if (block === net.minecraft.init.Blocks.air && count + HOUSING_BOTTOM < drop - 1e-8)
+                needsCollisionSync = true
             count++
         }
         return count
@@ -216,7 +257,7 @@ class ShadeTile : TileEntity() {
     private fun collision(old: Double, next: Double, orientation: Int = getBlockMetadata(), rotation: Double = angle) {
         val mount = ShadeMount.fromMeta(orientation)
         val cell = when {
-            !mount.horizontal -> Shades.curtain
+            !mount.horizontal -> if (orientation and 2 == 0) Shades.curtain else Shades.closedCurtain
             blocksRain(kind, rotation) -> Shades.roof
             else -> Shades.openRoof
         }
@@ -247,6 +288,7 @@ class ShadeTile : TileEntity() {
         angle = 0.0
         target = 0.0
         tilt = 0.0
+        finalTilt = null
         moving = false
         running = false
         changed()
@@ -279,7 +321,10 @@ class ShadeTile : TileEntity() {
             }
         }
         val goal = (limit + HOUSING_BOTTOM) * target / 100.0
-        if (kind == 2) tilt = travelTilt(drop, goal, tilt)
+        if (kind == 2) {
+            tilt = travelTilt(drop, goal, finalTilt ?: tilt)
+            if (abs(drop - goal) <= 1e-8) finalTilt = null
+        }
         moving = abs(drop - goal) > 1e-8 || angle != tilt
         val drive = moving && powered
         val next = min(limit + HOUSING_BOTTOM, if (drive && angle == tilt) approach(drop, goal, 0.05) else drop)
@@ -287,11 +332,11 @@ class ShadeTile : TileEntity() {
         for ((i, part) in row.withIndex()) {
             val left = i == 0
             val right = i == row.lastIndex
-            if (!part.needsRoofSync && part.running == (left && drive) && part.height == limit && part.drop == next && part.angle == rotation &&
+            if (!part.needsCollisionSync && part.running == (left && drive) && part.height == limit && part.drop == next && part.angle == rotation &&
                 part.first == left && part.last == right && part.channel == channel &&
-                part.supply == supply && part.target == target && part.tilt == tilt) continue
+                part.supply == supply && part.target == target && part.tilt == tilt && part.finalTilt == finalTilt) continue
             part.collision(part.drop, next, rotation = rotation)
-            part.needsRoofSync = false
+            part.needsCollisionSync = false
             part.running = left && drive
             part.height = limit
             part.first = left
@@ -300,6 +345,7 @@ class ShadeTile : TileEntity() {
             part.angle = rotation
             part.target = target
             part.tilt = tilt
+            part.finalTilt = finalTilt
             part.channel = channel
             part.supply = supply
             part.changed()
@@ -318,6 +364,7 @@ class ShadeTile : TileEntity() {
         n.setDouble("angle", angle)
         n.setDouble("target", target)
         n.setDouble("tilt", tilt)
+        finalTilt?.let { n.setDouble("finalTilt", it) } ?: n.removeTag("finalTilt")
         n.setBoolean("first", first)
         n.setBoolean("last", last)
     }
@@ -341,6 +388,7 @@ class ShadeTile : TileEntity() {
         angle = slatAngle(n.getDouble("angle"))
         target = n.getDouble("target")
         tilt = slatAngle(n.getDouble("tilt"))
+        finalTilt = if (n.hasKey("finalTilt")) slatAngle(n.getDouble("finalTilt")) else null
         first = n.getBoolean("first")
         last = n.getBoolean("last")
     }

@@ -10,6 +10,8 @@ import mods.eln.misc.Utils.println
 import mods.eln.misc.Utils.isCreative
 import mods.eln.node.Node
 import mods.eln.node.NodeConnectionEndpoint
+import mods.eln.node.NodeConnection
+import mods.eln.node.six.SixNodeElement
 import mods.eln.sim.ElectricalLoad
 import mods.eln.sim.ThermalLoad
 import mods.eln.transparentnode.floodlight.FloodlightDescriptor
@@ -77,23 +79,39 @@ class TransparentNode : Node() {
     }
 
     override fun getElectricalLoad(side: Direction, lrdu: LRDU, mask: Int): ElectricalLoad? {
+        element!!.floorElement(side, lrdu)?.let { return it.getElectricalLoad(floorPort(side), mask) }
         return element!!.getElectricalLoad(side, lrdu)
     }
 
     override fun getElectricalLoad(side: Direction, lrdu: LRDU, mask: Int, remoteEndpoint: NodeConnectionEndpoint): ElectricalLoad? {
+        element!!.floorElement(side, lrdu)?.let {
+            return it.getElectricalLoad(floorPort(side), mask, remoteEndpoint)
+        }
         return element!!.getElectricalLoad(side, lrdu, remoteEndpoint)
     }
 
     override fun getThermalLoad(side: Direction, lrdu: LRDU, mask: Int): ThermalLoad? {
+        element!!.floorElement(side, lrdu)?.let { return it.getThermalLoad(floorPort(side), mask) }
         return element!!.getThermalLoad(side, lrdu)
     }
 
     override fun getSideConnectionMask(side: Direction, lrdu: LRDU): Int {
+        element!!.floorElement(side, lrdu)?.let { return it.getConnectionMask(floorPort(side)) }
         return element!!.getConnectionMask(side, lrdu)
     }
 
     override fun getConnectionEndpoint(side: Direction, lrdu: LRDU): NodeConnectionEndpoint {
+        element?.floorElement(side, lrdu)?.let {
+            return NodeConnectionEndpoint(this, side, lrdu, it, Direction.YN, floorPort(side))
+        }
         return NodeConnectionEndpoint(this, side, lrdu, element, side, lrdu)
+    }
+
+    private fun floorPort(side: Direction) = Direction.YN.getLRDUGoingTo(side)!!
+
+    override fun newConnectionAt(connection: NodeConnection?, isA: Boolean) {
+        val cable = connection?.endpoint(isA)?.element as? SixNodeElement ?: return
+        cable.newConnectionAt(connection, isA)
     }
 
     override fun multiMeterString(side: Direction): String {

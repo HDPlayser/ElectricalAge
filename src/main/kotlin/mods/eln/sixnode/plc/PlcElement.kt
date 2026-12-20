@@ -96,6 +96,8 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private val pins = Array(CHANNELS) { NbtElectricalGateInputOutput("plcIn$it") }
     private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
     private var source = ""
+    private var draft: String? = null
+    private var syntaxLine = 0
     private val shadeSender = mods.eln.shade.ShadeSender()
     private var radio: PlcRadio? = null
     private var runtime: PlcRuntime? = null
@@ -128,12 +130,8 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
 
     private fun scan() {
         pendingSource.getAndSet(null)?.let {
-            try {
-                install(it)
-                needPublish()
-            } catch (_: PlcError) {
-                // Invalid packets never replace the running program.
-            }
+            saveProgram(it)
+            needPublish()
         }
         val controllers = arrayOf(front.right(), front.inverse(), front.left(), front).map { controller(it) }
         val monitors = mutableMapOf<Int, ScreenSize>()
@@ -241,6 +239,17 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         super.destroy(entityPlayer)
     }
 
+    internal fun saveProgram(text: String) {
+        try {
+            install(text)
+            draft = null
+            syntaxLine = 0
+        } catch (e: PlcError) {
+            draft = text
+            syntaxLine = e.line
+        }
+    }
+
     private fun install(text: String) {
         val compiled = if (text.isBlank()) null else PlcRuntime(PlcProgram(text))
         drivers.forEach { it.setHighImpedance(true) }
@@ -262,24 +271,23 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
 
     override fun networkSerialize(stream: DataOutputStream) {
         super.networkSerialize(stream)
-        stream.writeUTF(source)
+        stream.writeUTF(draft ?: source)
         stream.writeBoolean(fault)
+        stream.writeInt(syntaxLine)
     }
 
     override fun writeToNBT(nbt: NBTTagCompound) {
         super.writeToNBT(nbt)
         nbt.setString("plcSource", source)
+        val edit = pendingSource.get() ?: draft
+        if (edit != null) nbt.setString("plcDraft", edit) else nbt.removeTag("plcDraft")
     }
 
     override fun readFromNBT(nbt: NBTTagCompound) {
         super.readFromNBT(nbt)
         val saved = nbt.getString("plcSource").take(SOURCE_LIMIT)
-        try {
-            install(saved)
-        } catch (_: PlcError) {
-            install("")
-            source = saved
-            fault = true
-        }
+        install("")
+        saveProgram(saved)
+        if (nbt.hasKey("plcDraft")) saveProgram(nbt.getString("plcDraft").take(SOURCE_LIMIT))
     }
 }

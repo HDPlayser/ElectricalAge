@@ -9,13 +9,13 @@ import net.minecraft.client.gui.inventory.GuiContainer
 import net.minecraft.entity.player.EntityPlayer
 import org.lwjgl.input.Keyboard
 import org.lwjgl.input.Mouse
-import kotlin.math.roundToInt
 import java.io.DataInputStream
 
 class PlcRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescriptor) :
     ElectricalMathRender(tile, side, descriptor) {
     var source = ""
     var fault = false
+    var syntaxLine = 0
     @Volatile var logLines = emptyList<String>()
         private set
 
@@ -26,6 +26,7 @@ class PlcRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     override fun readProcessorState(stream: DataInputStream) {
         source = stream.readUTF()
         fault = stream.readBoolean()
+        syntaxLine = stream.readInt()
     }
 
     override fun newGuiDraw(side: Direction, player: EntityPlayer) = PlcGui(this)
@@ -33,10 +34,16 @@ class PlcRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
 
 class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     private val editorWidth get() = width - PlcMonitor.panelWidth(width)
-    private var code = render.source
-    private var cursor = code.length
-    private var selected = false
-    private var error = 0
+    private val buffer = PlcTextBuffer(render.source)
+    private val code get() = buffer.text
+    private val cursor get() = buffer.cursor
+    private val selected get() = buffer.selected
+    private var overflow = false
+    private val error get() = if (code == render.source) render.syntaxLine else 0
+    private var lastClick = -1L
+    private var lastPosition = -1
+    private var dragging = false
+    private var dragTime = 0L
     private val viewport = PlcViewport()
     private val firstLine get() = viewport.first
     private val rows get() = ((height - 50) / 11).coerceAtLeast(1)
@@ -51,8 +58,8 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         choice = 0
         completion = PlcCompletion(code, cursor, force).takeIf { it.choices.isNotEmpty() }
     }
-    private val row get() = code.take(cursor).count { it == '\n' }
-    private val column get() = code.take(cursor).substringAfterLast('\n').length
+    private val row get() = buffer.row
+    private val column get() = buffer.column
 
     override fun initGui() {
         super.initGui()
@@ -70,7 +77,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         drawDefaultBackground()
         drawRect(6, 6, width - 6, height - 6, 0xF0111924.toInt())
         val font = fontRendererObj
-        val header = if (editorWidth >= 260) tr("PLC editor  |  Ctrl+S to apply  |  Esc to close") else tr("PLC  |  Ctrl+S to apply")
+        val header = if (editorWidth >= 260) tr("PLC editor  |  Ctrl+S to save  |  Esc to close") else tr("PLC  |  Ctrl+S to save")
         font.drawString(font.trimStringToWidth(header, editorWidth - 18), 12, 12, 0x8EE7FF)
         val lines = code.split('\n')
         viewport.update(row, lines.size, rows)
@@ -80,11 +87,22 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         }
         offset = offset.coerceAtMost(column)
         while (font.getStringWidth(lines[row].substring(offset, column)) > editorWidth - 56 && offset < column) offset++
+        var lineStart = lines.take(firstLine).sumOf { it.length + 1 }
         for (i in firstLine until minOf(firstLine + rows, lines.size)) {
             val top = 28 + (i - firstLine) * 11
-            if (selected || i == row) drawRect(10, top - 1, editorWidth - 10, top + 9, if (selected) 0xFF23527A.toInt() else 0xFF203344.toInt())
+            if (i == row) drawRect(10, top - 1, editorWidth - 10, top + 9, 0xFF203344.toInt())
             font.drawString((i + 1).toString(), 12, top, if (i + 1 == error) 0xFF7777 else 0x7794AA)
             val visible = font.trimStringToWidth(lines[i].drop(offset), editorWidth - 54)
+            val base = lineStart + minOf(offset, lines[i].length)
+            val from = (buffer.start - base).coerceIn(0, visible.length)
+            val to = (buffer.end - base).coerceIn(0, visible.length)
+            val newline = buffer.start <= lineStart + lines[i].length && buffer.end > lineStart + lines[i].length
+            if (from < to || newline) {
+                val x0 = 40 + font.getStringWidth(visible.take(from))
+                val x1 = 40 + font.getStringWidth(visible.take(to)) + if (newline) 3 else 0
+                drawRect(x0, top - 1, x1, top + 9, 0xFF285782.toInt())
+            }
+            lineStart += lines[i].length + 1
             var start = 0
             var left = 40
             while (start < visible.length) {
@@ -96,7 +114,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 left += font.getStringWidth(part)
                 start = end
             }
-            if (i == row && !selected) {
+            if (i == row) {
                 val cx = 40 + font.getStringWidth(lines[i].substring(offset, column))
                 drawRect(cx, top - 1, cx + 1, top + 9, -1)
             }
@@ -119,14 +137,14 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         }
         val status = when {
             completion != null -> tr("Tab to insert  |  Esc to dismiss")
-            error < 0 -> tr("Program too long (4096 characters).")
-            error > 0 -> tr("Syntax error on line %1$", error)
+            overflow -> tr("Program too long (4096 characters).")
+            error > 0 -> tr("Draft saved. Syntax error on line %1$.", error)
             code != render.source -> tr("Unsaved changes")
             render.fault -> tr("PLC stopped (arithmetic error or overload).")
             code.isBlank() -> tr("Ctrl+Space for suggestions")
             else -> tr("Running")
         }
-        font.drawString(font.trimStringToWidth(status, editorWidth - 16), 12, height - 20, if (error != 0 || render.fault) 0xFF8877 else 0x85DBAC)
+        font.drawString(font.trimStringToWidth(status, editorWidth - 16), 12, height - 20, if (overflow || error != 0 || render.fault) 0xFF8877 else 0x85DBAC)
         drawMonitor(x, y)
     }
 
@@ -141,7 +159,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
         drawRect(left, 8, width - 8, height - 8, 0xFF182634.toInt())
         font.drawString(tr("Inputs"), left + 5, 13, inputColor)
         font.drawString(tr("Outputs"), left + 53, 13, outputColor)
-        font.drawString("V", width - 21, 13, 0xE2F0FF)
+        var tooltip: String? = null
         for (port in 0..3) {
             font.drawString(('A' + port).toString(), cells + port * 28 + 7, 27, 0xE2F0FF)
         }
@@ -170,10 +188,10 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 }
                 val reading = values[port * 16 + color]
                 val ink = if (reading < 0) outputColor else inputColor
-                font.drawString(PlcMonitor.volts(reading), x, y, ink)
+                font.drawString(PlcMonitor.normalized(reading), x, y, ink)
                 if (hover && mouseX in x until x + 28 && reading != Int.MIN_VALUE) {
-                    val percent = (PlcMonitor.level(reading) * 1000).roundToInt()
-                    detail = "${'A' + port}.$name  ${percent / 10}.${percent % 10}%"
+                    tooltip = PlcMonitor.percent(reading)
+                    detail = "${'A' + port}.$name"
                 }
             }
         }
@@ -195,6 +213,7 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
                 drawHoveringText(font.listFormattedStringToWidth(line, width / 2 - 20), mouseX, mouseY, font)
             }
         }
+        tooltip?.let { drawHoveringText(listOf(it), mouseX, mouseY, font) }
     }
 
     override fun handleMouseInput() {
@@ -211,93 +230,125 @@ class PlcGui(private val render: PlcRender) : GuiContainer(PlcContainer(null)) {
     }
 
     private fun insert(s: String) {
-        if (s.length + (if (selected) 0 else code.length) > SOURCE_LIMIT) {
-            error = -1
-            return
-        }
-        if (selected) { code = ""; cursor = 0 }
-        code = code.replaceRange(cursor, cursor, s)
-        cursor += s.length
-        selected = false
+        overflow = !buffer.insert(s)
+    }
+
+    private fun positionAt(x: Int, y: Int): Int {
+        val lines = code.split('\n')
+        val line = minOf(lines.lastIndex, firstLine + ((y - 28) / 11).coerceIn(0, rows - 1))
+        val start = minOf(offset, lines[line].length)
+        val part = lines[line].drop(start)
+        val before = fontRendererObj.trimStringToWidth(part, (x - 40).coerceAtLeast(0))
+        val next = part.getOrNull(before.length)
+        val roundUp = next != null && x - 40 - fontRendererObj.getStringWidth(before) >= fontRendererObj.getCharWidth(next) / 2
+        return lines.take(line).sumOf { it.length + 1 } + start + before.length + if (roundUp) 1 else 0
     }
 
     override fun mouseClicked(x: Int, y: Int, button: Int) {
         completion = null
+        dragging = false
         if (x >= editorWidth || button != 0 || y < 28 || y >= height - 21) return
-        val lines = code.split('\n')
-        val line = minOf(lines.lastIndex, firstLine + (y - 28) / 11)
-        val start = minOf(offset, lines[line].length)
-        cursor = lines.take(line).sumOf { it.length + 1 } + start +
-            fontRendererObj.trimStringToWidth(lines[line].drop(start), (x - 40).coerceAtLeast(0)).length
-        selected = false
+        val at = positionAt(x, y)
+        val now = net.minecraft.client.Minecraft.getSystemTime()
+        if (!isShiftKeyDown() && at == lastPosition && now - lastClick in 0L..350L) {
+            buffer.selectWord(at)
+            lastPosition = -1
+        } else {
+            buffer.move(at, isShiftKeyDown())
+            lastPosition = at
+            lastClick = now
+            dragging = true
+            dragTime = 0L
+        }
+    }
+
+    override fun mouseClickMove(x: Int, y: Int, button: Int, elapsed: Long) {
+        if (!dragging || button != 0) return
+        if (elapsed - dragTime >= 45) {
+            val delta = when {
+                y < 28 -> -1
+                y >= 28 + rows * 11 -> 1
+                else -> 0
+            }
+            if (delta != 0) viewport.scroll(delta, code.count { it == '\n' } + 1, rows)
+            if (x < 40 && offset > 0) offset--
+            dragTime = elapsed
+        }
+        buffer.move(positionAt(x.coerceAtMost(editorWidth - 10), y), true)
+    }
+
+    override fun mouseMovedOrUp(x: Int, y: Int, button: Int) {
+        if (button == 0) dragging = false
     }
 
     override fun keyTyped(c: Char, key: Int) {
-        viewport.followCursor()
-        if (key == Keyboard.KEY_PRIOR || key == Keyboard.KEY_NEXT) {
-            completion = null
-            viewport.scroll(if (key == Keyboard.KEY_PRIOR) -rows else rows, code.split('\n').size, rows)
-            return
-        }
-        error = 0
+        val shift = isShiftKeyDown()
+        val ctrl = isCtrlKeyDown()
+        val altGr = Keyboard.isKeyDown(Keyboard.KEY_RMENU) || (ctrl && Keyboard.isKeyDown(Keyboard.KEY_LMENU))
+        if (key == Keyboard.KEY_LSHIFT || key == Keyboard.KEY_RSHIFT ||
+            key == Keyboard.KEY_LCONTROL || key == Keyboard.KEY_RCONTROL) return
+        overflow = false
         val menu = completion
-        if (menu != null) {
+        completion = null
+        if (menu != null && !shift && !ctrl) {
             val size = menu.choices.size
             when (key) {
-                Keyboard.KEY_UP -> { choice = (choice + size - 1) % size; return }
-                Keyboard.KEY_DOWN -> { choice = (choice + 1) % size; return }
-                Keyboard.KEY_ESCAPE -> { completion = null; return }
+                Keyboard.KEY_UP, Keyboard.KEY_DOWN -> {
+                    choice = (choice + if (key == Keyboard.KEY_UP) size - 1 else 1) % size
+                    completion = menu
+                    return
+                }
+                Keyboard.KEY_ESCAPE -> return
                 Keyboard.KEY_TAB, Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> {
                     val result = menu.apply(menu.choices[choice])
-                    completion = null
-                    if (result == null) error = -1 else {
-                        code = result.first
-                        cursor = result.second
-                    }
+                    overflow = result == null || !buffer.commit(result.first, result.second)
                     return
                 }
             }
-            completion = null
         }
         if (key == Keyboard.KEY_ESCAPE) { mc.thePlayer.closeScreen(); return }
-        val altGr = Keyboard.isKeyDown(Keyboard.KEY_RMENU) ||
-            (isCtrlKeyDown() && Keyboard.isKeyDown(Keyboard.KEY_LMENU))
+        viewport.followCursor()
         if (altGr || c in "{}[]\\|@~") {
-            val input = plcAltGrCharacter(c, key)
-            if (input != null) insert(input.toString())
+            plcAltGrCharacter(c, key)?.let { insert(it.toString()) }
             return
         }
-        if (isCtrlKeyDown()) {
+        if (ctrl) {
             when (key) {
                 Keyboard.KEY_SPACE -> if (!selected) suggest(true)
-                Keyboard.KEY_A -> selected = true
-                Keyboard.KEY_C -> setClipboardString(code)
+                Keyboard.KEY_A -> buffer.selectAll()
+                Keyboard.KEY_C -> setClipboardString(if (selected) buffer.selection else code)
+                Keyboard.KEY_X -> if (selected) {
+                    setClipboardString(buffer.selection)
+                    insert("")
+                }
                 Keyboard.KEY_V -> insert(getClipboardString().replace("\r", "").replace("\t", "    ").filter(::plcCharacter))
-                Keyboard.KEY_S -> try {
-                    PlcProgram(code)
-                    render.clientSetString(1, code)
-                } catch (e: PlcError) { error = e.line }
+                Keyboard.KEY_S -> render.clientSetString(1, code)
+                Keyboard.KEY_Z -> buffer.history(redo = shift)
+                Keyboard.KEY_Y -> buffer.history(redo = true)
+                else -> navigate(key, shift, true)
             }
             return
         }
+        if (navigate(key, shift, false)) return
         when (key) {
-            Keyboard.KEY_LEFT -> cursor = (cursor - 1).coerceAtLeast(0)
-            Keyboard.KEY_RIGHT -> cursor = (cursor + 1).coerceAtMost(code.length)
-            Keyboard.KEY_HOME -> cursor -= column
-            Keyboard.KEY_END -> cursor += code.drop(cursor).substringBefore('\n').length
-            Keyboard.KEY_UP, Keyboard.KEY_DOWN -> {
-                val lines = code.split('\n')
-                val target = (row + if (key == Keyboard.KEY_UP) -1 else 1).coerceIn(lines.indices)
-                cursor = lines.take(target).sumOf { it.length + 1 } + minOf(column, lines[target].length)
-            }
-            Keyboard.KEY_BACK -> if (selected) insert("") else if (cursor > 0) { code = code.removeRange(cursor - 1, cursor); cursor-- }
-            Keyboard.KEY_DELETE -> if (selected) insert("") else if (cursor < code.length) code = code.removeRange(cursor, cursor + 1)
             Keyboard.KEY_RETURN, Keyboard.KEY_NUMPADENTER -> insert("\n")
             Keyboard.KEY_TAB -> insert("    ")
             else -> if (plcCharacter(c)) insert(c.toString()) else return
         }
-        selected = false
-        if (c.isLetterOrDigit() || c == '_' || c == '.' || key == Keyboard.KEY_BACK) suggest(false)
+        if (!overflow && (c.isLetterOrDigit() || c == '_' || c == '.')) suggest(false)
+    }
+
+    private fun navigate(key: Int, extend: Boolean, ctrl: Boolean): Boolean {
+        when (key) {
+            Keyboard.KEY_LEFT, Keyboard.KEY_RIGHT -> buffer.horizontal(key == Keyboard.KEY_RIGHT, extend, ctrl)
+            Keyboard.KEY_HOME -> buffer.home(extend, ctrl)
+            Keyboard.KEY_END -> buffer.end(extend, ctrl)
+            Keyboard.KEY_UP, Keyboard.KEY_DOWN -> buffer.vertical(if (key == Keyboard.KEY_UP) -1 else 1, extend)
+            Keyboard.KEY_PRIOR, Keyboard.KEY_NEXT -> buffer.vertical(if (key == Keyboard.KEY_PRIOR) -rows else rows, extend)
+            Keyboard.KEY_BACK, Keyboard.KEY_DELETE -> buffer.delete(key == Keyboard.KEY_DELETE, ctrl)
+            else -> return false
+        }
+        return true
     }
 }
 

@@ -1,6 +1,7 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.sixnode.mqttmeter.PlcMeterData
+import mods.eln.shade.ShadeOutput
 import java.util.concurrent.*
 
 internal class PlcInputs(val pins: DoubleArray, val radio: Map<String, Double> = emptyMap(),
@@ -17,13 +18,13 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         private set
     val wirelessInputs = program.wirelessInputs.toSet()
     val ledInputs = program.ledInputs.toSet()
-    var shadeOutputs = emptyMap<Pair<String, Boolean>, Double>()
+    var shadeOutputs = emptyMap<String, ShadeOutput>()
         private set
     var wirelessOutputs = emptyMap<String, Double>()
         private set
     private val pending = ArrayBlockingQueue<PlcInputs>(32)
     private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
-                         val shades: Map<Pair<String, Boolean>, Double>, val radio: Map<String, Double>, val commands: Map<String, Boolean>,
+                         val shades: Map<String, ShadeOutput>, val radio: Map<String, Double>, val commands: Map<String, Boolean>,
                          val images: Map<Int, MonitorFrame>)
     var images = emptyMap<Int, MonitorFrame>()
         private set

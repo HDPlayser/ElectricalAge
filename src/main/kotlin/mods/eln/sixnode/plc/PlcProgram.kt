@@ -1,5 +1,7 @@
 package mods.eln.sixnode.plc
 
+import mods.eln.shade.ShadeOutput
+
 import mods.eln.sixnode.mqttmeter.PlcMeterData
 
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
@@ -11,6 +13,9 @@ internal const val SOURCE_LIMIT = 4096
 internal const val CHANNELS = 64
 internal class PlcError(val line: Int) : IllegalArgumentException()
 
+// Values are doubles (including booleans), strings or immutable meter snapshots.
+private typealias ValueExpr = PlcState.() -> Any
+private fun Any.numeric() = this as? Double ?: throw ArithmeticException()
 private typealias Expr = PlcState.() -> Double
 private typealias Action = PlcState.() -> Unit
 private typealias MeterRef = PlcState.() -> PlcMeterData
@@ -18,6 +23,7 @@ private fun Boolean.number() = if (this) 1.0 else 0.0
 
 /** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
 private class PlcState {
+    var callArguments: List<Any>? = null
     var meters = emptyMap<String, PlcMeterData>()
     val meterWrites = mutableMapOf<String, Boolean>()
     val meterVariables = mutableMapOf<String, PlcMeterData>()
@@ -39,14 +45,14 @@ private class PlcState {
     val leds = mutableListOf<LedWrite>()
     var strips = emptyMap<Int, IntArray>()
     var received = emptyMap<String, Double>()
-    val shades = mutableMapOf<Pair<String, Boolean>, Double>()
+    val shades = mutableMapOf<String, ShadeOutput>()
     val transmitted = mutableMapOf<String, Double>()
     private class Timer(val id: Double, var due: Long, val period: Long, val callback: Action)
     private val deadlines = PriorityQueue(compareBy<Timer> { it.due }.thenBy { it.id })
     private val nowMs get() = tick * 50L
     private val scheduled = linkedMapOf<Double, Timer>()
     private var nextId = 1.0
-    var locals = emptyMap<String, Double>()
+    var locals = emptyMap<String, Any>()
     var budget = 0
 
     fun schedule(delay: Double, repeat: Boolean, callback: Action): Double {
@@ -91,7 +97,7 @@ private class PlcState {
     var tick = 0L
     var inputs = DoubleArray(CHANNELS)
     val outputs = DoubleArray(CHANNELS) { Double.NaN }
-    val variables = mutableMapOf<String, Double>()
+    val variables = mutableMapOf<String, Any>()
     val reads = linkedSetOf<Int>()
     val logLines = ArrayDeque<String>()
     var value = 0.0
@@ -99,6 +105,7 @@ private class PlcState {
 }
 
 internal class PlcProgram(source: String) {
+    private val maxParameters = 16
     val meterIds = linkedSetOf<String>()
     val meterOutputs get() = state.meterWrites.toMap()
     private val idAliases = mutableMapOf<String, String>()
@@ -164,7 +171,7 @@ internal class PlcProgram(source: String) {
             return { meters[id] ?: PlcMeterData(id) }
         }
         if (token !in parameters && token !in state.meterVariables && token !in listOf("value", "previous")) fail()
-        return { meterLocals[token] ?: meterVariables[token] ?: PlcMeterData("") }
+        return { locals[token] as? PlcMeterData ?: meterLocals[token] ?: meterVariables[token] ?: PlcMeterData("") }
     }
 
     private fun radioName(input: Boolean): String {
@@ -203,7 +210,7 @@ internal class PlcProgram(source: String) {
             }
             args.add(name)
         }
-        if (args.size > 2 || args.distinct().size != args.size ||
+        if (args.size > maxParameters || args.distinct().size != args.size ||
             args.any { !it.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) }) fail()
         if (!classic) expect("=>")
         val outer = parameters
@@ -216,8 +223,16 @@ internal class PlcProgram(source: String) {
             val savedMeters = meterLocals
             val event = meterEvent
             meterEvent = emptyList()
-            meterLocals = (savedMeters - args.toSet()) + args.zip(event)
-            locals = saved + args.zip(listOf(value, previous))
+            meterLocals = savedMeters - args.toSet()
+            val supplied = callArguments
+            callArguments = null
+            locals = saved + args.mapIndexed { i, name ->
+                name to (supplied?.getOrNull(i) ?: event.getOrNull(i) ?: when (i) {
+                    0 -> value
+                    1 -> previous
+                    else -> 0.0
+                })
+            }
             invokeBody(body)
             locals = saved
             meterLocals = savedMeters
@@ -378,28 +393,9 @@ internal class PlcProgram(source: String) {
         expect("(")
         val parts = mutableListOf<PlcState.() -> String>()
         do {
-            val token = peek() ?: fail()
-            if (token.startsWith('"') || token.startsWith('\'')) {
-                if (token.length < 2) fail()
-                next()
-                val literal = token.substring(1, token.lastIndex)
-                    .replace(Regex("""\\(["'\\])""")) { it.groupValues[1] }
-                parts.add { literal }
-            } else {
-                val fieldPos = pos + if (token == "getMeterData") 4 else 1
-                if (tokens.getOrNull(fieldPos)?.value == "." &&
-                    tokens.getOrNull(fieldPos + 1)?.value in PlcMeterData.fields &&
-                    tokens.getOrNull(fieldPos + 2)?.value in listOf(",", ")")) {
-                    val ref = meterReference(next())
-                    expect(".")
-                    val field = next()
-                    parts.add { ref().text(field) }
-                } else {
-                    val number = expression()
-                    parts.add { number().toString() }
-                }
-            }
-            if (take(",")) parts.add { " " } else if (!take("+")) break
+            val part = valueExpression()
+            parts.add { part().toString() }
+            if (take(",")) parts.add { " " } else break
         } while (true)
         expect(")")
         return {
@@ -508,24 +504,30 @@ internal class PlcProgram(source: String) {
     private fun directCall(name: String): Action {
         references[name] = pos - 1
         expect("(")
-        val first = if (peek() != ")") expression() else null
-        val second = if (take(",")) expression() else null
+        val arguments = mutableListOf<ValueExpr>()
+        if (peek() != ")") {
+            do {
+                if (arguments.size >= maxParameters) fail()
+                arguments.add(valueExpression())
+            } while (take(","))
+        }
         expect(")")
         return {
             if (callDepth >= 16) throw ArithmeticException()
-            val a = first?.invoke(this) ?: 0.0
-            val b = second?.invoke(this) ?: 0.0
+            val supplied = arguments.map { it.invoke(this) }
             val oldValue = value
             val oldPrevious = previous
             val outer = locals
-            value = a
-            previous = b
+            callArguments = supplied
+            value = supplied.getOrNull(0) as? Double ?: 0.0
+            previous = supplied.getOrNull(1) as? Double ?: 0.0
             locals = emptyMap()
             callDepth++
             try {
                 functions.getValue(name).invoke(this)
             } finally {
                 callDepth--
+                callArguments = null
                 locals = outer
                 value = oldValue
                 previous = oldPrevious
@@ -587,18 +589,29 @@ internal class PlcProgram(source: String) {
                     expect(")")
                     statements.add { meterWrites[id] = enabled() >= 0.5 }
                 }
-                "setShadePosition", "setShadeAngle" -> {
+                "setShadePosition", "setShadeAngle", "setShadePositionAndAngle" -> {
                     expect("(")
                     val channel = radioName(false)
                     if (mods.eln.shade.channelName(channel) != channel) fail()
                     expect(",")
                     val value = expression()
+                    val finish = if (name == "setShadePositionAndAngle") {
+                        expect(",")
+                        expression()
+                    } else null
                     expect(")")
                     val angle = name == "setShadeAngle"
                     statements.add {
                         val target = value()
-                        if (target.isFinite()) shades[channel to angle] =
-                            if (angle) mods.eln.shade.slatAngle(target) else target.coerceIn(0.0, 100.0)
+                        val degrees = finish?.invoke(this)
+                        if (target.isFinite() && degrees?.isFinite() != false) {
+                            val old = shades[channel] ?: ShadeOutput()
+                            shades[channel] = when {
+                                degrees != null -> ShadeOutput(target.coerceIn(0.0, 100.0), mods.eln.shade.slatAngle(degrees), combined = true)
+                                angle -> old.copy(angle = mods.eln.shade.slatAngle(target), combined = false)
+                                else -> old.copy(position = target.coerceIn(0.0, 100.0), combined = false)
+                            }
+                        }
                     }
                 }
                 "setWirelessChannel" -> {
@@ -682,17 +695,14 @@ internal class PlcProgram(source: String) {
                         val literal = tokens[pos + 1].value
                         if (literal.length >= 3 && literal.first() in "\"'") {
                             idAliases[variable] = literal.substring(1, literal.lastIndex)
-                            pos += 3
-                            statements.add {}
-                            continue
                         }
                         if (name == "const" && literal.all { it.isDigit() }) idAliases[variable] = literal.padStart(6, '0')
                     }
-                    val expr: Expr = if (declaration && peek() == ";") ({ 0.0 }) else {
+                    val expr: ValueExpr = if (declaration && peek() == ";") ({ 0.0 }) else {
                         expect("=")
                         if (peek() in listOf("setInterval", "setTimeout", "setinterval", "settimeout"))
                             scheduleExpression(next(), depth)
-                        else expression()
+                        else valueExpression()
                     }
                     statements.add { variables[variable] = expr() }
                 }
@@ -710,9 +720,20 @@ internal class PlcProgram(source: String) {
     }
 
     private fun expression(min: Int = 1, depth: Int = 0, begin: Int = pos): Expr {
+        val read = valueExpression(min, depth, begin)
+        return { read().numeric() }
+    }
+
+    private fun valueExpression(min: Int = 1, depth: Int = 0, begin: Int = pos): ValueExpr {
         if (depth > 32 || pos - begin > 128) fail()
         val token = next()
-        var left: Expr = if (token in contextPorts) {
+        var left: ValueExpr = if (token.first() in "\"'") {
+            if (token.length < 2) fail()
+            val literal = token.substring(1, token.lastIndex)
+                    .replace(Regex("""\\(["'\\])""")) { it.groupValues[1] }
+            val read: ValueExpr = { literal }
+            read
+        } else if (token in contextPorts) {
             expect(".")
             val field = next()
             if (field !in listOf("Width", "Height", "WidthBlocks", "HeightBlocks", "Connected")) fail()
@@ -728,11 +749,13 @@ internal class PlcProgram(source: String) {
             read
         } else if (token == "getMeterData" || (peek() == "." && !token.first().isDigit())) {
             val ref = meterReference(token)
-            expect(".")
-            val field = next()
-            if (field !in PlcMeterData.numbers) fail()
-            val property: Expr = { ref().number(field) }
-            property
+            if (!take(".")) ref else {
+                val field = next()
+                if (field !in PlcMeterData.fields) fail()
+                val property: ValueExpr = if (field in PlcMeterData.numbers && field != "meterId")
+                    ({ ref().number(field) }) else ({ ref().text(field) })
+                property
+            }
         } else when (token) {
             "getWirelessChannel" -> {
                 expect("(")
@@ -758,7 +781,7 @@ internal class PlcProgram(source: String) {
                 }
                 read
             }
-            "(" -> expression(1, depth + 1, begin).also { expect(")") }
+            "(" -> valueExpression(1, depth + 1, begin).also { expect(")") }
             "!", "-" -> {
                 val arg = expression(7, depth + 1, begin)
                 val unary: Expr = { if (token == "!") (arg() == 0.0).number() else -arg() }
@@ -774,9 +797,10 @@ internal class PlcProgram(source: String) {
             "true" -> { -> 1.0 }
             "false" -> { -> 0.0 }
             in parameters -> { -> locals.getValue(token) }
-            "value" -> { -> value }
-            "previous" -> { -> previous }
+            "value" -> { -> meterLocals[token] ?: value }
+            "previous" -> { -> meterLocals[token] ?: previous }
             "ticks" -> { -> tick.toDouble() }
+            in state.meterVariables -> { -> meterVariables.getValue(token) }
             in state.variables -> { -> variables.getValue(token) }
             else -> {
                 val literal = if (take(".")) token + "." + next() else token
@@ -789,26 +813,33 @@ internal class PlcProgram(source: String) {
             val op = peek() ?: break
             val rank = operators[op] ?: break
             if (rank < min) break
-            if (op == "+" && tokens.getOrNull(pos + 1)?.value?.firstOrNull() in listOf('"', '\'')) break
             pos++
             val lhs = left
-            val rhs = expression(rank + 1, depth + 1, begin)
-            left = {
-                val a = lhs()
+            val rhs = valueExpression(rank + 1, depth + 1, begin)
+            left = evaluate@ {
+                val first = lhs()
+                if (op == "&&" && first.numeric() == 0.0) return@evaluate 0.0
+                if (op == "||" && first.numeric() != 0.0) return@evaluate 1.0
+                val second = rhs()
+                if (op == "+" && (first is String || second is String))
+                    return@evaluate (first.toString() + second).take(SOURCE_LIMIT)
+                if (op == "==" || op == "!=") {
+                    val equal = first == second || (first is Double && second is Double && first == second)
+                    return@evaluate (equal == (op == "==")).number()
+                }
+                val a = first.numeric()
+                val b = second.numeric()
                 val result = when (op) {
-                    "&&" -> (a != 0.0 && rhs() != 0.0).number()
-                    "||" -> (a != 0.0 || rhs() != 0.0).number()
-                    "+" -> a + rhs()
-                    "-" -> a - rhs()
-                    "*" -> a * rhs()
-                    "/" -> a / rhs()
-                    "%" -> a % rhs()
-                    ">" -> (a > rhs()).number()
-                    "<" -> (a < rhs()).number()
-                    ">=" -> (a >= rhs()).number()
-                    "<=" -> (a <= rhs()).number()
-                    "==" -> (a == rhs()).number()
-                    else -> (a != rhs()).number()
+                    "&&", "||" -> (b != 0.0).number()
+                    "+" -> a + b
+                    "-" -> a - b
+                    "*" -> a * b
+                    "/" -> a / b
+                    "%" -> a % b
+                    ">" -> (a > b).number()
+                    "<" -> (a < b).number()
+                    ">=" -> (a >= b).number()
+                    else -> (a <= b).number()
                 }
                 if (!result.isFinite()) throw ArithmeticException()
                 result

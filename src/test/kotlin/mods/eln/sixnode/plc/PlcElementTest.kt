@@ -12,6 +12,34 @@ import net.minecraft.nbt.NBTTagCompound
 import kotlin.test.*
 
 class PlcElementTest {
+    @Test fun syntaxErrorsPersistSeparatelyFromRunningProgram() {
+        val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
+        val good = "digital(D, true);"
+        val draft = "digital(D, true);\nif ("
+        unit.saveProgram(good)
+        unit.saveProgram(draft)
+        val tag = NBTTagCompound()
+        unit.writeToNBT(tag)
+        assertEquals(good, tag.getString("plcSource"))
+        assertEquals(draft, tag.getString("plcDraft"))
+        val restored = PlcElement(SixNode(), Direction.ZP, descriptor)
+        restored.readFromNBT(tag)
+        restored.writeToNBT(tag)
+        assertEquals(draft, tag.getString("plcDraft"))
+        val driver = restored.electricalComponentList[48] as NbtElectricalGateOutputProcess
+        for (i in 0..20) {
+            restored.slowProcessList.single().process(0.05)
+            if (!driver.isHighImpedance) break
+            Thread.sleep(5)
+        }
+        assertEquals(1.0, driver.outputNormalized)
+        restored.saveProgram("")
+        restored.writeToNBT(tag)
+        assertFalse(tag.hasKey("plcDraft"))
+        assertEquals("", tag.getString("plcSource"))
+        assertTrue(driver.isHighImpedance)
+    }
+
     @Test fun liveMonitorSendsOneInitialFrameThenOnlyChanges() {
         val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
         val server = PlcContainer(unit)
@@ -34,7 +62,8 @@ class PlcElementTest {
         driver.setOutputNormalizedSafe(0.75)
         server.detectAndSendChanges()
         assertEquals(listOf(49), updates)
-        assertEquals("3.75", PlcMonitor.volts(client.readings[49]))
+        assertEquals("0.75", PlcMonitor.normalized(client.readings[49]))
+        assertEquals("75.0%", PlcMonitor.percent(client.readings[49]))
         assertTrue(client.readings[49] < 0)
         driver.setHighImpedance(true)
         server.detectAndSendChanges()

@@ -1,6 +1,7 @@
 package mods.eln.lightblock
 
 import mods.eln.misc.Coordinate
+import mods.eln.shade.sharedShadeBox
 import net.minecraft.block.Block
 import net.minecraft.block.BlockContainer
 import net.minecraft.block.material.Material
@@ -19,8 +20,8 @@ class LightBlock : BlockContainer(Material.air) {
         return null
     }
 
-    override fun getCollisionBoundingBoxFromPool(par1World: World, par2: Int, par3: Int, par4: Int): AxisAlignedBB? {
-        return null
+    override fun getCollisionBoundingBoxFromPool(world: World, x: Int, y: Int, z: Int): AxisAlignedBB? {
+        return world.sharedShadeBox(x, y, z)
     }
 
     override fun isOpaqueCube(): Boolean {

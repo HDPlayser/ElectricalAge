@@ -1786,8 +1786,12 @@ Wire_Roller.name=Laminador de Fios
 
 # src/main/kotlin/mods/eln/shade/ShadeGui.kt
 Apply=Apply
+Block_ID_%1$_at_X_%2$,_Y_%3$,_Z_%4$=Block ID %1$ at X %2$, Y %3$, Z %4$
 Enter_a_channel_name=Enter a channel name
+Highlight_blocking_blocks_in_red_for_15_seconds.=Highlight blocking blocks in red for 15 seconds.
+No_obstacle_detected=No obstacle detected
 Power_channel=Power channel
+Show_collisions=Show collisions
 Shutter_channel=Shutter channel
 
 # src/main/kotlin/mods/eln/shade/Shades.kt
@@ -2029,16 +2033,16 @@ LED_%1$\:_Check_connection,_pixel_number_and_RGB_values.=LED %1$: Check connecti
 
 # src/main/kotlin/mods/eln/sixnode/plc/PlcGui.kt
 Ctrl+Space_for_suggestions=Ctrl+Space for suggestions
+Draft_saved._Syntax_error_on_line_%1$.=Draft saved. Syntax error on line %1$.
 LED=LED
 Log=Log
 MON=MON
 Outputs=Outputs
-PLC__|__Ctrl+S_to_apply=PLC  |  Ctrl+S to apply
-PLC_editor__|__Ctrl+S_to_apply__|__Esc_to_close=PLC editor  |  Ctrl+S to apply  |  Esc to close
+PLC__|__Ctrl+S_to_save=PLC  |  Ctrl+S to save
+PLC_editor__|__Ctrl+S_to_save__|__Esc_to_close=PLC editor  |  Ctrl+S to save  |  Esc to close
 PLC_stopped_(arithmetic_error_or_overload).=PLC stopped (arithmetic error or overload).
 Program_too_long_(4096_characters).=Program too long (4096 characters).
 Running=Running
-Syntax_error_on_line_%1$=Syntax error on line %1$
 Tab_to_insert__|__Esc_to_dismiss=Tab to insert  |  Esc to dismiss
 Unsaved_changes=Unsaved changes
 

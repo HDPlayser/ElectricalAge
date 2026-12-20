@@ -1,9 +1,13 @@
 package mods.eln.sixnode.plc
 
 import mods.eln.shade.ShadeSender
+import mods.eln.shade.ShadeOutput
 import mods.eln.shade.approach
 import mods.eln.shade.channelName
 import mods.eln.shade.curtainMeta
+import mods.eln.shade.cablesOnly
+import mods.eln.shade.curtainCenter
+import mods.eln.shade.GUIDE_HALF_DEPTH
 import mods.eln.shade.travelTilt
 import mods.eln.shade.ShadeMount
 import mods.eln.shade.roofMeta
@@ -12,6 +16,26 @@ import mods.eln.shade.heldShadeCommand
 import kotlin.test.*
 
 class PlcShadeTest {
+    @Test fun cablePassageLeavesDevicesAndSolidCoversBlocking() {
+        val faces = arrayOf<String?>("power", null, "data", null, "thermal", null)
+        assertTrue(cablesOnly(false, faces) { it != "device" })
+        assertFalse(cablesOnly(true, faces) { true })
+        faces[5] = "device"
+        assertFalse(cablesOnly(false, faces) { it != "device" })
+        assertFalse(cablesOnly(false, arrayOfNulls<String>(6)) { true })
+    }
+
+    @Test fun verticalGuidesTouchTheFacingWallAndFlipWithoutChangingAxis() {
+        for (dir in 0..3) {
+            val center = curtainCenter(dir)
+            val flipped = dir xor 2
+            assertEquals(1.0, center + curtainCenter(flipped), 1e-9)
+            assertEquals(if (dir == 0 || dir == 3) 1.0 else 0.0,
+                center + (if (center > .5) GUIDE_HALF_DEPTH else -GUIDE_HALF_DEPTH), 1e-9)
+            assertEquals(curtainMeta(1.75, 2, dir), curtainMeta(1.75, 2, flipped))
+        }
+    }
+
     @Test fun holdingDownClosesSlatsEvenAtTheLowerStop() {
         var height = 100.0
         var angle = 0.0
@@ -87,8 +111,10 @@ class PlcShadeTest {
         """)
         val sender = ShadeSender()
         val messages = mutableListOf<Triple<String, Boolean, Double>>()
-        fun emit(values: Map<Pair<String, Boolean>, Double>) =
-            sender.update(values) { name, tilt, value -> messages.add(Triple(name, tilt, value)) }
+        fun emit(values: Map<String, ShadeOutput>) =
+            sender.update(values) { name, command ->
+                messages.add(Triple(name, command.angle != null, command.position ?: command.angle!!))
+            }
         repeat(3) {
             program.scan(DoubleArray(CHANNELS))
             emit(program.shadeOutputs)
@@ -97,18 +123,37 @@ class PlcShadeTest {
         assertEquals(listOf(Triple("West 1", false, 100.0), Triple("West 1", true, 45.0)), messages)
         // Manual stop followed by an angle change must not repeat the drive command.
         messages.clear()
-        emit(program.shadeOutputs + (("West 1" to true) to 60.0))
+        emit(mapOf("West 1" to ShadeOutput(100.0, 60.0)))
         assertEquals(listOf(Triple("West 1", true, 60.0)), messages)
-        emit(mapOf(("West 1" to true) to 60.0, ("West 1" to false) to 20.0))
+        emit(mapOf("West 1" to ShadeOutput(20.0, 60.0)))
         assertEquals(Triple("West 1", false, 20.0), messages.last())
+    }
+
+    @Test fun combinedCommandTravelsBeforeTiltingAndDoesNotRepeat() {
+        val p = PlcProgram("""tick { setShadePositionAndAngle("West", 35 * 2, -45); }""")
+        val sender = ShadeSender()
+        val messages = mutableListOf<ShadeOutput>()
+        repeat(3) {
+            p.scan(DoubleArray(CHANNELS))
+            sender.update(p.shadeOutputs) { _, output -> messages.add(output) }
+        }
+        val command = messages.single()
+        assertEquals(ShadeOutput(70.0, -45.0, combined = true), command)
+        val angle = command.angle!!
+        assertEquals(80.0, travelTilt(0.0, 7.0, angle))
+        assertEquals(-80.0, travelTilt(9.0, 7.0, angle))
+        assertEquals(-45.0, travelTilt(7.0, 7.0, angle))
+        sender.update(mapOf("West" to command.copy(position = 40.0))) { _, output -> messages.add(output) }
+        assertEquals(ShadeOutput(40.0, -45.0, combined = true), messages.last())
+        assertFailsWith<PlcError> { PlcProgram("""tick { setShadePositionAndAngle("West", 50); }""") }
     }
 
     @Test fun boundsAndTravel() {
         val p = PlcProgram("""tick { setShadePosition("A", -1); setShadeAngle("B", 110); setShadeAngle("C", -95); }""")
         p.scan(DoubleArray(CHANNELS))
-        assertEquals(0.0, p.shadeOutputs["A" to false])
-        assertEquals(80.0, p.shadeOutputs["B" to true])
-        assertEquals(-80.0, p.shadeOutputs["C" to true])
+        assertEquals(0.0, p.shadeOutputs["A"]?.position)
+        assertEquals(80.0, p.shadeOutputs["B"]?.angle)
+        assertEquals(-80.0, p.shadeOutputs["C"]?.angle)
         assertEquals(0.05, approach(0.0, 3.0, .05))
         assertEquals(3.0, approach(2.99, 3.0, .05))
         assertEquals(0.0, approach(.01, 0.0, .05))

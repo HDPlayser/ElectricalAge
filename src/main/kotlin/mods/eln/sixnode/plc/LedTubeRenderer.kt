@@ -2,6 +2,8 @@ package mods.eln.sixnode.plc
 
 import mods.eln.misc.LRDU
 import mods.eln.misc.LRDUMask
+import mods.eln.misc.withModelColor
+import kotlin.math.hypot
 import net.minecraft.client.renderer.OpenGlHelper
 import org.lwjgl.opengl.GL11.*
 
@@ -12,6 +14,14 @@ internal object LedTubeRenderer {
         1.45f to -1.9f, 2f to -1.35f, 2f to 1.35f, 1.45f to 1.9f,
         0f to 1.9f, -0.25f to 2f, -1.65f to 2f, -2f to 1.65f
     )
+    private val normals = profile.mapIndexed { i, (x, y) ->
+        val next = profile[(i + 1) % profile.size]
+        val dx = next.first - x
+        val dy = next.second - y
+        val length = hypot(dx, dy)
+        dy / length to -dx / length
+    }
+
     private val housing = intArrayOf(0xb8bdc2, 0x929aa2, 0x535b63, 0x838991, 0x939ba2, 0xa2a9af,
         0x939ba2, 0x838991, 0x535b63, 0x929aa2, 0xb8bdc2, 0xc3c8cc)
 
@@ -20,6 +30,8 @@ internal object LedTubeRenderer {
     }
 
     private fun surface(edge: Int, start: Float, end: Float) {
+        val (nx, ny) = normals[edge]
+        glNormal3f(nx, ny, 0f)
         val a = profile[edge]
         val b = profile[(edge + 1) % profile.size]
         glVertex3f(a.first, a.second, -start)
@@ -28,14 +40,11 @@ internal object LedTubeRenderer {
         glVertex3f(a.first, a.second, -end)
     }
 
-    fun draw(arms: List<LRDU>, pixels: IntArray, controller: Boolean, diffuse: Boolean, links: LRDUMask) {
+    fun draw(arms: List<LRDU>, pixels: IntArray, controller: Boolean, diffuse: Boolean, links: LRDUMask) = withModelColor {
         val oldX = OpenGlHelper.lastBrightnessX
         val oldY = OpenGlHelper.lastBrightnessY
-        glPushAttrib(GL_ENABLE_BIT or GL_CURRENT_BIT)
         glDisable(GL_CULL_FACE)
-        glDisable(GL_TEXTURE_2D)
         glDisable(GL_LIGHTING)
-        glPushMatrix()
         glTranslatef(TUBE_RADIUS.toFloat(), 0f, 0f)
         glScalef(1 / 16f, 1 / 16f, 1 / 16f)
         for ((index, arm) in arms.withIndex()) {
@@ -70,13 +79,12 @@ internal object LedTubeRenderer {
             }
             if (!links[arm]) {
                 color(0x757d84)
+                glNormal3f(0f, 0f, -1f)
                 glBegin(GL_POLYGON)
                 for ((x, y) in profile) glVertex3f(x, y, -8f)
                 glEnd()
             }
             glPopMatrix()
         }
-        glPopMatrix()
-        glPopAttrib()
     }
 }

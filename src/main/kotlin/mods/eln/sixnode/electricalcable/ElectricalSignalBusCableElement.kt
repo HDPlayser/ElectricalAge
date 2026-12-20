@@ -60,9 +60,8 @@ class ElectricalSignalBusCableElement(sixNode: SixNode?, side: Direction?, descr
         println("ESBCE.nCA:")
         val other = connection!!.N2
         println("\tother is: $other")
-        if (other is SixNode) {
-            println("\tother is SixNode")
-            val el = other.getElement(connection.dir2.applyLRDU(connection.lrdu2))
+        if (other is SixNode || other is mods.eln.node.transparent.TransparentNode) {
+            val el = connection.otherEndpoint(true).element
             println("\tel is: $el")
             if (el is ElectricalSignalBusCableElement) {
                 println("\tel is ESBCE too")

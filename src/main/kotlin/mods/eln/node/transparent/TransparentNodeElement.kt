@@ -249,6 +249,8 @@ abstract class TransparentNodeElement(@JvmField var node: TransparentNode?, @Jvm
             return itemStack
         }
 
+    internal open fun floorElement(side: Direction, lrdu: LRDU): mods.eln.node.six.SixNodeElement? = null
+
     open fun getElectricalLoad(side: Direction, lrdu: LRDU): ElectricalLoad? = null
     open fun getElectricalLoad(side: Direction, lrdu: LRDU, remoteEndpoint: NodeConnectionEndpoint): ElectricalLoad? {
         return getElectricalLoad(side, lrdu)

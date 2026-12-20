@@ -750,10 +750,19 @@ class UtilityCableElement(
         }
     }
 
+    // A cable carried by another block shares its connection lifecycle.
+    internal var mountedOwner: mods.eln.node.NodeBase? = null
+
+    override fun reconnect() {
+        val owner = mountedOwner
+        if (owner == null) super.reconnect() else owner.reconnect()
+    }
+
     private fun replaceWith(replacement: SixNodeDescriptor) {
         val node = sixNode ?: return
+        val owner = mountedOwner ?: node
         val currentTemperature = thermalLoad.temperatureCelsius
-        node.disconnect()
+        owner.disconnect()
         val newElement = replacement.ElementClass
             .getConstructor(SixNode::class.java, Direction::class.java, SixNodeDescriptor::class.java)
             .newInstance(node, side, replacement) as SixNodeElement
@@ -761,6 +770,7 @@ class UtilityCableElement(
         node.sideElementList[side.int] = newElement
         node.sideElementIdList[side.int] = replacement.parentItemDamage
         if (newElement is UtilityCableElement) {
+            newElement.mountedOwner = mountedOwner
             newElement.singleColor = singleColor
             newElement.colorCare = colorCare
             newElement.paletteIndex = paletteIndex
@@ -770,8 +780,8 @@ class UtilityCableElement(
             newElement.thermalLoad.temperatureCelsius = currentTemperature
             newElement.lastPublishedTemperatureCelsius = currentTemperature
         }
-        node.connect()
-        node.needPublish = true
+        owner.connect()
+        owner.needPublish = true
     }
 
     private fun maybePublishTemperature(absoluteTemperatureCelsius: Double) {

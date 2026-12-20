@@ -15,11 +15,29 @@ AttachEventHandler(A, value => {
 
 3. Ab der halben Signalspannung schaltet die Lampe ein. Für einen proportionalen Ausgang die Zeile durch `analog(D, value);` ersetzen.
 
-**Strg+A** wählt alles aus, **Strg+C** kopiert das ganze Programm, **Strg+V** fügt ein. Mit Pfeiltasten, Pos1, Ende und Mausklick den Cursor bewegen. **Esc** schließt ohne weitere Übernahme. Beim Syntaxfehler bleibt das bisherige Programm aktiv. Ein leeres Programm speichern, um die PLC abzuschalten.
+## Text bearbeiten und speichern
+
+**Strg+S** speichert auch unvollständigen Code. Bei einem Syntaxfehler bleibt der Text als Entwurf erhalten, und der Editor zeigt die Fehlerzeile an. Das letzte gültige Programm läuft weiter, auch nach erneutem Laden der Welt. Ohne gültiges Programm bleibt die PLC inaktiv. Sobald du fehlerfreien Code speicherst, ersetzt er das aktive Programm und den Entwurf. Ein leeres Programm schaltet die PLC ab.
+
+| Bedienung | Wirkung |
+| --- | --- |
+| Linke Maustaste ziehen | Text über eine oder mehrere Zeilen markieren |
+| Doppelklick | Wort oder Bezeichner auswählen |
+| Umschalt + Klick oder Pfeiltasten | Auswahl erweitern oder verkleinern |
+| Pos1 / Ende, Bild auf / ab | Zum Zeilenrand oder eine Seite weiter springen. Mit Umschalt markieren. |
+| Strg + links / rechts | Wortweise springen, mit Umschalt wortweise markieren |
+| Strg + Pos1 / Ende | Zum Anfang oder Ende des Programms springen |
+| Strg+A / C / X / V | Alles auswählen, kopieren, ausschneiden, einfügen. Ohne Auswahl kopiert Strg+C das ganze Programm. |
+| Strg + Rücktaste / Entf | Wortweise nach links oder rechts löschen |
+| Strg+Z | Änderung rückgängig machen |
+| Strg+Y oder Strg+Umschalt+Z | Änderung wiederholen |
+| Esc | Vorschläge schließen oder Editor ohne weiteres Speichern verlassen |
+
+Der Verlauf speichert bis zu 128 Änderungen, solange der Editor geöffnet ist. Nach dem Rückgängigmachen erneut speichern, um den früheren Stand an die PLC zu übertragen.
 
 ## Live-Anzeige rechts im Editor
 
-Die vier Spalten A bis D zeigen alle 16 Adern pro Port in Volt. Die erste Zeile (`black`) gilt auch für normale Signalkabel. Auf schmalen Bildschirmen markieren Farbfelder die Zeilen. Mit der Maus über einem Wert erscheinen unten der vollständige Kanalname und der Signalpegel in Prozent.
+Die vier Spalten A bis D zeigen alle 16 Adern pro Port auf der Skala von `read()` zwischen 0,00 und 1,00. Die erste Zeile (`black`) gilt auch für normale Signalkabel. Auf schmalen Bildschirmen markieren Farbfelder die Zeilen. Mit der Maus über einem Wert erscheint der Prozentwert direkt am Mauszeiger und der vollständige Kanalname über dem Log.
 
 - **Hellblau** zeigt den gemessenen Eingang, auch wenn noch kein Programm läuft.
 - **Orange** zeigt den aktuell von der PLC ausgegebenen Sollwert. Unter Last kann die tatsächliche Leitungsspannung abweichen. Nach `release` wird wieder die Eingangsspannung angezeigt.
@@ -83,7 +101,23 @@ setTimeout(() => {
 - `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
 - Die PLC rundet die Zeit auf ganze Millisekunden auf, mindestens 1 ms. Alle innerhalb eines 50-ms-Ticks fälligen Aufrufe laufen in zeitlicher Reihenfolge. Ein Intervall von 1 ms führt bei 20 TPS zu 50 Aufrufen pro Tick, 10 ms zu 5 Aufrufen. Restzeiten bleiben erhalten. Neue Timer beginnen an der aktuellen Tickgrenze und laufen frühestens im nächsten Tick. LED-Streifen und elektrische Ausgänge zeigen jeweils den Endstand des Ticks. Kurze Impulse innerhalb eines Ticks können dadurch unsichtbar bleiben.
 - Bei gleichem Fälligkeitszeitpunkt gilt die Registrierungsreihenfolge. Ein früherer Callback kann einen späteren noch abbrechen. Pro PLC sind 128 aktive Timer und 8192 Anweisungen pro Durchlauf erlaubt. Bei Überschreitung stoppt das Programm.
-- Benannte Funktionen lassen sich als Callback oder direkt mit bis zu zwei Zahlenwerten aufrufen. Parameter sind lokal, Variablen programmweit sichtbar. Bis zu 16 direkte Aufrufe dürfen ineinander verschachtelt sein.
+- Benannte Funktionen lassen sich als Callback oder direkt mit bis zu 16 Parametern aufrufen. Du kannst Zahlen, Wahrheitswerte (1 oder 0), Texte und MQTT-Zählerdaten mischen und an weitere Funktionen übergeben. Fehlende Argumente haben den Wert 0. Parameter sind lokal, Variablen programmweit sichtbar. Bis zu 16 direkte Aufrufe dürfen ineinander verschachtelt sein.
+- Texte lassen sich mit `+` verbinden und mit `==` oder `!=` vergleichen. Timer behalten die Parameter des jeweiligen Aufrufs. Für Kanalnamen und Zähler-IDs gelten weiterhin die Vorgaben der jeweiligen API.
+
+```js
+function melde(name, modus, pegel) {
+    if (modus == "an") analog(D, pegel);
+    setTimeout(() => log(name + " " + modus, pegel), 50);
+}
+melde("Pumpe", "an", 0.75);
+```
+
+```js
+function setColor(red, green, blue) {
+    setLedOf(A, red, green, blue);
+}
+setColor(255, 128, 0);
+```
 
 ### Einzelne Anweisungen und vorzeitiges Beenden
 
@@ -121,7 +155,7 @@ tick {
 }
 ```
 
-Zur Fehlersuche im Live-Monitor die schwarze Zeile prüfen. Bei ausgeschaltetem Eingang müssen C und D nach der Verarbeitung orange 0,00 V anzeigen. Bleibt D an, zuerst den Messwert von A und das gespeicherte Programm prüfen. Zeigt C orange 0,00 V und die Lampe blinkt weiter, die Leitung auf weitere Signalquellen prüfen.
+Zur Fehlersuche im Live-Monitor die schwarze Zeile prüfen. Bei ausgeschaltetem Eingang müssen C und D nach der Verarbeitung orange `0.00` anzeigen. Bleibt D an, zuerst den Messwert von A und das gespeicherte Programm prüfen. Zeigt C orange `0.00` und die Lampe blinkt weiter, die Leitung auf weitere Signalquellen prüfen.
 
 ## Anschlüsse und Busfarben
 
@@ -274,12 +308,16 @@ every(20) {
 
 Die angeklickte Fläche bestimmt die Ausrichtung des Kastens.
 
-- **Fenster oder Tor.** Platziere die Kästen an der Unterseite eines Balkens oder einer Decke. Der Behang fährt senkrecht nach unten.
+- **Fenster oder Tor.** Schau zur gewünschten Wand und platziere die Kästen an der Unterseite eines Balkens oder einer Decke. Kasten und Führungsschienen sitzen bündig an der Wandseite. Ein Rechtsklick mit der Wrench auf einen senkrechten Kasten wechselt die Wandseite der ganzen Anlage.
 - **Terrassendach.** Platziere die Kästen nebeneinander an der senkrechten Seite einer Wand oder eines Balkens. Das Dach fährt waagerecht von der Wand weg. Ab fährt es aus, Auf zieht es ein. Ein gegenüberliegender Querbalken auf Höhe der Kästen begrenzt die Ausladung. Ohne Hindernis reicht das Dach bis zu 16 Blöcke vor die Kastenreihe.
 
 Rollläden und Raffstoren lassen in jeder Stellung Tageslicht und künstliches Licht durch. Beim Terrassendach halten die Lamellen bei +80° und −80° Regen ab. Sobald sie sich öffnen, regnet es durch. Ein Rollladenpanzer schützt die ausgefahrene Fläche unabhängig vom Winkel.
 
 Mit Rechtsklick öffnest du den Kasten. Lege einen Rollladenpanzer oder einen Raffstore in den Einsatzslot. Gleiche Einsätze und gleiche Ausrichtung bilden eine Anlage. Das erste Hindernis begrenzt die ganze Reihe und beide Führungsschienen. Mit Linksklick baust du den Kasten ab.
+
+Endet eine Führungsschiene zu früh, fahre in der Kasten-GUI mit der Maus über den Shutterkanal. Der Tooltip zeigt die numerische Block-ID und die Koordinaten des ersten Hindernisses. **Show collisions** schließt die GUI und markiert 15 Sekunden lang alle Blöcke am gemeinsamen Endanschlag mit roten Rahmen. Das funktioniert auch beim Terrassendach.
+
+Reine ELN-Kabel, Leitungsrohre und PLC-Datenkabel lassen den Behang passieren. Sie bleiben beim Ausfahren erhalten. Befindet sich im selben Block ein Gerät oder eine feste Abdeckung, stoppt die Anlage dort. Unsichtbare ELN-Lichtblöcke begrenzen die senkrechte Fahrt ebenfalls nicht.
 
 Trage im Kasten den Namen des Lichtstromkanals und den Shutterkanal ein. Am Wandschalter öffnet ein Rechtsklick mit der Wrench das Feld für den Shutterkanal. Verwende dort denselben Namen wie am Kasten, etwa `Westfenster`. Bestätige mit **Apply** oder Enter. Leere Felder trennen die Verbindung. Reine Kanalnummern sind nicht vorgesehen.
 
@@ -289,11 +327,15 @@ Drücke oben für Auf, unten für Ab und in der Mitte für Stopp. Halte bei Raff
 
 ```js
 tick {
-    setShadePosition("Westfenster", 70);
+    setShadePositionAndAngle("Westfenster", 70, 45);
 }
 ```
 
-Die Position reicht von 0 % (oben) bis 100 % (unten). Der Fahrbefehl hat während der Bewegung Vorrang. Um die Lamellen nach der Fahrt zu öffnen, sende im Stillstand einen neuen Winkel, etwa `setShadeAngle("Westfenster", 0);`. Nur Raffstoren reagieren auf Winkel von −80° bis +80°. Beide Werte werden unabhängig bei Änderung gesendet. Ein manueller Stopp bleibt wirksam, bis sich die Zielposition ändert oder jemand am Schalter eine neue Fahrt startet. Der Beschattungsfunk ist unabhängig vom normalen Signalfunk mit gleichem Kanalnamen.
+Mit `setShadePositionAndAngle(Kanal, Prozent, Grad)` fährt jeder Raffstore auf dem Kanal zuerst auf die Zielposition und stellt danach den Lamellenwinkel ein. Im Beispiel fährt er auf 70 % und dreht die Lamellen anschließend auf 45°. Steht er schon auf 70 %, dreht er sie sofort. Die PLC braucht dafür keinen Timer. Ein Rollladen ohne Lamellen übernimmt nur die Position.
+
+Die Position reicht von 0 % (oben) bis 100 % (unten), der Winkel von −80° bis +80°. Bei Stromausfall bleibt der Auftrag erhalten. Ein manueller Stopp verwirft den ausstehenden Winkel. Unveränderte Aufrufe im `tick` starten die Fahrt nicht erneut. Ändert sich einer der beiden Werte des kombinierten Befehls, erhält die Anlage wieder den ganzen Auftrag.
+
+Mit `setShadePosition("Westfenster", 70);` und `setShadeAngle("Westfenster", 0);` steuerst du die Werte einzeln. Während der Fahrt hat der Fahrwinkel Vorrang. Der Beschattungsfunk ist unabhängig vom normalen Signalfunk mit gleichem Kanalnamen.
 
 ## Flatscreen
 

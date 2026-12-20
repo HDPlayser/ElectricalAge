@@ -1,6 +1,7 @@
 package mods.eln.transparentnode.fence
 
 import mods.eln.misc.Direction
+import mods.eln.misc.withModelColor
 import mods.eln.node.transparent.TransparentNodeEntity
 import mods.eln.sixnode.plc.PlcMonitor
 import net.minecraft.client.renderer.OpenGlHelper
@@ -46,6 +47,7 @@ private fun bolt(x: Double, y: Double, z: Double, scale: Double, rgb: Int) {
     glScaled(scale,scale,scale)
     color(rgb)
     glBegin(GL_TRIANGLES)
+    glNormal3f(0f, 0f, if (z < 0) -1f else 1f)
     glVertex2d(-.12,1.0); glVertex2d(.5,1.0); glVertex2d(-.54,-.14)
     glVertex2d(-.54,-.14); glVertex2d(.54,.14); glVertex2d(-.12,.34)
     glVertex2d(.54,.14); glVertex2d(-.18,.1); glVertex2d(-.45,-1.0)
@@ -82,6 +84,7 @@ private fun warningSign(x: Double, live: Boolean) {
             glTranslated(-300.0,-260.0,0.0)
             glBegin(GL_TRIANGLES)
             color(0x080808)
+            glNormal3f(0f, 0f, 1f)
             glVertex3d(300.0,0.0,.19)
             glVertex3d(0.0,520.0,.19)
             glVertex3d(600.0,520.0,.19)
@@ -212,10 +215,7 @@ private fun header(tile: TransparentNodeEntity, view: FenceView) {
     }
 }
 
-internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) {
-    glPushAttrib(GL_ENABLE_BIT or GL_CURRENT_BIT)
-    glPushMatrix()
-    glDisable(GL_TEXTURE_2D)
+internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) = withModelColor {
     glDisable(GL_CULL_FACE)
     glEnable(GL_NORMALIZE)
     if (tile == null) {
@@ -257,6 +257,4 @@ internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Flo
             glPopMatrix()
         }
     }
-    glPopMatrix()
-    glPopAttrib()
 }

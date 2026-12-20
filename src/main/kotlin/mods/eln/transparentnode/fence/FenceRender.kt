@@ -5,6 +5,11 @@ import mods.eln.gui.*
 import mods.eln.i18n.I18N.tr
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
+import mods.eln.misc.LRDUMask
+import mods.eln.cable.CableRenderDescriptor
+import mods.eln.sixnode.genericcable.GenericCableDescriptor
+import mods.eln.sixnode.thermalcable.ThermalCableDescriptor
+import mods.eln.sixnode.electricalcable.MoltenMetalPileDescriptor
 import mods.eln.node.transparent.*
 import mods.eln.sixnode.plc.PlcMonitor
 import net.minecraft.entity.player.EntityPlayer
@@ -15,6 +20,9 @@ class FenceRender(tile: TransparentNodeEntity, desc: TransparentNodeDescriptor) 
     internal val view = FenceView((desc as FenceDescriptor).kind)
 
     private val swing = if (view.door) DoorSwing() else null
+    private var floorRender: CableRenderDescriptor? = null
+    private var cableAxis = Direction.XP
+    private val floorMask = LRDUMask()
 
     override fun refresh(deltaT: Float) {
         super.refresh(deltaT)
@@ -28,15 +36,35 @@ class FenceRender(tile: TransparentNodeEntity, desc: TransparentNodeDescriptor) 
             xCoord + 1.5, yCoord + 3.0, zCoord + 1.5)
     }
 
-    override fun draw() = drawFence(view, tileEntity, swing?.degrees ?: 0f)
+    override fun draw() {
+        drawFence(view, tileEntity, swing?.degrees ?: 0f)
+        floorRender?.let { drawCable(Direction.YN, it, floorMask, null) }
+    }
 
     override fun getCableRenderSide(side: Direction, lrdu: LRDU) =
-        if (view.door && side == front && lrdu == LRDU.Down) Eln.instance.stdCableRenderSignalBus else null
+        if (view.door && side == front && lrdu == LRDU.Down) Eln.instance.stdCableRenderSignalBus
+        else if (cableAxis.carriesCable(side, lrdu)) floorRender else null
 
     override fun networkUnserialize(stream: DataInputStream) {
         super.networkUnserialize(stream)
         view.front = front!!
         view.paint = stream.readInt()
+        if (!view.door) {
+            val id = stream.readInt()
+            floorRender = null
+            if (id >= 0) {
+                cableAxis = Direction.fromInt(stream.readUnsignedByte())!!
+                floorRender = when (val desc = Eln.sixNodeItem.getDescriptor(id)) {
+                    is GenericCableDescriptor -> desc.render
+                    is ThermalCableDescriptor -> desc.render
+                    is MoltenMetalPileDescriptor -> desc.render
+                    else -> null
+                }
+                for (port in LRDU.values()) {
+                    floorMask[port] = cableAxis.carriesCable(Direction.YN.applyLRDU(port), LRDU.Down)
+                }
+            }
+        }
         if (view.kind == FenceKind.ELECTRIC) view.railLive = stream.readBoolean()
         if (!view.door) return
         view.options.indices.forEach { view.options[it] = stream.readUnsignedByte() }

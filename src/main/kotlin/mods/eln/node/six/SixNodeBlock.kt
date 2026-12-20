@@ -8,6 +8,8 @@ import mods.eln.sixnode.plc.tubeShape
 import cpw.mods.fml.relauncher.Side
 import cpw.mods.fml.relauncher.SideOnly
 import mods.eln.Eln
+import mods.eln.shade.shadeCable
+import mods.eln.shade.sharedShadeBox
 import mods.eln.misc.Direction
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
 import mods.eln.misc.Utils.generateHeightMap
@@ -81,7 +83,10 @@ class SixNodeBlock  // public static ArrayList<Integer> repertoriedItemStackId =
     }
 
     override fun getCollisionBoundingBoxFromPool(par1World: World, par2: Int, par3: Int, par4: Int): AxisAlignedBB? {
-        return if (nodeHasCache(par1World, par2, par3, par4) || hasVolume(par1World, par2, par3, par4)) super.getCollisionBoundingBoxFromPool(par1World, par2, par3, par4) else null
+        if (nodeHasCache(par1World, par2, par3, par4) || hasVolume(par1World, par2, par3, par4))
+            return super.getCollisionBoundingBoxFromPool(par1World, par2, par3, par4)
+        if (!par1World.shadeCable(par2, par3, par4)) return null
+        return par1World.sharedShadeBox(par2, par3, par4)
     }
 
     fun hasVolume(world: World, x: Int, y: Int, z: Int): Boolean {

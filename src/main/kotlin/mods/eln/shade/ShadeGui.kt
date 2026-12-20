@@ -11,6 +11,7 @@ class ShadeGui(private val menu: ShadeContainer) : GuiContainerEln(menu) {
     private lateinit var radio: GuiTextFieldEln
     private var power: GuiTextFieldEln? = null
     private lateinit var applyButton: GuiButtonEln
+    private var showButton: GuiButtonEln? = null
 
     override fun newHelper(): GuiHelperContainer =
         if (menu.panel) HelperStdContainerSmall(this) else HelperStdContainer(this)
@@ -30,10 +31,18 @@ class ShadeGui(private val menu: ShadeContainer) : GuiContainerEln(menu) {
                 setComment(0, tr("Power channel"))
             }
         }
-        applyButton = newGuiButton(10, if (menu.panel) 34 else 61, if (menu.panel) 156 else 118, tr("Apply"))
+        applyButton = newGuiButton(10, if (menu.panel) 34 else 61, if (menu.panel) 156 else 50, tr("Apply"))
+        if (!menu.panel) showButton = newGuiButton(63, 61, 103, tr("Show collisions")).apply {
+            setComment(0, tr("Highlight blocking blocks in red for 15 seconds."))
+        }
     }
 
     override fun guiObjectEvent(obj: IGuiObject) {
+        if (obj === showButton) {
+            ShadeClient.highlight(menu.tile)
+            mc.thePlayer.closeScreen()
+            return
+        }
         if (listOfNotNull(radio, power).any { it.text.trim() != channelName(it.text) }) return
         val name = radio.text.trim()
         val supply = power?.text?.trim().orEmpty()
@@ -53,6 +62,13 @@ class ShadeGui(private val menu: ShadeContainer) : GuiContainerEln(menu) {
             })
         }
         status(radio, menu.tile.channel, menu.radioCount)
+        if (!menu.panel) {
+            val stop = menu.tile.obstacles().firstOrNull()
+            showButton?.enabled = stop != null
+            radio.setComment(2, if (stop != null)
+                tr("Block ID %1$ at X %2$, Y %3$, Z %4$", stop.id, stop.x, stop.y, stop.z)
+            else tr("No obstacle detected"))
+        }
         power?.let { status(it, menu.tile.supply, menu.powerCount) }
         applyButton.enabled = listOfNotNull(radio, power).all { it.text.trim() == channelName(it.text) }
     }

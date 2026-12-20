@@ -1,6 +1,5 @@
 package mods.eln.sixnode.plc
 
-import mods.eln.Eln
 import mods.eln.api.v1.electrical.ElectricalIntegration.SignalBusChannel
 import kotlin.math.roundToInt
 
@@ -12,10 +11,15 @@ internal object PlcMonitor {
     }
 
     fun level(encoded: Int) = (if (encoded < 0) -1 - encoded else encoded) / 10000.0
-    fun volts(encoded: Int): String {
+    fun normalized(encoded: Int): String {
         if (encoded == Int.MIN_VALUE) return "--"
-        val n = (level(encoded) * Eln.SVU * 100).roundToInt()
+        val n = (level(encoded) * 100).roundToInt()
         return "${n / 100}.${n / 10 % 10}${n % 10}"
+    }
+
+    fun percent(encoded: Int): String {
+        val n = (level(encoded) * 1000).roundToInt()
+        return "${n / 10}.${n % 10}%"
     }
 
     val names = SignalBusChannel.values().sortedByDescending { it.id }.map { it.name.lowercase() }

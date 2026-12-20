@@ -26,8 +26,8 @@ object Shades {
     val housing = ShadeBlock(false)
     val switch = ShadeBlock(true)
     val curtain = CurtainBlock()
-    // Keep the old block registered so existing worlds can load and replace it.
-    val closedCurtain = CurtainBlock()
+    // Both registered variants are transparent. Together they encode all four wall sides.
+    val closedCurtain = CurtainBlock(reverse = true)
     val roof = CurtainBlock(true)
     // Chunk.getPrecipitationHeight checks the material, independently of our collision box.
     val openRoof = CurtainBlock(true, Material.circuits)
@@ -97,16 +97,13 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
 
     override fun setBlockBoundsBasedOnState(w: IBlockAccess, x: Int, y: Int, z: Int) {
         val dir = w.getBlockMetadata(x, y, z)
-        if (!panel && dir in 4..7) {
-            when (dir) {
-                4 -> setBlockBounds(0f, .6f, .6f, 1f, 1f, 1f)
-                5 -> setBlockBounds(0f, .6f, 0f, .4f, 1f, 1f)
-                6 -> setBlockBounds(0f, .6f, 0f, 1f, 1f, .4f)
-                7 -> setBlockBounds(.6f, .6f, 0f, 1f, 1f, 1f)
+        if (!panel) {
+            when (dir and 3) {
+                0 -> setBlockBounds(0f, .6f, .6f, 1f, 1f, 1f)
+                1 -> setBlockBounds(0f, .6f, 0f, .4f, 1f, 1f)
+                2 -> setBlockBounds(0f, .6f, 0f, 1f, 1f, .4f)
+                3 -> setBlockBounds(.6f, .6f, 0f, 1f, 1f, 1f)
             }
-        } else if (!panel) {
-            if (dir and 1 == 0) setBlockBounds(0f, .6f, .31f, 1f, 1f, .69f)
-            else setBlockBounds(.31f, .6f, 0f, .69f, 1f, 1f)
         } else when (dir) {
             0 -> setBlockBounds(.29f, .2f, .88f, .71f, .8f, 1f)
             1 -> setBlockBounds(0f, .2f, .29f, .12f, .8f, .71f)
@@ -134,7 +131,10 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
 
     override fun onBlockActivated(w: World, x: Int, y: Int, z: Int, p: EntityPlayer,
                                   face: Int, hx: Float, hy: Float, hz: Float): Boolean {
-        if (!panel || p.heldItem?.let { Utils.isWrench(it) } == true) {
+        val wrench = p.heldItem?.let { Utils.isWrench(it) } == true
+        if (!panel && wrench && w.getBlockMetadata(x, y, z) in 0..3) {
+            if (!w.isRemote) (w.getTileEntity(x, y, z) as? ShadeTile)?.flipWallSide()
+        } else if (!panel || wrench) {
             if (!w.isRemote) p.openGui(Eln.instance, GuiHandler.shadeOpen, w, x, y, z)
         } else if (w.isRemote) {
             val tile = w.getTileEntity(x, y, z) as? ShadeTile ?: return false
@@ -155,7 +155,8 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
 }
 
 // Collision only. The housing renderer draws the continuous surface across cells.
-class CurtainBlock(private val roof: Boolean = false, material: Material = Material.iron) : Block(material) {
+class CurtainBlock(private val roof: Boolean = false, material: Material = Material.iron,
+                   private val reverse: Boolean = false) : Block(material) {
     init {
         setBlockUnbreakable()
         setLightOpacity(0)
@@ -170,16 +171,24 @@ class CurtainBlock(private val roof: Boolean = false, material: Material = Mater
     override fun canCollideCheck(meta: Int, liquids: Boolean) = false
     override fun getCollisionBoundingBoxFromPool(w: World, x: Int, y: Int, z: Int): AxisAlignedBB {
         val meta = w.getBlockMetadata(x, y, z)
-        if (roof) {
-            val dir = ShadeMount.fromMeta(4 + (meta and 3))
-            val free = 1.0 - (meta / 4 + 1) / 4.0
-            return AxisAlignedBB.getBoundingBox(
-                x + if (dir.dx < 0) free else 0.0, y + .74, z + if (dir.dz < 0) free else 0.0,
-                x + if (dir.dx > 0) 1.0 - free else 1.0, y + .86, z + if (dir.dz > 0) 1.0 - free else 1.0)
-        }
-        val bottom = y + 1.0 - (meta / 2 + 1) / 8.0
-        val dx = if (meta and 1 == 0) 0.0 else .44
-        val dz = .44 - dx
-        return AxisAlignedBB.getBoundingBox(x + dx, bottom, z + dz, x + 1.0 - dx, y + 1.0, z + 1.0 - dz)
+        if (roof) return roofBox(x, y, z, meta)
+        val orientation = (meta and 1) + if (reverse) 2 else 0
+        return curtainBox(x, y, z, orientation, meta)
     }
+}
+
+internal fun curtainBox(x: Int, y: Int, z: Int, orientation: Int, meta: Int): AxisAlignedBB {
+    val bottom = y + 1.0 - (meta / 2 + 1) / 8.0
+    val center = curtainCenter(orientation)
+    return if (orientation and 1 == 0)
+        AxisAlignedBB.getBoundingBox(x.toDouble(), bottom, z + center - .06, x + 1.0, y + 1.0, z + center + .06)
+    else AxisAlignedBB.getBoundingBox(x + center - .06, bottom, z.toDouble(), x + center + .06, y + 1.0, z + 1.0)
+}
+
+internal fun roofBox(x: Int, y: Int, z: Int, meta: Int): AxisAlignedBB {
+    val dir = ShadeMount.fromMeta(4 + (meta and 3))
+    val free = 1.0 - (meta / 4 + 1) / 4.0
+    return AxisAlignedBB.getBoundingBox(
+        x + if (dir.dx < 0) free else 0.0, y + .74, z + if (dir.dz < 0) free else 0.0,
+        x + if (dir.dx > 0) 1.0 - free else 1.0, y + .86, z + if (dir.dz > 0) 1.0 - free else 1.0)
 }

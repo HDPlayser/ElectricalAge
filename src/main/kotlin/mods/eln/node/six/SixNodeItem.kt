@@ -11,6 +11,11 @@ import mods.eln.sixnode.plc.LedKind
 import mods.eln.misc.Direction.Companion.fromIntMinecraftSide
 import mods.eln.misc.Utils.addChatMessage
 import mods.eln.sixnode.electricalcable.UtilityCableDescriptor
+import mods.eln.transparentnode.fence.FenceElement
+import mods.eln.transparentnode.fence.isFloorCable
+import mods.eln.transparentnode.fence.fenceView
+import mods.eln.node.transparent.TransparentNodeEntity
+import mods.eln.node.transparent.TransparentNode
 import net.minecraft.block.Block
 import net.minecraft.client.Minecraft
 import net.minecraft.entity.player.EntityPlayer
@@ -64,18 +69,17 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
         val metadata = field_150939_a.onBlockPlaced(world, x, y, z, side, hitX, hitY, hitZ, i1)
         if (placeBlockAt(stack, player, world, x, y, z, side, hitX, hitY, hitZ, metadata)) {
             world.playSoundEffect((x + 0.5f).toDouble(), (y + 0.5f).toDouble(), (z + 0.5f).toDouble(), field_150939_a.stepSound.func_150496_b(), (field_150939_a.stepSound.getVolume() + 1.0f) / 2.0f, field_150939_a.stepSound.pitch * 0.8f)
-            if (descriptor is UtilityCableDescriptor) {
-                if (shouldConsumeUtilityCableLength(player)) {
-                    descriptor.consumeLengthForPlacement(stack)
-                    if (!descriptor.hasLengthForPlacement(stack)) {
-                        stack.stackSize -= 1
-                    }
-                }
-            } else {
-                stack.stackSize -= 1
-            }
+            consumePlacement(stack, player, descriptor)
         }
         return true
+    }
+
+    internal fun consumePlacement(stack: ItemStack, player: EntityPlayer, descriptor: SixNodeDescriptor?) {
+        if (descriptor is UtilityCableDescriptor) {
+            if (!shouldConsumeUtilityCableLength(player)) return
+            descriptor.consumeLengthForPlacement(stack)
+            if (!descriptor.hasLengthForPlacement(stack)) stack.stackSize--
+        } else if (!player.capabilities.isCreativeMode) stack.stackSize--
     }
 
     /**
@@ -87,6 +91,10 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
         val vect = intArrayOf(x, y, z)
         fromIntMinecraftSide(par5)!!.applyTo(vect, 1)
         val descriptor = getDescriptor(par7ItemStack)
+        if (par5 == 1 && descriptor.isFloorCable()) {
+            val tile = par1World.getTileEntity(x, y + 1, z) as? TransparentNodeEntity
+            if (tile != null && tile.fenceView()?.door == false) return true
+        }
         if (!descriptor!!.canBePlacedOnSide(par6EntityPlayer, Coordinate(x, y, z, par1World), fromIntMinecraftSide(par5)!!.inverse)) {
             return false
         }
@@ -117,6 +125,11 @@ class SixNodeItem(b: Block?) : GenericItemBlockUsingDamage<SixNodeDescriptor?>(b
         val direction = if (suspended) Direction.YP else clicked
         val tubeFront = if (suspended) direction.getLRDUGoingTo(clicked) else null
         val blockOld = world.getBlock(x, y, z)
+        if (blockOld === Eln.transparentNodeBlock && clicked == Direction.YN && descriptor.isFloorCable()) {
+            val tile = world.getTileEntity(x, y, z) as? TransparentNodeEntity ?: return false
+            val fence = (tile.node as? TransparentNode)?.element as? FenceElement ?: return false
+            return fence.installCable(player, stack, clicked)
+        }
         val block = Block.getBlockFromItem(this) as SixNodeBlock
         if (blockOld === Blocks.air || blockOld.isReplaceable(world, x, y, z)) {
             val coord = Coordinate(x, y, z, world)

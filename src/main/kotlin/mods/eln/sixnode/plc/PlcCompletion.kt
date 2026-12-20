@@ -97,6 +97,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             wireless,
             Suggestion("getWirelessChannel(\"name\")", "getWirelessChannel(\"|\")"),
             Suggestion("setShadePosition(\"name\", percent)", "setShadePosition(\"|\", 50);"),
+            Suggestion("setShadePositionAndAngle(\"name\", percent, degrees)", "setShadePositionAndAngle(\"|\", 70, 45);"),
             Suggestion("setShadeAngle(\"name\", degrees)", "setShadeAngle(\"|\", 45);"),
             Suggestion("setWirelessChannel(\"name\", value)", "setWirelessChannel(\"|\", 1);"),
             Suggestion("getLedBlocks(A)", "getLedBlocks(|)"),

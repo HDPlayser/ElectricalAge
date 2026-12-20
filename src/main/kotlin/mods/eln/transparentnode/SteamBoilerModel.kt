@@ -1,13 +1,11 @@
 package mods.eln.transparentnode
 
+import mods.eln.misc.withModelColor
 import org.lwjgl.opengl.GL11.*
 import org.lwjgl.util.glu.Cylinder
 import org.lwjgl.util.glu.Disk
 
-internal fun drawBoiler(item: Boolean) {
-    glPushAttrib(GL_ENABLE_BIT or GL_CURRENT_BIT)
-    glPushMatrix()
-    glDisable(GL_TEXTURE_2D)
+internal fun drawBoiler(item: Boolean) = withModelColor {
     glEnable(GL_NORMALIZE)
     if (item) {
         glScalef(.53f, .53f, .53f)
@@ -59,6 +57,4 @@ internal fun drawBoiler(item: Boolean) {
     part(-.48, 0.0, 0.0, .11f, .15f, dark, 'x')
     part(-.495, 0.0, 0.0, .085f, .02f, accent, 'x')
     part(-.5, 0.0, 0.0, .05f, .01f, copper, 'x')
-    glPopMatrix()
-    glPopAttrib()
 }
