@@ -67,6 +67,7 @@ class LightBlockEntity : TileEntity() {
         if (worldObj.isRemote) return
 
         if (lightList.isEmpty()) {
+            mods.eln.ElnProfiler.server.count(5)
             worldObj.setBlockToAir(xCoord, yCoord, zCoord)
             Utils.println("Destroy light at %d %d %d", xCoord, yCoord, zCoord)
             return
@@ -84,6 +85,7 @@ class LightBlockEntity : TileEntity() {
 
         if (light != worldObj.getBlockMetadata(xCoord, yCoord, zCoord)) {
             worldObj.setBlockMetadataWithNotify(xCoord, yCoord, zCoord, light, 2)
+            mods.eln.ElnProfiler.server.count(4)
             worldObj.updateLightByType(EnumSkyBlock.Block, xCoord, yCoord, zCoord)
         }
     }

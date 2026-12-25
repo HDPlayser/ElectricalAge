@@ -45,6 +45,11 @@ public abstract class Bipole extends Component {
 
     public abstract double getCurrent();
 
+    /** Terminal current using the component's usual sign convention at A. */
+    public double getCurrentAt(State pin) {
+        return pin == aPin ? getCurrent() : -getCurrent();
+    }
+
     public double getVoltage() {
         return (aPin == null ? 0 : aPin.state) - (bPin == null ? 0 : bPin.state);
     }

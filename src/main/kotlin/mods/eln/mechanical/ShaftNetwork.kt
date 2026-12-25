@@ -84,8 +84,10 @@ open class ShaftNetwork() : INBTTReady {
         }
     var radsLastPublished = rads
 
+    fun energyAt(speed: Double) = if (mass.isFinite() && speed.isFinite()) mass * speed * speed * 0.5 * Eln.config.getDoubleOrElse("balance.mechanics.shaftEnergyFactor", 0.05) else 0.0
+
     var energy: Double
-        get() = if (mass.isFinite() && rads.isFinite()) mass * rads * rads * 0.5 * Eln.config.getDoubleOrElse("balance.mechanics.shaftEnergyFactor", 0.05) else 0.0
+        get() = energyAt(rads)
         set(value) {
             if(value < 0 || !value.isFinite())
                 rads = 0.0
@@ -94,8 +96,10 @@ open class ShaftNetwork() : INBTTReady {
         }
 
     fun afterSetRads() {
+        mods.eln.ElnProfiler.server.count(1)
         if (_rads < 0) _rads = 0.0
         if (radsLastPublished > _rads * 1.05 || radsLastPublished < _rads * 0.95) {
+            mods.eln.ElnProfiler.server.count(2, elements.size)
             elements.forEach { it.needPublish() }
             radsLastPublished = _rads
         }
@@ -263,86 +267,46 @@ open class ShaftNetwork() : INBTTReady {
      */
     internal fun rebuildNetwork() {
         pruneInvalidParts()
-        // Utils.println(
-        //     "SN.rN: rebuild start net=%d rads=%f parts=%d",
-        //     System.identityHashCode(this),
-        //     rads,
-        //     parts.size
-        // )
-        val unseen = HashSet<ShaftPart>(parts)
+        // A removed endpoint may still be registered in NodeManager during teardown.
+        // Only traverse ports that belonged to this network and have survived.
+        val unseen = parts.filterTo(HashSet()) { !it.element.isShaftElementDestructing() }
         val queue = ArrayDeque<ShaftPart>()
-        val seen = HashSet<ShaftPart>()
-        val curRads = if(rads.isNaN()) 0.0 else rads
-        var shaft = ShaftNetwork()
-        shaft.rads = curRads
-        // Utils.println("SN.rN ----- START -----")
-        while (unseen.size > 0) {
-            shaft.parts.clear();
-            // Do a breadth-first search from an arbitrary element.
-            val start = unseen.iterator().next()
-            unseen.remove(start);
-            if(!(start in seen)) queue.add(start)
-            while (queue.size > 0) {
+        fun enqueue(part: ShaftPart) {
+            if (unseen.remove(part)) queue.add(part)
+        }
+
+        while (unseen.isNotEmpty()) {
+            val component = HashSet<ShaftPart>()
+            enqueue(unseen.first())
+            while (queue.isNotEmpty()) {
                 val next = queue.removeFirst()
-                unseen.remove(next)
-                if (!seen.add(next)) continue
-                if (!isResolvableShaftElement(next.element)) continue
-                if(next.element.isShaftElementDestructing()) continue
-                shaft.parts.add(next)
-                next.element.setShaft(next.side, shaft)
-                // Utils.println("SN.rN visit next = " + next + ", queue.size = " + queue.size)
-                for(side in next.element.shaftConnectivity) {
-                    if (side == next.side || !next.element.isInternallyConnected(next.side, side)) continue
-                    val part = ShaftPart(next.element, side)
-                    if(!(part in seen)) {
-                        queue.add(part)
+                component.add(next)
+                for (side in next.element.shaftConnectivity) {
+                    if (next.element.isInternallyConnected(next.side, side)) {
+                        enqueue(ShaftPart(next.element, side))
                     }
                 }
-                for (linked in next.element.linkedShaftParts(next.side)) {
-                    if (!isResolvableShaftElement(linked.element)) continue
-                    if (!(linked in seen)) {
-                        queue.add(linked)
-                    }
-                }
-                val neighbours = getNeighbours(next.element)
-                for (neighbour in neighbours) {
-                    unseen.remove(neighbour.otherPart)
-                    if(!(neighbour.otherPart in seen)) {
-                        queue.add(neighbour.otherPart)
-                    }
+                next.element.linkedShaftParts(next.side).forEach(::enqueue)
+                for (neighbour in getNeighbours(next.element)) {
+                    if (neighbour.thisPart == next) enqueue(neighbour.otherPart)
                 }
             }
 
-            // Utils.println("SN.rN new shaft, unseen.size = " + unseen.size)
-            // We ran out of network. Any elements remaining in unseen should thus form a new network.
+            // Choose the network before assigning ports. Fixed shafts otherwise
+            // take over a partially built component, splitting it mid-traversal.
+            val shaft = if (component.any { it.element.fixesShaftSpeed }) {
+                StaticShaftNetwork()
+            } else {
+                ShaftNetwork()
+            }
+            shaft.rads = rads
+            shaft.parts.addAll(component)
+            component.forEach { it.element.setShaft(it.side, shaft) }
             shaft.updateCache()
-            // Utils.println(
-            //     "SN.rN: partition net=%d rads=%f parts=%d elements=%d",
-            //     System.identityHashCode(shaft),
-            //     shaft.rads,
-            //     shaft.parts.size,
-            //     shaft.elements.size
-            // )
             shaft.elements.forEach { it.needPublish() }
-            shaft = ShaftNetwork()
-            shaft.rads = curRads
         }
-
-        // Before we exit, make sure the last shaft constructed has its cache rebuilt.
-        shaft.updateCache()
-        // Utils.println(
-        //     "SN.rN: rebuild end trailingNet=%d rads=%f parts=%d elements=%d",
-        //     System.identityHashCode(shaft),
-        //     shaft.rads,
-        //     shaft.parts.size,
-        //     shaft.elements.size
-        // )
-        shaft.elements.forEach { it.needPublish() }
-
-        // At this point, it's likely that `this` is no longer referenced by
-        // any object and will be dropped on return.
-
-        // Utils.println("SN.rN ----- FINISH -----")
+        parts.clear()
+        updateCache()
     }
 
     private fun getNeighbours(from: ShaftElement): ArrayList<ShaftNeighbour> {
@@ -435,6 +399,7 @@ class StaticShaftNetwork() : ShaftNetwork() {
 }
 
 interface ShaftElement {
+    val fixesShaftSpeed: Boolean get() = false
     val shaftMass: Double
     val shaftConnectivity: Array<Direction>
     fun coordonate(): Coordinate

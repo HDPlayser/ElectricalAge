@@ -75,6 +75,7 @@ private fun options(): Map<String, Property> {
         option("balance.generators.solarPanelPowerFactor", tr("Solar panel output multiplier")),
         option("balance.generators.windTurbinePowerFactor", tr("Wind turbine output multiplier")),
         option("balance.generators.waterTurbinePowerFactor", tr("Water turbine output multiplier")),
+        option("balance.generators.steamBoilerOutputFactor", tr("Steam boiler output multiplier")),
         option("balance.generators.heatTurbinePowerFactor", tr("Heat turbine output multiplier")),
         option("balance.generators.fuelGeneratorPowerFactor", tr("Fuel generator output multiplier")),
         option("gameplay.cables.creativeFreeLength", tr("Free cables in creative mode")),

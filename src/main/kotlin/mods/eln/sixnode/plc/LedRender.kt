@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiScreen
 import mods.eln.gui.*
 import org.lwjgl.input.Keyboard
 import net.minecraft.client.renderer.OpenGlHelper
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher
 import net.minecraft.entity.player.EntityPlayer
 import org.lwjgl.opengl.GL11.*
 import java.io.DataInputStream
@@ -20,6 +21,29 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
     internal var tubeMounted = led.tube
         private set
     private var arms = listOf(LRDU.Left, LRDU.Right)
+    internal var tubeLight: TubeLight? = null
+        private set
+    private var nextProbe = 0L
+    private var depth = 64
+
+    internal fun clippedLight(light: TubeLight, now: Long): TubeLight {
+        // Keep the receiver on the first solid floor. Stagger probes to avoid frame spikes.
+        if (now >= nextProbe) {
+            val tile = tileEntity
+            val world = tile.worldObj
+            depth = 64
+            for (i in 1..minOf(tile.yCoord, 64)) {
+                if (world.getBlock(tile.xCoord, tile.yCoord - i, tile.zCoord).isOpaqueCube) {
+                    depth = i
+                    break
+                }
+            }
+            nextProbe = now + 400_000_000L + ((tile.xCoord * 31 + tile.zCoord) and 15) * 10_000_000L
+        }
+        return if (depth == light.depth) light else light.copy(depth = depth)
+    }
+
+    private var runAxis: LRDU? = null
     private val pixels = IntArray(PIXELS)
     private var color = 0xffffff
     internal var channel = ""
@@ -50,11 +74,20 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         }
         if (led.kind == LedKind.STRIP) {
             settings.diffuser = stream.readBoolean()
-            val input = LRDU.fromInt(stream.readUnsignedByte())
-            val output = LRDU.fromInt(stream.readUnsignedByte())
+            val a = stream.readUnsignedByte()
+            val b = stream.readUnsignedByte()
+            val input = LRDU.fromInt(a and 3)
+            val output = LRDU.fromInt(b and 3)
             arms = if (led.tube && connectedSide.mask == 0) tubeArms(connectedSide, front ?: LRDU.Left)
                 else stripArms(connectedSide, input, output)
             for (i in pixels.indices) pixels[i] = stream.readInt()
+            if (led.tube && side == Direction.YP) {
+                val axis = arms.firstOrNull() ?: input
+                tubeLight = tubeLightAt(tileEntity.xCoord, tileEntity.yCoord, tileEntity.zCoord,
+                    axis == LRDU.Down || axis == LRDU.Up, readTubeOptics(a, b), settings.diffuser, pixels)
+            }
+            runAxis = if (led.tube && side == Direction.YP)
+                straightTubeAxis(arms, connectedSide, settings.diffuser, pixels) else null
         }
     }
 
@@ -78,9 +111,41 @@ class LedRender(tile: SixNodeEntity, side: Direction, descriptor: SixNodeDescrip
         glEnd()
     }
 
+    override fun cameraDrawOptimisation() = runAxis == null
+
+    override fun getRenderBoundingBox(tileEntity: SixNodeEntity): net.minecraft.util.AxisAlignedBB? {
+        val axis = runAxis ?: return null
+        // Every possible leader must stay visible when only the far end is on screen.
+        val x = tileEntity.xCoord
+        val y = tileEntity.yCoord
+        val z = tileEntity.zCoord
+        val dx = if (axis == LRDU.Up) TUBE_WINDOW - (x and (TUBE_WINDOW - 1)) else 1
+        val dz = if (axis == LRDU.Right) TUBE_WINDOW - (z and (TUBE_WINDOW - 1)) else 1
+        return net.minecraft.util.AxisAlignedBB.getBoundingBox(x.toDouble(), y.toDouble(), z.toDouble(),
+            (x + dx).toDouble(), y + 1.0, (z + dz).toDouble())
+    }
+
+    private fun drawRun(axis: LRDU) {
+        val tile = tileEntity
+        val alongX = axis == LRDU.Up
+        val position = if (alongX) tile.xCoord else tile.zCoord
+        val length = tubeRunLength(position) { step ->
+            val x = if (alongX) position + step else tile.xCoord
+            val z = if (alongX) tile.zCoord else position + step
+            val other = tile.worldObj.getTileEntity(x, tile.yCoord, z) as? SixNodeEntity
+            val render = other?.elementRenderList?.get(side.int) as? LedRender
+            render != null && !other.isInvalid && render.runAxis == axis && render.pixels[0] == pixels[0] &&
+                other.getDistanceFrom(TileEntityRendererDispatcher.staticPlayerX,
+                    TileEntityRendererDispatcher.staticPlayerY,
+                    TileEntityRendererDispatcher.staticPlayerZ) < other.getMaxRenderDistanceSquared()
+        }
+        if (length > 0) LedTubeRenderer.drawRun(axis, length, pixels[0])
+    }
+
     override fun drawCableAuto() = panel == null && !tubeMounted
 
     override fun draw() {
+        runAxis?.let { return drawRun(it) }
         super.draw()
         if (panel != null) {
             FlatscreenRenderer.draw(panel, connectedSide.mask)

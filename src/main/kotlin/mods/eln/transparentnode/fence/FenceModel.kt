@@ -2,9 +2,11 @@ package mods.eln.transparentnode.fence
 
 import mods.eln.misc.Direction
 import mods.eln.misc.withModelColor
+import mods.eln.misc.StaticGeometry
 import mods.eln.node.transparent.TransparentNodeEntity
 import mods.eln.sixnode.plc.PlcMonitor
 import net.minecraft.client.renderer.OpenGlHelper
+import net.minecraft.client.renderer.texture.DynamicTexture
 import org.lwjgl.opengl.GL11.*
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -17,14 +19,14 @@ private const val YELLOW = 0xFFCE19
 private fun color(rgb: Int) = glColor3ub((rgb shr 16).toByte(), (rgb shr 8).toByte(), rgb.toByte())
 
 // Coordinates in sixteenths of a block, measured from the base centre.
-private fun box(x: Double, y: Double, z: Double, width: Double, height: Double, depth: Double, rgb: Int) {
+private fun box(x: Double, y: Double, z: Double, width: Double, height: Double, depth: Double, rgb: Int? = null) {
     val l = x - width/2
     val r = x + width/2
     val b = y - height/2
     val t = y + height/2
     val n = z - depth/2
     val f = z + depth/2
-    color(rgb)
+    if (rgb != null) color(rgb)
     glBegin(GL_QUADS)
     glNormal3f(0f,0f,1f)
     glVertex3d(l,b,f); glVertex3d(r,b,f); glVertex3d(r,t,f); glVertex3d(l,t,f)
@@ -69,22 +71,18 @@ private fun drawFlash(points: IntArray, depth: Double, rgb: Int) {
     glEnd()
 }
 
-private fun warningSign(x: Double, live: Boolean) {
-    val oldX = OpenGlHelper.lastBrightnessX
-    val oldY = OpenGlHelper.lastBrightnessY
-    glPushAttrib(GL_ENABLE_BIT)
-    glDisable(GL_LIGHTING)
-    try {
-        // Face each side toward the viewer so the arrow never appears mirrored.
-        for (side in 0..1) {
-            glPushMatrix()
-            glTranslated(x, 1.62 * 16.0, 0.0) // Standing player eye height in model units.
-            glRotatef(180f * side,0f,1f,0f)
-            glScaled(.0065,-.0065,1.0)
-            glTranslated(-300.0,-260.0,0.0)
+private fun signFaces(highlight: Boolean) = StaticGeometry {
+    for (side in 0..1) {
+        glPushMatrix()
+        glRotatef(180f * side, 0f, 1f, 0f)
+        glScaled(.0065, -.0065, 1.0)
+        glTranslated(-300.0, -260.0, 0.0)
+        glNormal3f(0f, 0f, 1f)
+        if (highlight) {
+            drawFlash(core, .25, 0xFFFFDB)
+        } else {
             glBegin(GL_TRIANGLES)
             color(0x080808)
-            glNormal3f(0f, 0f, 1f)
             glVertex3d(300.0,0.0,.19)
             glVertex3d(0.0,520.0,.19)
             glVertex3d(600.0,520.0,.19)
@@ -94,23 +92,75 @@ private fun warningSign(x: Double, live: Boolean) {
             glVertex3d(556.0,491.0,.21)
             glEnd()
             drawFlash(flash,.23,0x050505)
-            if (live) {
-                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f)
-                drawFlash(core,.25,0xFFFFDB)
-                OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldX, oldY)
-            }
-            glPopMatrix()
         }
-    } finally {
-        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldX, oldY)
-        glPopAttrib()
+        glPopMatrix()
     }
 }
 
+private val sign = signFaces(false)
+private val glow = signFaces(true)
+
+private fun warningSign(x: Double, live: Boolean) {
+    glPushAttrib(GL_ENABLE_BIT)
+    glPushMatrix()
+    glTranslated(x, 1.62 * 16.0, 0.0)
+    glDisable(GL_LIGHTING)
+    sign.draw()
+    if (live) {
+        val oldX = OpenGlHelper.lastBrightnessX
+        val oldY = OpenGlHelper.lastBrightnessY
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f)
+        glow.draw()
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, oldX, oldY)
+    }
+    glPopMatrix()
+    glPopAttrib()
+}
+
+// A repeat spans one model unit horizontally and four vertically. The center
+// texel is solid white, so posts and signs can use the same binding as the mesh.
+internal fun fenceGridPixels() = IntArray(16 * 64) { index ->
+    val x = index % 16
+    val y = index / 16
+    if (x in 7..8 || y in 14..17) -1 else 0x00ffffff
+}
+
+private val gridTexture by lazy {
+    DynamicTexture(16, 64).apply {
+        fenceGridPixels().copyInto(textureData)
+        updateDynamicTexture()
+        glBindTexture(GL_TEXTURE_2D, glTextureId)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    }
+}
+
+private val panels = mutableMapOf<Int, StaticGeometry>()
+
 private fun mesh(x: Double, width: Double, height: Double, metal: Int) {
-    for (i in 1 until width.toInt()) box(x-width/2+i, height/2, 0.0, .13, height-1, .14, metal)
-    for (i in 1..height.toInt() step 4) box(x, i.toDouble(), .08, width, .2, .17, metal)
-    box(x, height-.6, 0.0, width, .34, .4, metal)
+    val key = width.toInt() * 64 + height.toInt()
+    val panel = panels.getOrPut(key) {
+        StaticGeometry {
+            val r = width / 2
+            val v = (height - .5) / 4
+            glBegin(GL_QUADS)
+            glNormal3f(0f, 0f, 1f)
+            glTexCoord2d(.5, .125); glVertex3d(-r, .5, 0.0)
+            glTexCoord2d(width+.5, .125); glVertex3d(r, .5, 0.0)
+            glTexCoord2d(width+.5, v); glVertex3d(r, height-.5, 0.0)
+            glTexCoord2d(.5, v); glVertex3d(-r, height-.5, 0.0)
+            glEnd()
+            glTexCoord2f(.5f, .5f)
+            box(0.0, height-.6, 0.0, width, .34, .4)
+        }
+    }
+    color(metal)
+    glPushMatrix()
+    glTranslated(x, 0.0, 0.0)
+    panel.draw()
+    glPopMatrix()
 }
 
 private fun orient(front: Direction) {
@@ -166,22 +216,51 @@ private fun wire(a: WirePoint, b: WirePoint, y: Double) {
     glPopMatrix()
 }
 
-private fun fenceTop(tile: TransparentNodeEntity?, view: FenceView, sides: List<Direction>, h: Double, metal: Int) {
-    // A corner has one physical bracket. Both runs terminate at the same pair of insulators.
+// The colored post and bracket precede the dark base and insulators so a single
+// list can inherit any paint color. Wire ends still follow neighboring posts.
+private data class Post(val height: Double, val lean: Direction?)
+private val posts = mutableMapOf<Post, StaticGeometry>()
+
+private fun post(height: Double, lean: Direction?, metal: Int) {
+    color(metal)
+    posts.getOrPut(Post(height, lean)) {
+        StaticGeometry {
+            box(0.0,height/2,0.0,1.6,height,1.6)
+            if (lean != null) {
+                glPushMatrix()
+                orient(lean)
+                glTranslated(0.0,height-.5,0.0)
+                glRotatef(LEAN_ANGLE,1f,0f,0f)
+                box(0.0,3.4,0.0,1.4,6.9,1.4)
+                for (y in insulators) box(0.0,y,.84,1.0,.92,1.0,DARK)
+                glPopMatrix()
+            }
+            box(0.0,.5,0.0,2.0,1.0,2.0,DARK)
+        }
+    }.draw()
+}
+
+private data class WireRun(val lean: Direction, val side: Direction, val neighborLean: Direction?)
+private val runs = mutableMapOf<WireRun, StaticGeometry>()
+
+private fun fenceTop(tile: TransparentNodeEntity?, view: FenceView, sides: List<Direction>, h: Double) {
     glPushMatrix()
-    orient(view.lean)
-    glTranslated(0.0,h-.5,0.0)
-    glRotatef(LEAN_ANGLE,1f,0f,0f)
-    box(0.0,3.4,0.0,1.4,6.9,1.4,metal)
-    for (y in insulators) box(0.0,y,.84,1.0,.92,1.0,DARK)
-    glPopMatrix()
+    glTranslated(0.0,h,0.0)
     for (side in sides) {
         val neighbor = tile?.adjoiningFence(side)
-        for (i in wireOffsets.indices) {
-            val start = view.anchor(wireOffsets[i])
-            wire(start, start.wireEnd(side, neighbor, wireOffsets[i]), h + wireHeights[i])
-        }
+        val key = WireRun(view.lean, side, neighbor?.takeIf { it.kind == FenceKind.ELECTRIC }?.lean)
+        runs.getOrPut(key) {
+            // Capture endpoints only. Never keep a reference to a world or mutable fence.
+            val segments = wireOffsets.map { offset ->
+                val start = view.anchor(offset)
+                start to start.wireEnd(side, neighbor, offset)
+            }
+            StaticGeometry {
+                segments.forEachIndexed { i, (start, end) -> wire(start, end, wireHeights[i]) }
+            }
+        }.draw()
     }
+    glPopMatrix()
 }
 
 private fun header(tile: TransparentNodeEntity, view: FenceView) {
@@ -215,7 +294,7 @@ private fun header(tile: TransparentNodeEntity, view: FenceView) {
     }
 }
 
-internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) = withModelColor {
+internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) = withModelColor({ gridTexture.glTextureId }) {
     glDisable(GL_CULL_FACE)
     glEnable(GL_NORMALIZE)
     if (tile == null) {
@@ -233,10 +312,9 @@ internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Flo
         val electric = view.kind == FenceKind.ELECTRIC
         val height = if (tile == null || tile.hasFenceTop()) 48.0 else 32.0
         val h = if (electric) height - 6.0 else height
-        box(0.0,h/2,0.0,1.6,h,1.6,metal)
-        box(0.0,.5,0.0,2.0,1.0,2.0,DARK)
+        post(h, if (electric) view.lean else null, metal)
         val sides = arms(tile,view)
-        if (electric) fenceTop(tile, view, sides, h, metal)
+        if (electric) fenceTop(tile, view, sides, h)
         for (axis in listOf(Direction.ZP, Direction.XP)) {
             val left = axis.left() in sides
             val right = axis.right() in sides

@@ -64,10 +64,13 @@ internal class BuckBoostControl {
         if (high < low || !high.isFinite() || !low.isFinite()) return null
         val voltage = target.coerceIn(low, high)
         var result = OneWayDcDcMath.solve(input, output, voltage / input.voltage, voltage, efficiency) ?: return null
-        // Reduce allowed dissipation by 10 W per degree until shutdown.
-        if (temperature >= THROTTLE_CELSIUS) {
-            val power = (SHUTDOWN_CELSIUS - temperature) * 10.0 / loss(1.0)
-            if (result.power > power) {
+        // Blend into the existing dissipation limit over the first 10 degrees.
+        if (temperature > THROTTLE_CELSIUS) {
+            val limit = (SHUTDOWN_CELSIUS - temperature) * 10.0 / loss(1.0)
+            if (result.power > limit) {
+                val x = ((temperature - THROTTLE_CELSIUS) / 10.0).coerceAtMost(1.0)
+                val blend = x * x * (3.0 - 2.0 * x)
+                val power = limit + (result.power - limit) * (1.0 - blend)
                 throttling = true
                 val v = output.voltage
                 val limited = (v + sqrt(v * v + 4.0 * power * output.resistance)) / 2.0

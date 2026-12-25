@@ -2,6 +2,8 @@ package mods.eln.sixnode.plc
 
 import mods.eln.Eln
 import mods.eln.i18n.I18N.tr
+import mods.eln.misc.UtilsClient
+import net.minecraft.util.ResourceLocation
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.OpenGlHelper
 import org.lwjgl.BufferUtils
@@ -9,6 +11,17 @@ import org.lwjgl.opengl.GL11.*
 import kotlin.math.*
 
 internal object FlatscreenRenderer {
+    private val white = ResourceLocation("eln", "sprites/white.png")
+
+    // KUDA samples the bound texture even on fixed-function solid-color quads.
+    private fun solidColor() {
+        OpenGlHelper.setActiveTexture(OpenGlHelper.defaultTexUnit)
+        glEnable(GL_TEXTURE_2D)
+        UtilsClient.bindTexture(white)
+        glTexCoord2f(.5f, .5f)
+        glNormal3f(0f, 0f, 1f)
+    }
+
     private val plane = BufferUtils.createDoubleBuffer(4)
 
     private fun clip(index: Int, x: Double, y: Double, offset: Double) {
@@ -52,7 +65,7 @@ internal object FlatscreenRenderer {
             housing?.drawNoBind()
             glPopMatrix()
         }
-        glDisable(GL_TEXTURE_2D)
+        solidColor()
         glDisable(GL_CULL_FACE)
         glDisable(GL_LIGHTING)
         glTranslated(0.0, 0.0, PANEL_DEPTH)
@@ -76,11 +89,14 @@ internal object FlatscreenRenderer {
             position()
             glDisable(GL_LIGHTING)
             glDisable(GL_CULL_FACE)
-            glDisable(GL_TEXTURE_2D)
-            glDepthMask(false)
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240f, 240f)
+            // Reserved near-fullbright pair identifies just the active glass in KUDA-ELN.
+            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 239f, 238f)
+            glDepthFunc(GL_LEQUAL)
+            glDepthMask(true)
             glColor3f(0f, 0f, 0f)
             rect(0.0, 0.0, 1.0, 1.0)
+            glDepthMask(false)
+            glTranslated(0.0, 0.0, .0005)
             if (!tile.conflict && tile.image == null) return
             clip(0, 1.0, 0.0, 0.0)
             clip(1, -1.0, 0.0, 1.0)
@@ -110,7 +126,7 @@ internal object FlatscreenRenderer {
         glScaled(factor, factor, 1.0)
         glEnable(GL_TEXTURE_2D)
         Minecraft.getMinecraft().fontRenderer.drawString(message, 0, 0, color or -0x1000000)
-        glDisable(GL_TEXTURE_2D)
+        solidColor()
     }
 
     private fun rect(x: Double, y: Double, u: Double, v: Double) {

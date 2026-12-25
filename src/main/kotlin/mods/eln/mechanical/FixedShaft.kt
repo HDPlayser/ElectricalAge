@@ -23,6 +23,7 @@ class FixedShaftDescriptor(name: String, override val obj: Obj3D) : SimpleShaftD
 }
 
 class FixedShaftElement(node: TransparentNode, desc_: TransparentNodeDescriptor) : SimpleShaftElement(node, desc_) {
+    override val fixesShaftSpeed = true
     override val shaftMass = 10.0
 
     override var shaft: ShaftNetwork = StaticShaftNetwork()

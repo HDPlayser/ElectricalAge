@@ -13,7 +13,6 @@ import mods.eln.sim.ElectricalLoad
 import mods.eln.sim.IProcess
 import mods.eln.sim.ThermalLoadInitializer
 import mods.eln.sim.mna.component.Resistor
-import mods.eln.sim.mna.component.VoltageSource
 import mods.eln.sim.mna.misc.IRootSystemPreStepProcess
 import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
@@ -53,10 +52,8 @@ class GeneratorDescriptor(
     val nominalU = nominalU
     val generationEfficiency = 0.95
     val nominalCurrent = nominalP / nominalU
-    val regulatorRampTime = 0.75
     val regulatorCurrentLimit = nominalCurrent * 1.5
     val regulatorDroopResistance = nominalU * 0.05 / nominalCurrent
-    val regulatorVoltageFilterTime = 0.15
     override val sound = "eln:generator"
 
     init {
@@ -88,7 +85,7 @@ class GeneratorDescriptor(
 
     override fun addInformation(stack: ItemStack, player: EntityPlayer, list: MutableList<String>, par4: Boolean) {
         list.add(tr("Converts mechanical energy into electricity, or (badly) vice versa."))
-        list.add(tr("Integrated regulator: ramps field and limits output current."))
+        list.add(tr("Output voltage follows shaft speed. Parallel generators share the load and limit output current."))
         list.add(tr("Nominal usage ->"))
         list.add(Utils.plotVolt(tr("  Voltage out: "), nominalU.toDouble()))
         list.add(Utils.plotPower(tr("  Power out: "), nominalP.toDouble()))
@@ -172,14 +169,15 @@ class GeneratorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) 
     SimpleShaftElement(node, desc_) {
     val desc = desc_ as GeneratorDescriptor
     private var regulatorVoltageTarget = 0.0
-    private var regulatorCurrentLimitRequest = 0.0
-    private var regulatorFilteredOutputVoltage = 0.0
 
     internal val inputLoad = NbtElectricalLoad("inputLoad")
     internal val negativeLoad = NbtElectricalLoad("negativeLoad")
     internal val positiveLoad = NbtElectricalLoad("positiveLoad")
     internal val inputToPositiveResistor = Resistor(inputLoad, positiveLoad)
-    internal val electricalPowerSource = VoltageSource("PowerSource", positiveLoad, if (desc.bipolarTerminals) negativeLoad else null)
+    internal val electricalPowerSource = GeneratorSource(
+        positiveLoad, if (desc.bipolarTerminals) negativeLoad else null,
+        desc.regulatorDroopResistance, desc.regulatorCurrentLimit, desc
+    ) { shaft }
     internal val electricalProcess = GeneratorElectricalProcess()
     internal val shaftProcess = GeneratorShaftProcess()
 
@@ -218,32 +216,8 @@ class GeneratorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) 
 
     inner class GeneratorElectricalProcess : IProcess, IRootSystemPreStepProcess {
         override fun process(time: Double) {
-            val targetU = desc.RtoU.getValue(shaft.rads).coerceAtLeast(0.0)
-            val dt = if (time > 0.0) time else Eln.simulator.electricalPeriod
-            val th = positiveLoad.getSubSystem().getTh(positiveLoad, electricalPowerSource)
-            val rampRate = desc.nominalU / desc.regulatorRampTime
-            regulatorVoltageTarget = when {
-                regulatorVoltageTarget < targetU ->
-                    (regulatorVoltageTarget + rampRate * dt).coerceAtMost(targetU)
-                else ->
-                    (regulatorVoltageTarget - rampRate * dt).coerceAtLeast(targetU)
-            }
-
-            val commandedVoltage = if (th.isHighImpedance()) {
-                regulatorCurrentLimitRequest = 0.0
-                regulatorVoltageTarget
-            } else {
-                regulatorCurrentLimitRequest = desc.regulatorCurrentLimit.toDouble()
-                generatorVoltage(regulatorVoltageTarget, th.voltage, th.resistance,
-                    desc.regulatorDroopResistance, regulatorCurrentLimitRequest)
-            }
-            regulatorFilteredOutputVoltage = if (regulatorFilteredOutputVoltage <= 0.0) {
-                commandedVoltage
-            } else {
-                val alpha = (dt / desc.regulatorVoltageFilterTime).coerceIn(0.0, 1.0)
-                regulatorFilteredOutputVoltage + (commandedVoltage - regulatorFilteredOutputVoltage) * alpha
-            }
-            electricalPowerSource.setVoltage(regulatorFilteredOutputVoltage)
+            regulatorVoltageTarget = desc.RtoU.getValue(shaft.rads).coerceAtLeast(0.0)
+            mods.eln.ElnProfiler.server.timed(3) { electricalPowerSource.regulate(regulatorVoltageTarget) }
         }
 
         override fun rootSystemPreStepProcess() {
@@ -333,7 +307,7 @@ class GeneratorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) 
             info.put(tr("Voltage"), Utils.plotVolt("", electricalPowerSource.getVoltage()))
             info.put(tr("Current"), Utils.plotAmpere("", electricalPowerSource.getCurrent()))
             info.put(tr("Regulator target"), Utils.plotVolt("", regulatorVoltageTarget))
-            info.put(tr("Regulator current limit"), Utils.plotAmpere("", regulatorCurrentLimitRequest))
+            info.put(tr("Regulator current limit"), Utils.plotAmpere("", desc.regulatorCurrentLimit))
             info.put(tr("Temperature"), plotAmbientCelsius("", thermal.temperature))
         }
         return info

@@ -13,8 +13,7 @@ import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeDescriptor
 import mods.eln.sim.ElectricalLoad
 import mods.eln.sim.ThermalLoad
-import mods.eln.sim.mna.component.VoltageSource
-import mods.eln.sim.mna.process.TransformerInterSystemProcess
+import mods.eln.sim.mna.component.Transformer as GridWinding
 import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
 import mods.eln.sim.process.destruct.ThermalLoadWatchDog
@@ -28,9 +27,6 @@ import java.io.IOException
 
 data class Transformer(
     val secondaryLoad: NbtElectricalLoad,
-    val primaryVoltageSource: VoltageSource,
-    val secondaryVoltageSource: VoltageSource,
-    val interSystemProcess: TransformerInterSystemProcess,
     val voltageSecondaryWatchdog: VoltageStateWatchDog
 )
 
@@ -79,24 +75,13 @@ class ElectricalPoleElement(node: TransparentNode, descriptor: TransparentNodeDe
 
         if (desc.includeTransformer) {
             val secondaryLoad = NbtElectricalLoad("secondaryLoad")
-            val primaryVoltageSource = VoltageSource("primaryVoltageSource", electricalLoad, null)
-            val secondaryVoltageSource = VoltageSource("secondaryVoltageSource", secondaryLoad, null)
-            val interSystemProcess = TransformerInterSystemProcess(electricalLoad, secondaryLoad, primaryVoltageSource, secondaryVoltageSource)
             val voltageSecondaryWatchdog = VoltageStateWatchDog(secondaryLoad)
-
-            trafo = Transformer(
-                secondaryLoad,
-                primaryVoltageSource,
-                secondaryVoltageSource,
-                interSystemProcess,
-                voltageSecondaryWatchdog
-            )
+            trafo = Transformer(secondaryLoad, voltageSecondaryWatchdog)
 
             desc.cableDescriptor.applyTo(secondaryLoad, 4.0)
 
             electricalLoadList.add(secondaryLoad)
-            electricalComponentList.add(primaryVoltageSource)
-            electricalComponentList.add(secondaryVoltageSource)
+            electricalComponentList.add(GridWinding(electricalLoad, secondaryLoad).apply { ratio = 0.25 })
             slowProcessList.add(voltageSecondaryWatchdog.setDestroys(exp))
 
             // Publish load from time to time.
@@ -104,20 +89,6 @@ class ElectricalPoleElement(node: TransparentNode, descriptor: TransparentNodeDe
         } else {
             trafo = null
         }
-    }
-
-    override fun disconnectJob() {
-        super.disconnectJob()
-        trafo?.apply {
-            Eln.simulator.mna.removeProcess(interSystemProcess)
-        }
-    }
-
-    override fun connectJob() {
-        trafo?.apply {
-            Eln.simulator.mna.addProcess(interSystemProcess)
-        }
-        super.connectJob()
     }
 
     override fun multiMeterString(side: Direction): String {
@@ -209,7 +180,6 @@ class ElectricalPoleElement(node: TransparentNode, descriptor: TransparentNodeDe
         trafo?.apply {
             voltageSecondaryWatchdog.setNominalVoltage(Eln.instance.veryHighVoltageCableDescriptor.electricalNominalVoltage)
             secondaryMaxCurrent = desc.cableDescriptor.electricalMaximalCurrent.toFloat()
-            interSystemProcess.setRatio(0.25)
         }
         super.initialize()
     }

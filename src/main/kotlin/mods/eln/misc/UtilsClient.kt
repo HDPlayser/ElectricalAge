@@ -604,6 +604,7 @@ object UtilsClient {
 
     @JvmStatic
     fun glDeleteListsAllSafe() {
+        StaticGeometry.invalidateAll()
         try {
             for (id in glListsAllocated) {
                 GL11.glDeleteLists(id, 1)

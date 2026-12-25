@@ -120,6 +120,7 @@ class JsonConfig @JvmOverloads constructor(
         spec(path = "analytics.playerUuidOptIn", defaultValue = false, comment = "Opt into sending the player UUID with analytics."),
         spec(path = "analytics.playerUuid", defaultValue = "", comment = "Locally generated UUID used when analytics.playerUuidOptIn is enabled."),
         spec(path = "world.poles.directPlacementEnabled", defaultValue = true, comment = "Enable direct air-to-ground pole placement."),
+        spec(path = "balance.generators.steamBoilerOutputFactor", defaultValue = 1.0, comment = "Steam produced per unit of boiler heat. Use a positive multiplier."),
         spec(path = "balance.generators.heatTurbinePowerFactor", defaultValue = 1.0),
         spec(path = "balance.generators.solarPanelPowerFactor", defaultValue = 1.0),
         spec(path = "balance.generators.windTurbinePowerFactor", defaultValue = 1.0),

@@ -80,6 +80,7 @@ abstract class SimpleNodeEntity(override val nodeUuid: String) : TileEntity(), I
     fun onBlockActivated(entityPlayer: EntityPlayer?, side: Direction?, vx: Float, vy: Float, vz: Float): Boolean {
         if (!worldObj.isRemote) {
             if (node == null) return false
+            if (mods.eln.server.console.NetworkProbe.useMeter(entityPlayer!!, node!!)) return true
             node!!.onBlockActivated(entityPlayer!!, side!!, vx, vy, vz)
             return true
         }

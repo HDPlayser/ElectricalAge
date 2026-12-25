@@ -4,6 +4,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SteamBoilerTest {
+    @Test fun steamMultiplierScalesHeatConsumptionAndDisplayedRateTogether() {
+        val energy = steamBatchEnergy(2.0)
+        assertEquals(2, batches(BOILING_ENERGY, 4, 4000, energy))
+        assertEquals(1, batches(BOILING_ENERGY, 4, 1000, energy))
+        assertEquals(0, batches(BOILING_ENERGY, 4, 4000, steamBatchEnergy(0.5)))
+        assertEquals(2722, maximumSteamRate(3600.0, energy))
+        assertEquals(1361, maximumSteamRate(3600.0, steamBatchEnergy(1.0)))
+    }
+
     @Test fun heaterOutputDependsOnlyOnTheInstalledElement() {
         val copper = 240.0 * 240.0 / 600.0
         assertEquals(600.0, elementPower(240.0, copper, 750.0))

@@ -355,7 +355,12 @@ public class Simulator /* ,IPacketHandler */ {
 
     @SubscribeEvent
     public void tick(ServerTickEvent event) {
-        if (event.phase != Phase.START) return;
+        mods.eln.ElnProfiler.Window profile = mods.eln.ElnProfiler.server;
+        if (event.phase != Phase.START) {
+            profile.end();
+            return;
+        }
+        profile.begin(System.nanoTime());
         if (pleaseCrash) throw new StackOverflowError();
         long stackStart;
 
@@ -389,7 +394,9 @@ public class Simulator /* ,IPacketHandler */ {
                     p.process(electricalPeriod);
                 }
 
-                electricalNsStack += System.nanoTime() - stackStart;
+                long electricalElapsed = System.nanoTime() - stackStart;
+                electricalNsStack += electricalElapsed;
+                profile.addTime(2, electricalElapsed);
             } else {
                 dt = thermalTimeout;
                 thermalTimeout += thermalPeriod;
@@ -425,6 +432,7 @@ public class Simulator /* ,IPacketHandler */ {
         destructableSet.clear();
 
         slowNsStack += System.nanoTime() - stackStart;
+        if (profile.getActive()) profile.addTime(1, System.nanoTime() - startTime);
         avgTickTime += 1.0 / 20 * ((int) (System.nanoTime() - startTime) / 1000);
 
         if (++printTimeCounter == 20) {

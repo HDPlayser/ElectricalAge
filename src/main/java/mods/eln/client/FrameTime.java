@@ -41,10 +41,21 @@ public class FrameTime {
     float deltaT = 0.02f;
     long oldNanoTime = 0;
     boolean boot = true;
+    private int previousChunks;
 
     @SubscribeEvent
     public void tick(RenderTickEvent event) {
-        if (event.phase != Phase.START) return;
+        mods.eln.ElnProfiler.Window profile = mods.eln.ElnProfiler.client;
+        if (event.phase != Phase.START) {
+            if (profile.getActive()) {
+                int chunks = net.minecraft.client.renderer.WorldRenderer.chunksUpdated;
+                profile.count(0, Math.max(0, chunks - previousChunks));
+                profile.end();
+            }
+            return;
+        }
+        profile.begin(System.nanoTime());
+        if (profile.getActive()) previousChunks = net.minecraft.client.renderer.WorldRenderer.chunksUpdated;
 
         long nanoTime = System.nanoTime();
 
@@ -57,6 +68,7 @@ public class FrameTime {
         oldNanoTime = nanoTime;
         Iterator<NodeBlockEntity> i = NodeBlockEntity.clientList.iterator();
         World w = Minecraft.getMinecraft().theWorld;
+        mods.eln.sixnode.plc.TubeShader.update(w, nanoTime);
 
         if (!Utils.isGameInPause()) {
             float deltaTcaped = getNotCaped2();
@@ -68,6 +80,7 @@ public class FrameTime {
                 }
                 e.clientRefresh(deltaTcaped);
             }
+            if (profile.getActive()) profile.addTime(1, System.nanoTime() - nanoTime);
         }
     }
 }

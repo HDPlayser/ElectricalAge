@@ -438,6 +438,7 @@ abstract class NodeBase {
             if (player.dimension != coordinate.dimension) continue
             if (!playerManager.isPlayerWatchingChunk(player, coordinate.x / 16, coordinate.z / 16)) continue
             Utils.sendPacketToClient(publishPacket!!, player)
+            mods.eln.ElnProfiler.server.count(3)
         }
         if (needNotify) {
             needNotify = false
@@ -448,6 +449,7 @@ abstract class NodeBase {
 
     fun publishToPlayer(player: EntityPlayerMP?) {
         Utils.sendPacketToClient(publishPacket!!, player!!)
+        mods.eln.ElnProfiler.server.count(3)
     }
 
     fun dropItem(itemStack: ItemStack?) {

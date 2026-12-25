@@ -292,6 +292,7 @@ public class SubSystem {
     }
 
     public double solve(State pin) {
+        mods.eln.ElnProfiler.server.count(0, 1);
         if (!matrixValid) {
             generateMatrix();
         }

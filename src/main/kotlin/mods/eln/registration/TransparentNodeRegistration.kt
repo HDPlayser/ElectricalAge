@@ -755,6 +755,17 @@ object TransparentNodeRegistration {
             TR_NAME(I18N.Type.NONE, "Steam Boiler")))
         // Former high-voltage boilers use the same descriptor without a second creative entry.
         transparentNodeItem.doubleEntry(boilerId, 30 + (id shl 6))
+        transparentNodeItem.addDescriptor(32 + (id shl 6), mods.eln.transparentnode.SubmersiblePumpDescriptor(
+            TR_NAME(I18N.Type.NONE, "Submersible Pump")))
+
+        run {
+            subId = 31
+            val desc = TachometerDescriptor(
+                TR_NAME(I18N.Type.NONE, "Large Tachometer"),
+                Eln.obj.getObj("Tachometer")
+            ).applyLargeMachineLayout()
+            transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
+        }
     }
 
     private fun registerElectricalFurnace(id: Int) {

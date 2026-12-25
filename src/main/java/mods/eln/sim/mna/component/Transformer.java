@@ -1,7 +1,6 @@
 package mods.eln.sim.mna.component;
 
 import mods.eln.sim.mna.SubSystem;
-import mods.eln.sim.mna.misc.MnaConst;
 import mods.eln.sim.mna.state.CurrentState;
 import mods.eln.sim.mna.state.State;
 
@@ -19,7 +18,10 @@ public class Transformer extends Bipole {
     double ratio = 1;
 
     public void setRatio(double ratio) {
+        if (!Double.isFinite(ratio) || ratio <= 0.0) throw new IllegalArgumentException("Invalid transformer ratio");
+        if (this.ratio == ratio) return;
         this.ratio = ratio;
+        dirty();
     }
 
     public double getRatio() {
@@ -45,6 +47,8 @@ public class Transformer extends Bipole {
 
     @Override
     public void applyToSubsystem(SubSystem s) {
+        // The two winding equations jointly enforce Vb = ratio * Va and
+        // Ia + ratio * Ib = 0, including when power flows from B to A.
         s.addToA(bPin, bCurrentState, 1.0);
         s.addToA(bCurrentState, bPin, 1.0);
         s.addToA(bCurrentState, aPin, -ratio);
@@ -61,6 +65,11 @@ public class Transformer extends Bipole {
 
     @Override
     public double getCurrent() {
-        return 0;
+        return aCurrentState.state;
+    }
+
+    @Override
+    public double getCurrentAt(State pin) {
+        return pin == aPin ? aCurrentState.state : bCurrentState.state;
     }
 }

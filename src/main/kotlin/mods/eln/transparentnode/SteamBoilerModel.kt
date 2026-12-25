@@ -2,8 +2,6 @@ package mods.eln.transparentnode
 
 import mods.eln.misc.withModelColor
 import org.lwjgl.opengl.GL11.*
-import org.lwjgl.util.glu.Cylinder
-import org.lwjgl.util.glu.Disk
 
 internal fun drawBoiler(item: Boolean) = withModelColor {
     glEnable(GL_NORMALIZE)
@@ -11,32 +9,14 @@ internal fun drawBoiler(item: Boolean) = withModelColor {
         glScalef(.53f, .53f, .53f)
         glTranslatef(0f, -.5f, 0f)
     }
-    val tube = Cylinder()
-    val cap = Disk()
+    boilerGeometry.draw()
+}
+
+private val boilerGeometry = machineGeometry {
     val steel = 0x586472
     val dark = 0x263342
     val copper = 0xCB773F
     val accent = 0x2679AB
-    fun part(x: Double, y: Double, z: Double, radius: Float, length: Float, color: Int,
-             axis: Char = 'y', square: Boolean = false) {
-        glPushMatrix()
-        glTranslated(x, y, z)
-        when (axis) {
-            'y' -> glRotatef(-90f, 1f, 0f, 0f)
-            'x' -> glRotatef(90f, 0f, 1f, 0f)
-        }
-        val sides = if (square) 4 else 32
-        if (square) glRotatef(45f, 0f, 0f, 1f)
-        glColor3ub((color shr 16).toByte(), (color shr 8).toByte(), color.toByte())
-        tube.draw(radius, radius, length, sides, 1)
-        glPushMatrix()
-        glRotatef(180f, 1f, 0f, 0f)
-        cap.draw(0f, radius, sides, 1)
-        glPopMatrix()
-        glTranslatef(0f, 0f, length)
-        cap.draw(0f, radius, sides, 1)
-        glPopMatrix()
-    }
     part(0.0, -.5, 0.0, .59f, .09f, dark, square = true)
     part(0.0, -.41, 0.0, .39f, 1.65f, 0xDDDCD2)
     for (y in listOf(-.41, 1.19)) part(0.0, y, 0.0, .403f, .06f, steel)

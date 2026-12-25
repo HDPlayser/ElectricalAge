@@ -11,6 +11,25 @@ import net.minecraft.util.Vec3
 
 internal const val TUBE_RADIUS = 2.0 / 16.0
 
+// Aligned windows never span chunk sections, even at negative coordinates.
+// A zero length means the preceding renderer already covers this position.
+internal const val TUBE_WINDOW = 8
+
+internal inline fun tubeRunLength(position: Int, matches: (Int) -> Boolean): Int {
+    val index = position and (TUBE_WINDOW - 1)
+    if (index > 0 && matches(-1)) return 0
+    var length = 1
+    while (index + length < TUBE_WINDOW && matches(length)) length++
+    return length
+}
+
+internal fun straightTubeAxis(arms: List<LRDU>, links: LRDUMask, diffuse: Boolean, pixels: IntArray): LRDU? {
+    if (!diffuse || arms.size != 2 || arms[0].inverse() != arms[1] ||
+        !links[arms[0]] || !links[arms[1]] || pixels.any { it != pixels[0] }) return null
+    // Suspended tubes mount on YP. Up and Right point toward positive X and Z.
+    return if (LRDU.Up in arms) LRDU.Up else LRDU.Right
+}
+
 internal fun tubeArms(links: LRDUMask, front: LRDU): List<LRDU> =
     if (links.mask == 0) listOf(front, front.inverse()) else stripArms(links, front, front.inverse())
 

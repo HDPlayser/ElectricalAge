@@ -70,6 +70,19 @@ internal fun beamLevel(watts: Double, angle: Int): Int {
     return (15 * sqrt(watts / 50.0 * 90 / angle)).roundToInt().coerceIn(1, 15)
 }
 
+// Two direction bytes have six unused bits apiece. Keep the packet length and
+// the two low direction bits unchanged. Zero metadata is the legacy format.
+internal fun tubeOptics(settings: LedSettings): Int {
+    val angle = if (settings.beam) settings.angle else 0
+    val level = if (settings.beam) beamLevel(settings.watts, settings.angle) else 15
+    return (level shl 8) or angle
+}
+
+internal fun tubeDirections(input: Int, output: Int, optics: Int): Int =
+    ((input or ((optics and 63) shl 2)) shl 8) or output or ((optics shr 6) shl 2)
+
+internal fun readTubeOptics(input: Int, output: Int) = (input shr 2) or ((output shr 2) shl 6)
+
 internal const val BEAM_PERIOD = 6
 
 // Sample a fan perpendicular to the strip. The cap bounds work even at 180 degrees.

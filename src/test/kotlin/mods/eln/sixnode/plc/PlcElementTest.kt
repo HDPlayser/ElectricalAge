@@ -12,6 +12,44 @@ import net.minecraft.nbt.NBTTagCompound
 import kotlin.test.*
 
 class PlcElementTest {
+    @Test fun probeEditsAreValidatedAndVersioned() {
+        val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
+        val original = "digital(A, false);"
+        unit.saveProgram(original)
+        val revision = unit.probeProgram()["revision"] as String
+        val replacement = "digital(D, true);"
+        assertEquals(false, unit.probeEdit(revision, replacement, false)["applied"])
+        assertEquals("syntax", unit.probeEdit(revision, "if (", true)["error"])
+        assertEquals("invalid_source", unit.probeEdit(revision, " ".repeat(4097), true)["error"])
+        assertEquals(original, unit.probeProgram()["source"])
+        assertNull(unit.probeProgram()["draft"])
+        assertEquals(true, unit.probeEdit(revision, replacement, true)["applied"])
+        assertEquals("conflict", unit.probeEdit(revision, original, true)["error"])
+        val tag = NBTTagCompound()
+        unit.writeToNBT(tag)
+        assertEquals(replacement, tag.getString("plcSource"))
+        val next = unit.probeProgram()["revision"] as String
+        unit.saveProgram("if (")
+        assertEquals("conflict", unit.probeEdit(next, original, true)["error"])
+    }
+
+    @Test fun probeDistinguishesWiringAndDrivenZero() {
+        val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
+        val wire = mods.eln.sim.ElectricalConnection(unit.electricalLoadList[49], unit.electricalLoadList[0])
+        wire.onAddToRootSystem()
+        val driver = unit.electricalComponentList[49] as NbtElectricalGateOutputProcess
+        driver.setHighImpedance(false)
+        driver.setOutputNormalizedSafe(0.0)
+        val ports = com.google.gson.Gson().toJsonTree(unit.inspectPlc()).asJsonObject["ports"].asJsonArray
+        assertEquals(4, ports.size())
+        val channels = ports[3].asJsonObject["channels"].asJsonArray
+        assertEquals(16, channels.size())
+        assertEquals("D.red", channels[1].asJsonObject["name"].asString)
+        assertEquals("output", channels[1].asJsonObject["mode"].asString)
+        assertTrue(channels[1].asJsonObject["connected"].asBoolean)
+        assertFalse(channels[0].asJsonObject["connected"].asBoolean)
+    }
+
     @Test fun syntaxErrorsPersistSeparatelyFromRunningProgram() {
         val unit = PlcElement(SixNode(), Direction.ZP, descriptor)
         val good = "digital(D, true);"

@@ -246,7 +246,7 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
     inner class MotorElectricalProcess : IProcess, IRootSystemPreStepProcess {
         override fun process(time: Double) {
             val noTorqueU = desc.radsToU.getValue(shaft.rads)
-            val dt = if (time > 0.0) time else Eln.simulator.electricalPeriod
+            val dt = if (time > 0.0) time else Eln.simulator.mna.preStepPeriod
 
             val th = getSupplyThevenin(noTorqueU)
             val supplyPresent = !th.isHighImpedance() && th.voltage > desc.nominalU * 0.1
@@ -256,11 +256,8 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
                 driveCurrentRequest = 0.0
                 driveFilteredSupplyVoltage = th.voltage.coerceAtLeast(0.0)
                 driveStallTimer = 0.0
-                val idleVoltage = if (th.isHighImpedance()) {
-                    noTorqueU
-                } else {
-                    maxOf(noTorqueU, th.voltage)
-                }
+                val idleVoltage = idleMotorVoltage(noTorqueU, desc.nominalU.toDouble(),
+                    th.voltage, th.resistance, desc.driveCurrentLimit.toDouble())
                 powerSource.setVoltage(idleVoltage)
                 return
             }
@@ -304,12 +301,13 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
             }
 
             // getTh probes the source itself, including the winding resistance.
-            powerSource.setVoltage(th.voltage - driveCurrentRequest * th.resistance)
+            val command = th.voltage - driveCurrentRequest * th.resistance
+            powerSource.setVoltage(command.coerceIn(minOf(noTorqueU, th.voltage), th.voltage))
         }
         private fun getSupplyThevenin(noTorqueU: Double): MotorSupplyThevenin {
             val positiveSystem = wireLoad.subSystem ?: return MotorSupplyThevenin(noTorqueU, MnaConst.highImpedance)
-            val positive = positiveSystem.getTh(wireLoad, powerSource)
-            if (positive.voltage.isNaN()) {
+            val positive = mods.eln.ElnProfiler.server.timed(4) { positiveSystem.getTh(wireLoad, powerSource) }
+            if (!positive.voltage.isFinite() || !positive.resistance.isFinite() || positive.resistance <= 0.0) {
                 positive.voltage = noTorqueU
                 positive.resistance = MnaConst.highImpedance
             }
@@ -333,20 +331,25 @@ class MotorElement(node: TransparentNode, desc_: TransparentNodeDescriptor) :
         }
     }
 
+    internal fun probeValues() = mapOf(
+        "targetRadS" to driveSpeedTarget, "requestedA" to driveCurrentRequest,
+        "inputA" to -powerSource.current, "inputW" to -powerSource.power,
+        "internalV" to powerSource.voltage, "filteredSupplyV" to driveFilteredSupplyVoltage,
+        "ratedA" to desc.driveCurrentLimit.toDouble(), "ratedRadS" to desc.nominalRads.toDouble()
+    )
+
     inner class MotorShaftProcess : IProcess {
         override fun process(time: Double) {
-            val p = powerSource.power
-            var E = -p * time
-            if (E.isNaN())
-                E = 0.0
-            if(E < 0) {
-                // Pushing power--this is very inefficient
-                E = E * 10.0
-            }
-            maybePublishP(E / time)
-            E -= defaultDrag * Math.max(shaft.rads, 1.0) * time
-            shaft.energy += E * desc.efficiency
-            thermal.movePowerTo(E * (1 - desc.efficiency))
+            if (time <= 0.0 || !time.isFinite()) return
+            val input = -powerSource.power
+            val energy = shaft.energy
+            val work = motorWork(input, desc.nominalP.toDouble(), time, desc.efficiency,
+                energy, shaft.energyAt(driveSpeedTarget))
+            val drag = defaultDrag * maxOf(shaft.rads, 1.0) * time
+            shaft.energy = (energy + work - drag).coerceAtLeast(0.0)
+            maybePublishP(work / time)
+            val lossW = input - work / time
+            if (lossW.isFinite()) thermal.movePowerTo(lossW.coerceAtLeast(0.0))
         }
     }
 

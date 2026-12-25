@@ -4,6 +4,8 @@ import mods.eln.Eln
 import mods.eln.misc.Coordinate
 import mods.eln.sim.IProcess
 import mods.eln.sixnode.lampsupply.LampSupplyElement
+import mods.eln.sixnode.wirelesssignal.IWirelessSignalSpot
+import mods.eln.sixnode.wirelesssignal.WirelessUtils
 import net.minecraft.inventory.InventoryBasic
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
@@ -42,31 +44,71 @@ internal class ShadeSender {
     }
 }
 
+// A blind's connection display searches backwards, keeping each hop's transmitter range.
+internal class ShadeReach(
+    private val origin: Coordinate,
+    private val reverse: Boolean = false,
+    private val range: Int = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32),
+    private val spots: List<IWirelessSignalSpot> = IWirelessSignalSpot.spots
+) {
+    private data class Point(val at: Coordinate, val range: Int)
+
+    private fun linked(a: Point, b: Point) = if (reverse)
+        WirelessUtils.isInRange(b.at, a.at, b.range.toDouble())
+    else WirelessUtils.isInRange(a.at, b.at, a.range.toDouble())
+
+    private val repeaters by lazy {
+        val remaining = spots.map { Point(it.coordonate, it.range) }
+            .filterTo(mutableListOf()) { it.at.dimension == origin.dimension }
+        val reached = mutableListOf<Point>()
+        var source = Point(origin, range)
+        var next = 0
+        while (remaining.isNotEmpty()) {
+            val candidates = remaining.iterator()
+            while (candidates.hasNext()) {
+                val candidate = candidates.next()
+                if (linked(source, candidate)) {
+                    reached.add(candidate)
+                    candidates.remove()
+                }
+            }
+            if (next == reached.size) break
+            source = reached[next++]
+        }
+        reached
+    }
+
+    fun contains(at: Coordinate): Boolean {
+        if (at.dimension != origin.dimension) return false
+        // Preserve the original direct link. Only relayed paths use radio attenuation.
+        if (origin.trueDistanceTo(at) <= range) return true
+        val target = Point(at, range)
+        return repeaters.any { linked(it, target) }
+    }
+}
+
 internal object ShadeRadio {
     val loaded = mutableSetOf<ShadeTile>()
     val controllers = mutableMapOf<ShadeSender, Pair<Coordinate, Set<String>>>()
 
     fun connections(tile: ShadeTile, panel: Boolean): Int {
         if (tile.channel.isBlank() || !panel && tile.kind == 0) return 0
-        val pos = Coordinate(tile)
-        val range = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32)
-        fun near(at: Coordinate) = at.dimension == pos.dimension && at.trueDistanceTo(pos) <= range
+        val reach = ShadeReach(Coordinate(tile), reverse = !panel)
         val count = loaded.count {
             it.channel == tile.channel && (if (panel) it.kind != 0 && it.first else it.getBlockType() === Shades.switch) &&
-                near(Coordinate(it))
+                reach.contains(Coordinate(it))
         }
-        return count + if (panel) 0 else controllers.values.count { (at, names) -> tile.channel in names && near(at) }
+        return count + if (panel) 0 else controllers.values.count { (at, names) -> tile.channel in names && reach.contains(at) }
     }
 
     // Null value stops travel. Relative commands tilt the slats without changing travel.
     fun send(at: Coordinate, channel: String, tilt: Boolean, value: Double?, relative: Boolean = false,
              finalAngle: Double? = null) {
         if (channel.isBlank()) return
-        val range = Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32)
+        val reach = ShadeReach(at)
         for (tile in loaded) {
             if (tile.kind == 0 || !tile.first || tile.channel != channel) continue
-            val pos = Coordinate(tile)
-            if (pos.dimension != at.dimension || pos.trueDistanceTo(at) > range) continue
+            if (!reach.contains(Coordinate(tile))) continue
             if (relative && tile.kind == 1) tile.command(false, if (value!! > 0) 0.0 else 100.0, false)
             else tile.command(tilt, if (relative) value?.unaryMinus() else value, relative, finalAngle)
         }
@@ -408,6 +450,8 @@ class ShadeTile : TileEntity() {
     }
 
     override fun getRenderBoundingBox(): AxisAlignedBB {
+        // FastCraft 1.25 skips its camera-based occlusion test for Forge's infinite box.
+        if (kind == 2 && drop > 0.0 && ShadeShadowPass.active()) return INFINITE_EXTENT_AABB
         val mount = ShadeMount.fromMeta(getBlockMetadata())
         val length = height.toDouble()
         return AxisAlignedBB.getBoundingBox(xCoord.toDouble(), yCoord.toDouble(), zCoord.toDouble(),

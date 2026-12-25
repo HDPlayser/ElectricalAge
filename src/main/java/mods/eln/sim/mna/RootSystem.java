@@ -37,6 +37,11 @@ public class RootSystem {
         this.interSystemOverSampling = interSystemOverSampling;
     }
 
+    /** Time budget per pre-step invocation for controllers that integrate over time. */
+    public double getPreStepPeriod() {
+        return dt / Math.max(1, interSystemOverSampling);
+    }
+
     public void addComponent(Component c) {
         addComponents.add(c);
         c.onAddToRootSystem();

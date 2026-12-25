@@ -10,7 +10,17 @@ class TransparentNodeRender : TileEntitySpecialRenderer() {
         if (tileEntity.elementRender == null) return
         GL11.glPushMatrix()
         GL11.glTranslatef(x.toFloat() + .5f, y.toFloat() + .5f, z.toFloat() + .5f)
-        tileEntity.elementRender!!.draw()
+        val renderer = tileEntity.elementRender!!
+        val profile = mods.eln.ElnProfiler.client
+        val start = if (profile.active) System.nanoTime() else 0L
+        renderer.draw()
+        if (profile.active) {
+            val elapsed = System.nanoTime() - start
+            profile.addTime(2, elapsed)
+            if (renderer is mods.eln.mechanical.ShaftRender) profile.addTime(3, elapsed)
+            val desc = renderer.transparentNodeDescriptor
+            profile.recordDraw(desc, "transparent", tileEntity.elementRenderId.toInt(), desc.name, renderer, elapsed)
+        }
         GL11.glPopMatrix()
     }
 }

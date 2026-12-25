@@ -34,6 +34,7 @@ class ElnConsoleCommands: ICommand {
             ElnIconsCommand(),
             ElnPoleMapCommand(),
             ElnStopShaftCommand(),
+            NetworkProbe,
             ElnResetAmbientTempsCommand(),
             ElnResetLampLifeCommand(),
             ElnZoneDumpCommand(),

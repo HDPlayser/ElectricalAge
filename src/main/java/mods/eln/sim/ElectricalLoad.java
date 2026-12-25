@@ -39,7 +39,7 @@ public class ElectricalLoad extends VoltageStateLineReady {
         double current = 0;
         for (Component c : getConnectedComponents()) {
             if (c instanceof Bipole && (!(c instanceof Line)))
-                current += Math.abs(((Bipole) c).getCurrent());
+                current += Math.abs(((Bipole) c).getCurrentAt(this));
         }
         return current * 0.5;
     }

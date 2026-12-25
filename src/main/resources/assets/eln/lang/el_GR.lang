@@ -2,6 +2,7 @@
 
 # Appearing in multiple source files
 %1$,_%2$,_%3$=%1$, %2$, %3$
+%1$_/_%2$_mB=%1$ / %2$ mB
 %1$_V=%1$ V
 %1$_W=%1$ W
 %1$_is_not_in_range!=Το %1$ είναι εκτός εύρους!
@@ -50,6 +51,7 @@ Discharge_power\:_%1$W=Ισχύς εκφόρτισης: %1$W
 Disconnected=Disconnected
 Efficiency=Απόδοση
 Electrical_cable_slot=Θέση ηλεκτρικού καλωδίου
+Electrical_power=Electrical power
 End_of_life=Τέλος ζωής
 Energy=Ενέργεια
 Entity_filter_slot=Θέση φίλτρου οντοτήτων
@@ -803,6 +805,7 @@ Destruction_by_overheating=Destruction by overheating
 Destruction_by_overvoltage=Destruction by overvoltage
 Direct_pole_placement=Direct pole placement
 EU_per_watt=EU per watt
+Electrical_Age=Electrical Age
 Free_cables_in_creative_mode=Free cables in creative mode
 Fuel_generator_output_multiplier=Fuel generator output multiplier
 Heat_turbine_output_multiplier=Heat turbine output multiplier
@@ -813,6 +816,7 @@ Resistor_heat_damage=Resistor heat damage
 Shaft,_crank_and_turbine_explosions=Shaft, crank and turbine explosions
 Shaft_overspeed_damage=Shaft overspeed damage
 Solar_panel_output_multiplier=Solar panel output multiplier
+Steam_boiler_output_multiplier=Steam boiler output multiplier
 Water_turbine_output_multiplier=Water turbine output multiplier
 Wind_turbine_output_multiplier=Wind turbine output multiplier
 
@@ -1020,7 +1024,7 @@ Player_crankable_shaft=Άξονας με μανιβέλα παίκτη
 
 # src/main/kotlin/mods/eln/mechanical/Generator.kt
 Converts_mechanical_energy_into_electricity,_or_(badly)_vice_versa.=Μετατρέπει μηχανική ενέργεια σε ηλεκτρισμό, ή (κακώς) το αντίστροφο.
-Integrated_regulator\:_ramps_field_and_limits_output_current.=Ενσωματωμένος ρυθμιστής: αυξάνει το πεδίο και περιορίζει το ρεύμα εξόδου.
+Output_voltage_follows_shaft_speed._Parallel_generators_share_the_load_and_limit_output_current.=Output voltage follows shaft speed. Parallel generators share the load and limit output current.
 Regulator_current_limit=Όριο ρεύματος ρυθμιστή
 Regulator_current_limit\:_=Όριο ρεύματος ρυθμιστή: 
 Regulator_target=Στόχος ρυθμιστή
@@ -1187,6 +1191,7 @@ Monster_Filter.name=Φίλτρο Τεράτων
 Motor_Cowling.name=Κάλυμμα Κινητήρα
 MultiMeter.name=Πολύμετρο
 NTC_Thermistor.name=Θερμίστορ NTC
+Network_Debug_Meter.name=Network Debug Meter
 Nibble_Memory_Chip.name=Τσιπ Μνήμης Nibble
 On/OFF_Regulator_10_Percent.name=Ρυθμιστής On/Off 10%
 On/OFF_Regulator_1_Percent.name=Ρυθμιστής On/Off 1%
@@ -1741,6 +1746,7 @@ Large_Generator.name=Μεγάλη Γεννήτρια
 Large_Rheostat.name=Μεγάλος Ροοστάτης
 Large_Shaft_Motor.name=Μεγάλος Κινητήρας Άξονα
 Large_Steam_Turbine.name=Μεγάλη Ατμοστρόβιλος
+Large_Tachometer.name=Large Tachometer
 Legacy_DC-DC_Converter.name=Μετατροπέας DC-DC (Παλαιού Τύπου)
 Life_Oriented_Battery.name=Μπαταρία Προσανατολισμένη στη Διάρκεια Ζωής
 Low_Power_Receiver_Antenna.name=Κεραία Λήψης Χαμηλής Ισχύος
@@ -1771,6 +1777,7 @@ Steam_Turbine.name=Ατμοστρόβιλος
 Stone_Heat_Furnace.name=Πέτρινος Κλίβανος Θερμότητας
 StreetLightWall.name=Φωτιστικό Δρόμου Τοίχου
 String_Lights.name=Φωτάκια Σειράς
+Submersible_Pump.name=Submersible Pump
 Tachometer.name=Στροφόμετρο
 Thermal_Heat_Exchanger.name=Θερμικός Εναλλάκτης
 Transmission_Tower.name=Πύργος Μεταφοράς T2
@@ -1783,6 +1790,12 @@ Wind_Turbine.name=Ανεμογεννήτρια
 Wire_Combiner.name=Συνδυαστής Συρμάτων
 Wire_Insulator.name=Μονωτής Συρμάτων
 Wire_Roller.name=Κύλινδρος Συρμάτων
+
+# src/main/kotlin/mods/eln/server/console/NetworkProbe.kt
+Network_diagnostics_require_operator_permission.=Network diagnostics require operator permission.
+Network_export_failed._Check_the_server_log.=Network export failed. Check the server log.
+Network_saved_to_eln-probes/latest.json_(%1$_electrical_states,_%2$_components,_%3$_shafts).=Network saved to eln-probes/latest.json (%1$ electrical states, %2$ components, %3$ shafts).
+Usage\:_/eln_probe_<dimension>_<x>_<y>_<z>=Usage: /eln probe <dimension> <x> <y> <z>
 
 # src/main/kotlin/mods/eln/shade/ShadeGui.kt
 Apply=Apply
@@ -2064,10 +2077,8 @@ Set_min/max_values_in_GUI\nto_map_temperature_to_output.=Ορίστε ελάχ./
 Biome_temperature=Θερμοκρασία βιώματος
 
 # src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
-%1$_/_%2$_mB=%1$ / %2$ mB
 %1$_mB/s=%1$ mB/s
 %1$_°C=%1$ °C
-Electrical_power=Electrical power
 Flow_rates_(5_s_average)=Flow rates (5 s average)
 Heater_limit=Heater limit
 Insert_heating_element=Insert heating element
@@ -2141,10 +2152,23 @@ Transferred_power=Transferred power
 Use_a_Copper_Thermal_Cable_at_the_back_to_prevent_overheating_under_load.=Use a Copper Thermal Cable at the back to prevent overheating under load.
 Without_a_signal_cable_the_output_follows_the_fixed_voltage.=Without a signal cable the output follows the fixed voltage.
 
+# src/main/kotlin/mods/eln/transparentnode/PumpGui.kt
+%1$_mB/t=%1$ mB/t
++%1$=+%1$
+No_water_below_pump=No water below pump
+Pumped_water=Pumped water
+Required_power=Required power
+Target_flow=Target flow
+
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Copper thermal cables on either side can supplement or replace electricity.
 Insert_a_heating_element_for_electrical_operation.=Insert a heating element for electrical operation.
 Power_at_the_front,_water_at_the_lower_rear,_steam_on_top.=Power at the front, water at the lower rear, steam on top.
+
+# src/main/kotlin/mods/eln/transparentnode/SubmersiblePump.kt
+0-500_mB/t,_up_to_2000_W=0-500 mB/t, up to 2000 W
+Front\:_200_V_input._Rear\:_water_outlet.=Front: 200 V input. Rear: water outlet.
+Place_the_center_over_water.=Place the center over water.
 
 # src/main/kotlin/mods/eln/transparentnode/ThermalHeatExchanger.kt
 Cold_->_Hot_\=_consumes_heat=Κρύο -> Ζεστό = καταναλώνει θερμότητα

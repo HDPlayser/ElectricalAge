@@ -1,5 +1,25 @@
 package mods.eln.mechanical
 
+// Limit the generator command against the measured circuit, even on a shorted bus.
+internal fun idleMotorVoltage(emf: Double, ratedV: Double, busV: Double, ohms: Double, limitA: Double): Double {
+    val openCircuit = emf.coerceIn(0.0, ratedV)
+    if (ohms > 1e8) return openCircuit
+    return openCircuit.coerceIn(busV, busV + ohms * limitA)
+}
+
+// Bound only positive drive work. A turbine may legitimately spin this shaft faster.
+internal fun motorWork(inputW: Double, ratedW: Double, seconds: Double, efficiency: Double,
+                       energyJ: Double, targetJ: Double): Double {
+    if (!inputW.isFinite() || !seconds.isFinite() || seconds <= 0.0) return 0.0
+    val work = if (inputW < 0.0) {
+        // Preserve the deliberately poor reverse efficiency.
+        maxOf(-energyJ, inputW * seconds * 10.0 * efficiency)
+    } else {
+        minOf((targetJ - energyJ).coerceAtLeast(0.0), minOf(inputW, ratedW) * seconds * efficiency)
+    }
+    return if (work.isFinite()) work else 0.0
+}
+
 internal class MotorCurrentController {
     private var integral = 0.0
     private var current = 0.0
@@ -22,10 +42,4 @@ internal class MotorCurrentController {
         current = current.coerceAtMost(available)
         return current
     }
-}
-
-internal fun generatorVoltage(target: Double, bus: Double, resistance: Double, droop: Double, limit: Double): Double {
-    // Solve U = target - I * droop and U = bus + I * resistance together.
-    val current = ((target - bus) / (resistance + droop)).coerceAtMost(limit)
-    return (bus + current * resistance).coerceAtLeast(0.0)
 }

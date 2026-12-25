@@ -5,6 +5,15 @@ import mods.eln.misc.Direction
 import kotlin.test.*
 
 class FenceTest {
+    @Test fun gridHasTransparentOpeningsAndOpaqueSolidSample() {
+        val pixels = fenceGridPixels()
+        assertEquals(16 * 64, pixels.size)
+        assertEquals(184, pixels.count { it == -1 })
+        assertTrue(pixels.filterIndexed { i, _ -> i % 16 in 7..8 }.all { it == -1 })
+        assertEquals(0, pixels[32 * 16] ushr 24)
+        assertEquals(-1, pixels[16 * 16])
+    }
+
     @Test fun bracketFollowsPlacementAndWiresMeetAtEveryCorner() {
         for (look in horizontal) {
             val post = FenceView(FenceKind.ELECTRIC).apply { front = look.inverse }

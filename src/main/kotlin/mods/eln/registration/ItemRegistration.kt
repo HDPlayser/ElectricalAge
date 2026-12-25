@@ -1028,6 +1028,12 @@ object ItemRegistration {
             Eln.allMeterElement = element
         }
         run {
+            subId = 3
+            element = GenericItemUsingDamageDescriptor(I18N.TR_NAME(I18N.Type.NONE, "Network Debug Meter"), "AllMeter")
+            Eln.sharedItem.addElement(subId + (id shl 6), element)
+            mods.eln.server.console.NetworkProbe.meter = element
+        }
+        run {
             subId = 8
             completId = subId + (id shl 6)
             element = WirelessSignalAnalyserItemDescriptor(

@@ -154,6 +154,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private var owner: Any? = null
     private var frame: IntArray? = null
     private var lease = 0
+    private var optics = 0
     private var pixels = IntArray(PIXELS)
     private var input = LRDU.Left
     private var output = LRDU.Right
@@ -296,6 +297,11 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private fun show(colors: IntArray?, offset: Int, from: LRDU, to: LRDU, controller: LedSettings = settings) {
         lease = if (colors == null) 0 else 3
         var changed = from != input || to != output || settings.diffuser != controller.diffuser
+        if (tubeMounted) {
+            val next = tubeOptics(controller)
+            if (next != optics) changed = true
+            optics = next
+        }
         settings.diffuser = controller.diffuser
         input = from
         output = to
@@ -371,8 +377,7 @@ class LedElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         }
         if (kind == LedKind.STRIP) {
             stream.writeBoolean(settings.diffuser)
-            stream.writeByte(input.dir)
-            stream.writeByte(output.dir)
+            stream.writeShort(tubeDirections(input.dir, output.dir, optics))
             pixels.forEach(stream::writeInt)
         }
     }

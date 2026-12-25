@@ -41,6 +41,10 @@ class TachometerDescriptor(baseName: String, obj: Obj3D) : SimpleShaftDescriptor
     override val obj = obj
     override val static = arrayOf(obj.getPart("Stand"), obj.getPart("Cowl"))
     override val rotating = arrayOf(obj.getPart("Shaft"))
+
+    init {
+        shaftMass = 0.5
+    }
 }
 
 open class TachometerElement(node: TransparentNode, desc_: TransparentNodeDescriptor) : SimpleShaftElement(node, desc_), IConfigurable {
@@ -51,7 +55,6 @@ open class TachometerElement(node: TransparentNode, desc_: TransparentNodeDescri
         val DefaultMaxRads = 2500f
     }
 
-    override val shaftMass = 0.5
     private val outputGate = NbtElectricalGateOutput("rpmOutput")
     private val outputGateProcess = NbtElectricalGateOutputProcess("rpmOutputProcess", outputGate)
     private var minRads = DefaultMinRads

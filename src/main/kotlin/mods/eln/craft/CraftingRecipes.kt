@@ -760,6 +760,10 @@ object CraftingRecipes {
         addRecipe(findItemStack("Safety Door"), "FS", "FC",
             'F', findItemStack("Industrial Fence"), 'S', findItemStack("Signal Cable"),
             'C', findItemStack("Copper Cable"))
+        addRecipe(findItemStack("Submersible Pump"), "ICI", "IMI", "PBP",
+            'I', firstExistingOre("ingotSteel", "ingotIron"), 'C', findItemStack("Medium Voltage Cable"),
+            'M', findItemStack("Electrical Motor"), 'P', findItemStack("Copper Cable"),
+            'B', findItemStack("Machine Block"))
         addRecipe(findItemStack("Steam Boiler"), "IPI", "TBT", "ICI",
             'I', firstExistingOre("ingotSteel", "ingotIron"), 'P', findItemStack("Copper Cable"),
             'T', findItemStack("Copper Thermal Cable"), 'B', findItemStack("Machine Block"),
@@ -856,6 +860,16 @@ object CraftingRecipes {
                 "Machine " +
                         "Block"
             ), 'p', findItemStack("Electrical Probe Chip"), 'c', findItemStack("Signal Cable")
+        )
+        addRecipe(
+            findItemStack("Large Tachometer"),
+            "PPP",
+            "RTR",
+            "PMP",
+            'P', "plateIron",
+            'R', findItemStack("Reinforced Shaft"),
+            'T', findItemStack("Tachometer"),
+            'M', findItemStack("Advanced Machine Block")
         )
         addRecipe(
             findItemStack("Clutch"), "iIi", " c ", 'i', "ingotIron", 'I', "plateIron", 'c', findItemStack(

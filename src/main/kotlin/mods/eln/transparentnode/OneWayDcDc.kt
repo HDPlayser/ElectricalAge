@@ -278,7 +278,7 @@ class OneWayDcDcElement(
         electricalComponentList.add(outputSource)
         if (regulator != null) {
             // Thermal resistance to cable and ambient (K/W), heat capacity (J/K).
-            heat.set(0.02, 1.0, 500.0)
+            heat.set(0.005, 1.0, 500.0)
             thermalLoadList.add(heat)
             thermalFastProcessList.add(IProcess { heat.movePowerTo(regulator.loss(movedPower)) })
         }
@@ -692,13 +692,13 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
         val inputTh = if (element.isolated) {
             getBipoleTh(inputSystem, element.primaryLoad, element.primaryReferenceLoad, element.inputSink)
         } else {
-            val th = inputSystem.getTh(element.primaryLoad, element.inputSink)
+            val th = mods.eln.ElnProfiler.server.timed(5) { inputSystem.getTh(element.primaryLoad, element.inputSink) }
             Thevenin(th.voltage, th.resistance)
         }
         val outputTh = if (element.isolated) {
             getBipoleTh(outputSystem, element.secondaryLoad, element.secondaryReferenceLoad, element.outputSource)
         } else {
-            val th = outputSystem.getTh(element.secondaryLoad, element.outputSource)
+            val th = mods.eln.ElnProfiler.server.timed(5) { outputSystem.getTh(element.secondaryLoad, element.outputSource) }
             Thevenin(th.voltage, th.resistance)
         }
 
@@ -766,7 +766,7 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
             if (element.isolated) {
                 getBipoleTh(system, element.primaryLoad, element.primaryReferenceLoad, element.inputSink).voltage
             } else {
-                val th = system.getTh(element.primaryLoad, element.inputSink)
+                val th = mods.eln.ElnProfiler.server.timed(5) { system.getTh(element.primaryLoad, element.inputSink) }
                 th.voltage
             }
         }?.takeIf { it.isFinite() } ?: 0.0
@@ -775,7 +775,7 @@ class OneWayDcDcProcess(private val element: OneWayDcDcElement) : IRootSystemPre
             if (element.isolated) {
                 getBipoleTh(system, element.secondaryLoad, element.secondaryReferenceLoad, element.outputSource).voltage
             } else {
-                val th = system.getTh(element.secondaryLoad, element.outputSource)
+                val th = mods.eln.ElnProfiler.server.timed(5) { system.getTh(element.secondaryLoad, element.outputSource) }
                 th.voltage
             }
         }?.takeIf { it.isFinite() } ?: 0.0
@@ -1132,7 +1132,7 @@ class OneWayDcDcGui(
     override fun drawGuiContainerForegroundLayer(mx: Int, my: Int) {
         if (render.regulator != null) {
             val temperature = render.electronicsTemperature
-            val value = if (temperature.isFinite()) Utils.plotCelsius("", temperature).trim() else "—"
+            val value = if (temperature.isFinite()) Utils.plotCelsius("", temperature).trim() else "â€”"
             val color = if (render.throttling) 0xB00000 else 0x303030
             fontRendererObj.drawString(tr("Electronics: %1$", value), 7, 78, color)
         }

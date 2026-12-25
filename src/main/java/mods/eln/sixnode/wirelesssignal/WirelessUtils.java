@@ -147,7 +147,7 @@ public class WirelessUtils {
         return new WirelessSignalSpot(txs, spots, c, range);
     }
 
-    static private boolean isInRange(Coordinate txC, Coordinate rxC, double range) {
+    public static boolean isInRange(Coordinate txC, Coordinate rxC, double range) {
         double distance = txC.trueDistanceTo(rxC);
         if (distance > range) return false;
         if (getVirtualDistance(txC, rxC, distance) > range) return false;

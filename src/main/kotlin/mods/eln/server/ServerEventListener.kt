@@ -38,6 +38,7 @@ class ServerEventListener {
         lightningList = lightningListNext
         lightningListNext = LinkedList()
         process(0.05)
+        mods.eln.server.console.NetworkProbe.poll()
     }
 
     @SubscribeEvent

@@ -96,6 +96,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     private val pins = Array(CHANNELS) { NbtElectricalGateInputOutput("plcIn$it") }
     private val drivers = Array(CHANNELS) { NbtElectricalGateOutputProcess("plcOut$it", pins[it]) }
     private var source = ""
+    private var revision = java.util.UUID.randomUUID().toString()
     private var draft: String? = null
     private var syntaxLine = 0
     private val shadeSender = mods.eln.shade.ShadeSender()
@@ -240,6 +241,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
     }
 
     internal fun saveProgram(text: String) {
+        revision = java.util.UUID.randomUUID().toString()
         try {
             install(text)
             draft = null
@@ -247,6 +249,29 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
         } catch (e: PlcError) {
             draft = text
             syntaxLine = e.line
+        }
+    }
+
+    internal fun probeProgram() = mapOf(
+        "revision" to revision, "source" to source, "draft" to draft, "syntaxLine" to syntaxLine,
+        "pending" to (pendingSource.get() != null), "fault" to fault, "running" to (runtime != null),
+        "log" to log, "frames" to runtime?.images?.mapKeys { ('A' + it.key).toString() }
+    )
+
+    internal fun probeEdit(expected: String, text: String, apply: Boolean): Map<String, Any> {
+        if (expected != revision || pendingSource.get() != null) return mapOf("error" to "conflict")
+        if (text.length > SOURCE_LIMIT || !text.all(::plcCharacter)) return mapOf("error" to "invalid_source")
+        return try {
+            if (apply) {
+                install(text)
+                revision = java.util.UUID.randomUUID().toString()
+                draft = null
+                syntaxLine = 0
+                needPublish()
+            } else if (text.isNotBlank()) PlcProgram(text)
+            mapOf("revision" to revision, "applied" to apply)
+        } catch (e: PlcError) {
+            mapOf("error" to "syntax", "line" to e.line)
         }
     }
 

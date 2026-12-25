@@ -134,7 +134,7 @@ class BuckBoostControlTest {
         val load = th(0.0, 1.0)
         control.solve(input, load, 100.0, 119.99)
         assertFalse(control.throttling)
-        control.solve(input, load, 100.0, 120.0)
+        control.solve(input, load, 100.0, 125.0)
         assertTrue(control.throttling)
         control.solve(input, load, 10.0, 130.0)
         assertFalse(control.throttling)
@@ -151,7 +151,15 @@ class BuckBoostControlTest {
         val cold = assertNotNull(runAt(25.0))
         assertEquals(cold, runAt(110.0))
         assertEquals(cold, runAt(119.99))
-        assertEquals(200.0, control.loss(assertNotNull(runAt(120.0)).power), 1e-8)
+        assertEquals(cold, runAt(120.0))
+        assertEquals(cold.power, assertNotNull(runAt(120.001)).power, 0.001)
+        assertEquals((cold.power + 2850.0) / 2, assertNotNull(runAt(125.0)).power, 1e-8)
+        var previous = cold.power
+        for (step in 1..199) {
+            val power = assertNotNull(runAt(120.0 + step / 10.0)).power
+            assertTrue(power <= previous)
+            previous = power
+        }
         val warm = assertNotNull(runAt(130.0))
         assertTrue(warm.power < cold.power)
         assertEquals(100.0, control.loss(warm.power), 1e-8)

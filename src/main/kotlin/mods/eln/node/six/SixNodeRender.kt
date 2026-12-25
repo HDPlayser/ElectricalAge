@@ -19,7 +19,14 @@ class SixNodeRender : TileEntitySpecialRenderer() {
                 GL11.glPushMatrix()
                 fromInt(idx)!!.glRotateXnRef()
                 GL11.glTranslatef(-0.5f, 0f, 0f)
+                val profile = mods.eln.ElnProfiler.client
+                val start = if (profile.active) System.nanoTime() else 0L
                 render.draw()
+                if (profile.active) {
+                    val elapsed = System.nanoTime() - start
+                    val desc = render.sixNodeDescriptor
+                    profile.recordDraw(desc, "six", tileEntity.elementRenderIdList[idx].toInt(), desc.name, render, elapsed)
+                }
                 GL11.glPopMatrix()
             }
         }

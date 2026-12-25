@@ -1,6 +1,5 @@
 package mods.eln.gridnode.transformer
 
-import mods.eln.Eln
 import mods.eln.gridnode.GridElement
 import mods.eln.misc.Direction
 import mods.eln.misc.LRDU
@@ -9,8 +8,7 @@ import mods.eln.node.NodePeriodicPublishProcess
 import mods.eln.node.transparent.TransparentNode
 import mods.eln.node.transparent.TransparentNodeDescriptor
 import mods.eln.sim.ElectricalLoad
-import mods.eln.sim.mna.component.VoltageSource
-import mods.eln.sim.mna.process.TransformerInterSystemProcess
+import mods.eln.sim.mna.component.Transformer as GridWinding
 import mods.eln.sim.nbt.NbtElectricalLoad
 import mods.eln.sim.nbt.NbtThermalLoad
 import mods.eln.sim.process.destruct.ThermalLoadWatchDog
@@ -23,9 +21,6 @@ import java.io.DataOutputStream
 class GridTransformerElement(node: TransparentNode, descriptor: TransparentNodeDescriptor) : GridElement(node, descriptor, 8) {
     var primaryLoad = NbtElectricalLoad("primaryLoad")
     var secondaryLoad = NbtElectricalLoad("secondaryLoad")
-    var primaryVoltageSource = VoltageSource("primaryVoltageSource", primaryLoad, null)
-    var secondaryVoltageSource = VoltageSource("secondaryVoltageSource", secondaryLoad, null)
-    var interSystemProcess = TransformerInterSystemProcess(primaryLoad, secondaryLoad, primaryVoltageSource, secondaryVoltageSource)
     internal var desc: GridTransformerDescriptor = descriptor as GridTransformerDescriptor
     internal var maxCurrent = desc.cableDescriptor.electricalMaximalCurrent.toFloat()
 
@@ -66,13 +61,10 @@ class GridTransformerElement(node: TransparentNode, descriptor: TransparentNodeD
     init {
         electricalLoadList.add(primaryLoad)
         electricalLoadList.add(secondaryLoad)
-        electricalComponentList.add(primaryVoltageSource)
-        electricalComponentList.add(secondaryVoltageSource)
+        electricalComponentList.add(GridWinding(primaryLoad, secondaryLoad).apply { ratio = 0.25 })
 
         desc.cableDescriptor.applyTo(primaryLoad, 4.0)
         desc.cableDescriptor.applyTo(secondaryLoad)
-
-        interSystemProcess.setRatio(0.25)
 
         // Publish load from time to time.
         slowProcessList.add(NodePeriodicPublishProcess(node, 1.0, 0.5))
@@ -80,16 +72,6 @@ class GridTransformerElement(node: TransparentNode, descriptor: TransparentNodeD
 
     override fun getConnectionMask(side: Direction, lrdu: LRDU): Int {
         return 0
-    }
-
-    override fun disconnectJob() {
-        super.disconnectJob()
-        Eln.simulator.mna.removeProcess(interSystemProcess)
-    }
-
-    override fun connectJob() {
-        Eln.simulator.mna.addProcess(interSystemProcess)
-        super.connectJob()
     }
 
     override fun getElectricalLoad(side: Direction, lrdu: LRDU): ElectricalLoad? {

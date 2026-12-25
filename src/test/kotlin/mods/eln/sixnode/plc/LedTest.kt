@@ -13,6 +13,34 @@ import net.minecraftforge.client.IItemRenderer.ItemRenderType
 import kotlin.test.*
 
 class LedTest {
+    @Test fun straightRunsRespectWindowBoundariesAndGaps() {
+        for (start in -19..19) {
+            val positions = (start..start+20).filterNot { it == start+5 }
+            val covered = mutableListOf<Int>()
+            for (p in positions) {
+                val n = tubeRunLength(p) { p + it in positions }
+                if (n > 0) {
+                    assertEquals(p shr 3, (p+n-1) shr 3)
+                    covered.addAll(p until p+n)
+                }
+            }
+            assertEquals(positions, covered)
+        }
+    }
+
+    @Test fun onlyStraightUniformDiffusersCanJoin() {
+        val x = listOf(LRDU.Down, LRDU.Up)
+        val z = listOf(LRDU.Left, LRDU.Right)
+        val pixels = IntArray(PIXELS) { 0x318acc }
+        assertEquals(LRDU.Up, straightTubeAxis(x, LRDUMask(12), true, pixels))
+        assertEquals(LRDU.Right, straightTubeAxis(z, LRDUMask(3), true, pixels))
+        assertNull(straightTubeAxis(z, LRDUMask(1), true, pixels))
+        assertNull(straightTubeAxis(z, LRDUMask(3), false, pixels))
+        assertNull(straightTubeAxis(listOf(LRDU.Left, LRDU.Up), LRDUMask(9), true, pixels))
+        pixels[7] = 0
+        assertNull(straightTubeAxis(z, LRDUMask(3), true, pixels))
+    }
+
     @Test fun suspendedTubeUsesTheStripProtocolAndKeepsItsControllerMount() {
         val tube = LedElement(SixNode(), Direction.YP, LedDescriptor("tube", LedKind.STRIP, tube = true))
         val strip = LedElement(SixNode(), Direction.YP, LedDescriptor("strip", LedKind.STRIP))

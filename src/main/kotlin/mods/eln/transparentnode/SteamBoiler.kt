@@ -1,6 +1,7 @@
 package mods.eln.transparentnode
 
 import mods.eln.Eln
+import mods.eln.config.LiveBalance
 import mods.eln.fluid.ThermalRegistry
 import mods.eln.generic.GenericItemUsingDamageDescriptor
 import mods.eln.item.HeatingCorpElement
@@ -58,15 +59,18 @@ class SteamBoilerDescriptor(name: String) :
 internal const val STEAM_BATCH = 1000
 internal const val BOILING_ENERGY = 2257.0 + 4.18 * (100.0 - 20.0)
 
-internal fun batches(availableJoules: Double, water: Int, room: Int) =
-    minOf((availableJoules / BOILING_ENERGY).toInt().coerceAtLeast(0), water, room / STEAM_BATCH)
+internal fun batches(availableJoules: Double, water: Int, room: Int, batchEnergy: Double = BOILING_ENERGY) =
+    minOf((availableJoules / batchEnergy).toInt().coerceAtLeast(0), water, room / STEAM_BATCH)
 
 private const val HEATER_EFFICIENCY = 0.98
 
 internal fun elementPower(volts: Double, resistance: Double, elementLimit: Double): Double =
     if (resistance > 0.0) minOf(volts * volts / resistance, elementLimit) else 0.0
 
-internal fun maximumSteamRate(watts: Double) = (watts * HEATER_EFFICIENCY * STEAM_BATCH / BOILING_ENERGY).toInt()
+internal fun maximumSteamRate(watts: Double, batchEnergy: Double = BOILING_ENERGY) =
+    (watts * HEATER_EFFICIENCY * STEAM_BATCH / batchEnergy).toInt()
+
+internal fun steamBatchEnergy(factor: Double) = BOILING_ENERGY / factor
 
 internal fun heaterDemand(rating: Double, thermalWatts: Double, water: Int, room: Int): Double {
     if (water <= 0 || room < STEAM_BATCH) return 0.0
@@ -115,7 +119,7 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
     internal fun readings() = intArrayOf(
         heater.power.toInt(), (vessel.temperatureCelsius + getAmbientTemperatureCelsius()).toInt(),
         water.fluidAmount, steam.fluidAmount, flow.waterIn, flow.waterUsed, flow.steamOut, flow.steamProduced,
-        ratedPower().toInt(), maximumSteamRate(ratedPower())
+        ratedPower().toInt(), maximumSteamRate(ratedPower(), steamBatchEnergy(LiveBalance.current.steamBoiler))
     )
 
     init {
@@ -137,7 +141,8 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
         val capacity = vessel.heatCapacity
         if (heating) vessel.temperatureCelsius += heater.power * dt * HEATER_EFFICIENCY / capacity
         val room = steam.capacity - steam.fluidAmount
-        val count = batches((vessel.temperatureCelsius - boilingPoint) * capacity, water.fluidAmount, room)
+        val batchEnergy = steamBatchEnergy(LiveBalance.current.steamBoiler)
+        val count = batches((vessel.temperatureCelsius - boilingPoint) * capacity, water.fluidAmount, room, batchEnergy)
         if (count > 0) {
             val fluid = ThermalRegistry.resolveFluid("steam") ?: return
             val stack = FluidStack(fluid, count * STEAM_BATCH)
@@ -150,7 +155,7 @@ class SteamBoiler(node: TransparentNode, descriptor: TransparentNodeDescriptor) 
                     play(SoundCommand("eln:boiler_bubbling").smallRange().mulVolume(0.42f, pitch))
                     bubbleCooldown = 0.45
                 }
-                vessel.temperatureCelsius -= count * BOILING_ENERGY / capacity
+                vessel.temperatureCelsius -= count * batchEnergy / capacity
             }
         }
         flow.sample(water.fluidAmount, steam.fluidAmount, boiled)
