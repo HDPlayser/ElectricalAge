@@ -1296,6 +1296,10 @@ object CraftingRecipes {
             'S', findItemStack("Silicon Ingot"),
             'C', findItemStack("Medium Voltage Cable")
         )
+        addShapelessRecipe(
+            findItemStack("240V Multicolor LED Light Bulb"),
+            findItemStack("240V LED Light Bulb"), ItemStack(Items.redstone), ItemStack(Items.glowstone_dust)
+        )
         addRecipe(
             Eln.findItemStack("12V Halogen Light Bulb", 2), "GGG", "CTC", "GGG",
             'G', ItemStack(Blocks.glass_pane),

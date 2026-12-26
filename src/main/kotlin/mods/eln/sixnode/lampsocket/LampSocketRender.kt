@@ -1,5 +1,6 @@
 package mods.eln.sixnode.lampsocket
 
+import mods.eln.item.lampitem.LedWhite
 import mods.eln.cable.CableRenderDescriptor
 import mods.eln.item.lampitem.LampDescriptor
 import mods.eln.misc.Coordinate
@@ -41,6 +42,10 @@ class LampSocketRender(tileEntity: SixNodeEntity, side: Direction, sixNodeDescri
     override val inventory = SixNodeElementInventory(2, 64, this)
     val descriptor = sixNodeDescriptor as LampSocketDescriptor
 
+    internal var white: LedWhite? = null
+    internal var signalPercent = 100
+    internal var baseLight = 0
+    internal val surfaceTint get() = white?.surfaceColor(signalPercent)
     var lampDescriptor: LampDescriptor? = null
     private var cableDescriptor: GenericCableDescriptor? = null
 
@@ -89,12 +94,15 @@ class LampSocketRender(tileEntity: SixNodeEntity, side: Direction, sixNodeDescri
             paintColor = stream.readInt()
             grounded = stream.readBoolean()
             lightValue = stream.readInt()
+            signalPercent = stream.readUnsignedByte()
+            baseLight = stream.readUnsignedByte()
 
             if (boot) {
                 oldLightValue = lightValue
                 boot = false
             }
 
+            white = LedWhite.unpack(stream.readInt())
             val lampStack = unserialiseItemStack(stream)
             lampDescriptor = if (lampStack != null) getItemObject(lampStack) as LampDescriptor else null
 

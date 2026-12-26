@@ -1,5 +1,7 @@
 package mods.eln.transparentnode.floodlight
 
+import mods.eln.item.lampitem.LedWhite
+import mods.eln.sixnode.plc.ShaderLamp
 import mods.eln.misc.*
 import mods.eln.misc.HybridNodeDirection.*
 import mods.eln.node.transparent.*
@@ -13,6 +15,8 @@ import java.io.IOException
 class FloodlightRender(tileEntity: TransparentNodeEntity, transparentNodeDescriptor: TransparentNodeDescriptor) :
     TransparentNodeElementRender(tileEntity, transparentNodeDescriptor) {
 
+    internal var level1 = 0
+    internal var level2 = 0
     override val inventory = TransparentNodeElementInventory(2, 64, this)
     val descriptor = transparentNodeDescriptor as FloodlightDescriptor
 
@@ -23,6 +27,8 @@ class FloodlightRender(tileEntity: TransparentNodeEntity, transparentNodeDescrip
     var swivelAngle = 0.0
     var headAngle = 0.0
     var beamWidth = 0.0
+    internal var white1: LedWhite? = null
+    internal var white2: LedWhite? = null
     private var lamp1Stack: ItemStack? = null
     private var lamp2Stack: ItemStack? = null
 
@@ -36,6 +42,10 @@ class FloodlightRender(tileEntity: TransparentNodeEntity, transparentNodeDescrip
             swivelAngle = stream.readDouble()
             headAngle = stream.readDouble()
             beamWidth = stream.readDouble()
+            level1 = stream.readUnsignedByte()
+            level2 = stream.readUnsignedByte()
+            white1 = LedWhite.unpack(stream.readInt())
+            white2 = LedWhite.unpack(stream.readInt())
             lamp1Stack = Utils.unserialiseItemStack(stream)
             lamp2Stack = Utils.unserialiseItemStack(stream)
         } catch (e: IOException) {
@@ -43,9 +53,23 @@ class FloodlightRender(tileEntity: TransparentNodeEntity, transparentNodeDescrip
         }
     }
 
+    internal fun shaderLamp(): ShaderLamp? {
+        if (!powered || (white1 == null && white2 == null) || level1 + level2 == 0) return null
+        val axis = FloodlightBeam.createRotationVector(swivelAngle, headAngle, rotationAxis, blockFacing)
+        val a = white1?.rgb ?: 0xfff5ef
+        val b = white2?.rgb ?: 0xfff5ef
+        fun mix(shift: Int) = (((a shr shift and 255) * level1 + (b shr shift and 255) * level2) /
+            (level1 + level2)) shl shift
+        val bulbs = (if (level1 > 0) 1 else 0) + (if (level2 > 0) 1 else 0)
+        return ShaderLamp(tileEntity.xCoord + .5, tileEntity.yCoord + .5, tileEntity.zCoord + .5,
+            maxOf(level1, level2), "led", doubleArrayOf(axis.xCoord, axis.yCoord, axis.zCoord),
+            kotlin.math.tan(Math.toRadians(beamWidth.coerceIn(0.0, 45.0) / 2)).toFloat().coerceAtLeast(.08f),
+            FloodlightProcess.BASE_THROW_DISTANCE * bulbs + 2f, mix(16) or mix(8) or mix(0))
+    }
+
     override fun draw() {
         glNormalizePlacement(rotationAxis, blockFacing)
-        descriptor.draw(swivelAngle, headAngle, lamp1Stack, lamp2Stack, powered)
+        descriptor.draw(swivelAngle, headAngle, lamp1Stack, lamp2Stack, powered, white1?.surfaceRgb, white2?.surfaceRgb)
     }
 
     override fun newGuiDraw(side: Direction, player: EntityPlayer): GuiScreen {

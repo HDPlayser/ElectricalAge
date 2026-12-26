@@ -1,11 +1,14 @@
 #<ELN_LANGFILE_V1_1>
 
 # Appearing in multiple source files
+%1$%=%1$%
 %1$,_%2$,_%3$=%1$, %2$, %3$
 %1$_/_%2$_mB=%1$ / %2$ mB
+%1$_K=%1$ K
 %1$_V=%1$ V
 %1$_W=%1$ W
 %1$_is_not_in_range!=%1$ není v rozsahu!
+%1$°=%1$°
 (Increases_capacity)=(Zvyšuje kapacitu)
 (Increases_inductance)=(Zvyšuje indukčnost)
 *_Missing_an_inductive_voltage_spike_on_field_collapse=* Chybí indukční napěťová špička při zániku pole
@@ -19,6 +22,7 @@ Biggest=Největší
 Black=Černá
 Blue=Modrá
 Booster_slot=Slot pro zesilovač
+Brightness\:_%1$%=Brightness: %1$%
 Brown=Hnědá
 Cable_slot=Slot pro kabel
 Can_create\:=Umí vyrobit:
@@ -30,6 +34,7 @@ Charge=Nabití
 Charge_power=Nabíjecí výkon
 Charge_power\:_%1$W=Nabíjecí výkon: %1$W
 Closed=Zavřeno
+Color_temperature\:_%1$_K=Color temperature: %1$ K
 Condition\:_%1$=Stav: %1$
 Connected=Připojeno
 Connected_to_%1$=Připojeno k %1$
@@ -499,9 +504,11 @@ The_wireless_power_aspect_is_pretending_there_are_wires_in_the_walls=Bezdrátov�
 Wireless_control_signals_are_totally_possible=Bezdrátové ovládací signály jsou zcela možné
 
 # src/main/java/mods/eln/sixnode/lampsupply/LampSupplyElement.java
+Dimmer\:_%1$%=Dimmer: %1$%
 Total_power=Celkový výkon
 
 # src/main/java/mods/eln/sixnode/lampsupply/LampSupplyGui.java
+Multicolor_LEDs_follow_the_strongest_signal_directly.=Multicolor LEDs follow the strongest signal directly.
 Power_channel_name=Název napájecího kanálu
 Wireless_channel_name=Název bezdrátového kanálu
 
@@ -1009,6 +1016,39 @@ halogen=halogenová
 incandescent=žárovková
 led=LED
 
+# src/main/kotlin/mods/eln/item/lampitem/LedWhiteControls.kt
+Click_for_cooler_white,_Shift-click_for_warmer_white.=Click for cooler white, Shift-click for warmer white.
+Click_to_brighten,_Shift-click_to_dim.=Click to brighten, Shift-click to dim.
+
+# src/main/kotlin/mods/eln/lift/LiftTile.kt
+Clear_the_inside_of_the_lift_shaft.=Clear the inside of the lift shaft.
+Clear_the_lift_shaft_and_close_all_doors.=Clear the lift shaft and close all doors.
+Each_lift_door_must_form_a_rectangle.=Each lift door must form a rectangle.
+Lift_frame_recognized.=Lift frame recognized.
+Lift_released.=Lift released.
+Move_the_cabin_down_before_rebuilding.=Move the cabin down before rebuilding.
+No_usable_lift_landing._Leave_room_for_the_cabin_and_roof.=No usable lift landing. Leave room for the cabin and roof.
+
+# src/main/kotlin/mods/eln/lift/LiftView.kt
+Add_a_sliding_door_to_create_a_floor.=Add a sliding door to create a floor.
+Code=Code
+Floor_at_Y_%1$=Floor at Y %1$
+Floor_name=Floor name
+Freight_platform=Freight platform
+Industrial_cabin=Industrial cabin
+Lift_settings=Lift settings
+Panorama_cabin=Panorama cabin
+Release_safety_brake=Release safety brake
+Save=Save
+Shaft_%1$_×_%2$_×_%3$=Shaft %1$ × %2$ × %3$
+
+# src/main/kotlin/mods/eln/lift/Lifts.kt
+Complete_both_lift_frame_rings_and_all_four_corner_posts.=Complete both lift frame rings and all four corner posts.
+tile.Lift controller.name=Lift controller
+tile.Lift frame.name=Lift frame
+tile.Lift shaft.name=Lift shaft
+tile.Lift sliding door.name=Lift sliding door
+
 # src/main/kotlin/mods/eln/mechanical/Clutch.kt
 Clutch_Pin=Kolík spojky
 Clutch_Plate=Lamela spojky
@@ -1093,6 +1133,7 @@ Cart_Energy\:_=Energie vozíku:
 240V_Incandescent_Light_Bulb.name=240V žárovka
 240V_Iron_Heating_Element.name=240V železné topné těleso
 240V_LED_Light_Bulb.name=240V LED žárovka
+240V_Multicolor_LED_Light_Bulb.name=240V Multicolor LED Light Bulb
 240V_Tungsten_Heating_Element.name=240V wolframové topné těleso
 2x_Graphite_Rods.name=2x grafitové tyče
 3x_Graphite_Rods.name=3x grafitové tyče
@@ -1990,12 +2031,15 @@ Bulb=Žárovka
 Bulb_Life_Left=Zbývající životnost žárovky
 
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
-Beam_orientation\:_%1$°=Orientace paprsku: %1$°
+Beam_orientation=Beam orientation
+Brightness=Brightness
 Cable_slot_empty=Slot pro kabel prázdný
+Color_temperature=Color temperature
 Grounded=Uzemněno
 Lamp_slot_empty=Slot pro lampu prázdný
 Powered_by_lamp_supply=Napájeno napájením lamp
 This_currently_does_nothing.=Toto v současnosti nic nedělá.
+Toggle_the_internal_ground_connection=Toggle the internal ground connection
 Ungrounded=Neuzemněno
 
 # src/main/kotlin/mods/eln/sixnode/mqttmeter/MqttEnergyMeterElement.kt
@@ -2025,7 +2069,6 @@ Multiple_Inputs=Multiple Inputs
 # src/main/kotlin/mods/eln/sixnode/plc/LedRender.kt
 %1$_%=%1$ %
 %1$_A=%1$ A
-%1$°=%1$°
 Actual_power=Actual power
 Beam_angle=Beam angle
 Connected_strips=Connected strips

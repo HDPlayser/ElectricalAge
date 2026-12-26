@@ -13,7 +13,13 @@ internal const val SOURCE_LIMIT = 4096
 internal const val CHANNELS = 64
 internal class PlcError(val line: Int) : IllegalArgumentException()
 
-// Values are doubles (including booleans), strings or immutable meter snapshots.
+private object JsNull
+private class JsObject {
+    val fields = mutableMapOf<String, Any>()
+}
+private fun Any.truthy() = this !== JsNull && this != 0.0 && this != ""
+private fun Any.fields() = (this as? JsObject)?.fields ?: throw ArithmeticException()
+
 private typealias ValueExpr = PlcState.() -> Any
 private fun Any.numeric() = this as? Double ?: throw ArithmeticException()
 private typealias Expr = PlcState.() -> Double
@@ -23,6 +29,13 @@ private fun Boolean.number() = if (this) 1.0 else 0.0
 
 /** Owned exclusively by the serial worker for one installed program. NaN means high impedance. */
 private class PlcState {
+    var fieldCount = 0
+    fun putField(obj: Any, key: String, data: Any) {
+        val fields = obj.fields()
+        if (key !in fields && ++fieldCount > 4096) throw ArithmeticException()
+        fields[key] = data
+    }
+
     var callArguments: List<Any>? = null
     var meters = emptyMap<String, PlcMeterData>()
     val meterWrites = mutableMapOf<String, Boolean>()
@@ -122,6 +135,7 @@ internal class PlcProgram(source: String) {
     private val functions = mutableMapOf<String, Action>()
     private val constants = mutableSetOf<String>()
     private val references = mutableMapOf<String, Int>()
+    private var inCallback = false
     private var parameters = emptySet<String>()
     private val handlers = mutableListOf<Action>()
     private val startup = mutableListOf<Action>()
@@ -129,7 +143,7 @@ internal class PlcProgram(source: String) {
     private val onRead = Array(CHANNELS) { mutableListOf<Action>() }
     internal var logSnapshot = emptyList<String>()
         private set
-    private val tokens = Regex("""//[^\n]*|"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|\w+|=>|==|!=|>=|<=|&&|\|\||\S""")
+    private val tokens = Regex("""//[^\n]*|"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|\w+|=>|===|!==|==|!=|>=|<=|&&|\|\||\S""")
         .findAll(source.also { if (it.length > SOURCE_LIMIT) throw PlcError(1) })
         .filterNot { it.value.startsWith("//") }.toList()
     private var pos = 0
@@ -187,6 +201,54 @@ internal class PlcProgram(source: String) {
         return name
     }
 
+    private fun dynamicRadio(input: Boolean): PlcState.() -> String {
+        if (peek()?.first() in listOf('\'', '"')) {
+            val name = radioName(input)
+            return { name }
+        }
+        val channel = valueExpression()
+        return {
+            val name = channel() as? String ?: throw ArithmeticException()
+            if (name.isBlank() || name.length > CHANNEL_LIMIT) throw ArithmeticException()
+            if (radioNames.add(name) && radioNames.size > 64) throw ArithmeticException()
+            if (input) wirelessInputs.add(name)
+            name
+        }
+    }
+
+    private val subscriptions = mutableListOf<Action>()
+
+    private fun subscribe(depth: Int): Action {
+        expect("(")
+        expect("wirelessChannel")
+        expect("(")
+        val channel = dynamicRadio(true)
+        expect(")")
+        expect(",")
+        val body = callback(depth)
+        expect(")")
+        return {
+            if (subscriptions.size >= 128) throw ArithmeticException()
+            val name = channel()
+            val captured = locals
+            var last: Double? = null
+            subscriptions.add {
+                val current = received[name] ?: 0.0
+                val old = last
+                if (old == null || abs(current - old) >= 1e-6) {
+                    last = current
+                    locals = captured
+                    value = current
+                    previous = old ?: 0.0
+                    invokeBody(body)
+                    locals = emptyMap()
+                    value = 0.0
+                    previous = 0.0
+                }
+            }
+        }
+    }
+
     private fun ledPort(): Int {
         val target = next()
         if (target.length != 1 || target[0] !in 'A'..'D') fail()
@@ -213,11 +275,14 @@ internal class PlcProgram(source: String) {
         if (args.size > maxParameters || args.distinct().size != args.size ||
             args.any { !it.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) }) fail()
         if (!classic) expect("=>")
+        val enclosingCallback = inCallback
+        inCallback = true
         val outer = parameters
         parameters = outer + args
         val body = if (classic || peek() == "{") block(depth + 1)
             else block(depth + 1, single = true, concise = true)
         parameters = outer
+        inCallback = enclosingCallback
         return {
             val saved = locals
             val savedMeters = meterLocals
@@ -365,6 +430,8 @@ internal class PlcProgram(source: String) {
         fireTimers()
         timers.forEach { it() }
         handlers.forEach { it() }
+        // Registrations made by a listener start on the next scan.
+        for (i in subscriptions.indices) subscriptions[i].invoke(this)
         // Each read dispatches once per channel/scan, including cyclic read dependencies.
         val dispatched = mutableSetOf<Int>()
         while (true) {
@@ -578,9 +645,9 @@ internal class PlcProgram(source: String) {
                 }
                 "clearInterval", "clearTimeout", "clearinterval", "cleartimeout" -> {
                     expect("(")
-                    val id = expression()
+                    val id = valueExpression()
                     expect(")")
-                    statements.add { cancel(id()) }
+                    statements.add { cancel(id() as? Double ?: 0.0) }
                 }
                 "setMeterOutput" -> {
                     val id = meterId()
@@ -614,13 +681,14 @@ internal class PlcProgram(source: String) {
                         }
                     }
                 }
+                "AttachEventHandler" -> statements.add(subscribe(depth))
                 "setWirelessChannel" -> {
                     expect("(")
-                    val channel = radioName(false)
+                    val channel = dynamicRadio(false)
                     expect(",")
                     val level = expression()
                     expect(")")
-                    statements.add { transmitted[channel] = level().coerceIn(0.0, 1.0) }
+                    statements.add { transmitted[channel()] = level().coerceIn(0.0, 1.0) }
                 }
                 "setLedPixelOf", "setLedOf", "clearLedOf" -> {
                     expect("(")
@@ -664,10 +732,27 @@ internal class PlcProgram(source: String) {
                         if (!concise) expect(";")
                         continue
                     }
+                    if (peek() == "." || peek() == "[") {
+                        val base = reference(name)
+                        val key = propertyKey(0, pos)
+                        expect("=")
+                        val rhs = if (peek() in listOf("setInterval", "setTimeout", "setinterval", "settimeout"))
+                            scheduleExpression(next(), depth) else valueExpression()
+                        statements.add { putField(base(), key(), rhs()) }
+                        if (!concise) expect(";")
+                        continue
+                    }
                     val declaration = name in listOf("let", "var", "const")
                     val variable = if (declaration) next() else name
                     if (!variable.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) ||
                         variable in listOf("true","false","value","previous","ticks","read","let","if","digital","analog","release")) fail()
+                    if (name == "var" && inCallback) {
+                        val init: ValueExpr = if (take("=")) valueExpression() else ({ JsNull })
+                        parameters = parameters + variable
+                        statements.add { locals = locals + (variable to init()) }
+                        if (!concise) expect(";")
+                        continue
+                    }
                     if (variable in constants || variable in parameters) fail()
                     if (name == "const") {
                         if (variable in state.variables || peek() != "=") fail()
@@ -724,6 +809,24 @@ internal class PlcProgram(source: String) {
         return { read().numeric() }
     }
 
+    private fun reference(name: String): ValueExpr = when (name) {
+        in parameters -> { -> locals.getValue(name) }
+        in state.variables -> { -> variables.getValue(name) }
+        else -> fail()
+    }
+
+    private fun propertyKey(depth: Int, begin: Int): PlcState.() -> String {
+        if (take(".")) {
+            val key = next()
+            if (!key.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*"))) fail()
+            return { key }
+        }
+        expect("[")
+        val key = valueExpression(1, depth + 1, begin)
+        expect("]")
+        return { key().toString() }
+    }
+
     private fun valueExpression(min: Int = 1, depth: Int = 0, begin: Int = pos): ValueExpr {
         if (depth > 32 || pos - begin > 128) fail()
         val token = next()
@@ -747,7 +850,20 @@ internal class PlcProgram(source: String) {
                 }
             }
             read
-        } else if (token == "getMeterData" || (peek() == "." && !token.first().isDigit())) {
+        } else if (token == "Math") {
+            expect(".")
+            val method = next()
+            if (method !in listOf("min", "max")) fail()
+            expect("(")
+            val a = expression(1, depth + 1, begin)
+            expect(",")
+            val b = expression(1, depth + 1, begin)
+            expect(")")
+            val math: Expr = { if (method == "min") minOf(a(), b()) else maxOf(a(), b()) }
+            math
+        } else if (token == "getMeterData" || (peek() == "." && !token.first().isDigit() &&
+            (token in state.meterVariables || token in listOf("value", "previous") ||
+                token in parameters && tokens.getOrNull(pos + 1)?.value in PlcMeterData.fields))) {
             val ref = meterReference(token)
             if (!take(".")) ref else {
                 val field = next()
@@ -757,6 +873,22 @@ internal class PlcProgram(source: String) {
                 property
             }
         } else when (token) {
+            "null" -> { -> JsNull }
+            "{" -> {
+                val entries = mutableListOf<Pair<String, ValueExpr>>()
+                while (!take("}")) {
+                    val key = next().trim('"', '\'')
+                    expect(":")
+                    entries.add(key to valueExpression(1, depth + 1, begin))
+                    if (!take(",")) { expect("}"); break }
+                }
+                val create: ValueExpr = {
+                    val obj = JsObject()
+                    for ((key, init) in entries) putField(obj, key, init())
+                    obj
+                }
+                create
+            }
             "getWirelessChannel" -> {
                 expect("(")
                 val channel = radioName(true)
@@ -783,8 +915,8 @@ internal class PlcProgram(source: String) {
             }
             "(" -> valueExpression(1, depth + 1, begin).also { expect(")") }
             "!", "-" -> {
-                val arg = expression(7, depth + 1, begin)
-                val unary: Expr = { if (token == "!") (arg() == 0.0).number() else -arg() }
+                val arg = valueExpression(7, depth + 1, begin)
+                val unary: Expr = { if (token == "!") (!arg().truthy()).number() else -arg().numeric() }
                 unary
             }
             "read" -> {
@@ -810,6 +942,12 @@ internal class PlcProgram(source: String) {
             }
         }
         while (true) {
+            if (peek() == "[" || peek() == ".") {
+                val base = left
+                val key = propertyKey(depth, begin)
+                left = { base().fields()[key()] ?: JsNull }
+                continue
+            }
             val op = peek() ?: break
             val rank = operators[op] ?: break
             if (rank < min) break
@@ -823,9 +961,9 @@ internal class PlcProgram(source: String) {
                 val second = rhs()
                 if (op == "+" && (first is String || second is String))
                     return@evaluate (first.toString() + second).take(SOURCE_LIMIT)
-                if (op == "==" || op == "!=") {
+                if (op == "==" || op == "!=" || op == "===" || op == "!==") {
                     val equal = first == second || (first is Double && second is Double && first == second)
-                    return@evaluate (equal == (op == "==")).number()
+                    return@evaluate (equal == (op == "==" || op == "===")).number()
                 }
                 val a = first.numeric()
                 val b = second.numeric()
@@ -849,7 +987,7 @@ internal class PlcProgram(source: String) {
     }
 
     companion object {
-        private val operators = listOf(listOf("||"), listOf("&&"), listOf("==","!="),
+        private val operators = listOf(listOf("||"), listOf("&&"), listOf("==","!=","===","!=="),
             listOf("<",">","<=",">="), listOf("+","-"), listOf("*","/","%"))
             .flatMapIndexed { index, group -> group.map { it to index + 1 } }.toMap()
     }

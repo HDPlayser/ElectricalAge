@@ -457,7 +457,8 @@ object ItemRegistration {
      * - 37: 120V LED Light Bulb
      * - 38: 240V LED Light Bulb
      * - 39: 12V LED Light Bulb
-     * - (40-42):
+     * - 40: 240V Multicolor LED Light Bulb
+     * - (41-42):
      * - 43: 12V Halogen Light Bulb
      * - 44: 120V Halogen Light Bulb
      * - 45: 240V Halogen Light Bulb
@@ -613,6 +614,16 @@ object ItemRegistration {
             descriptor = LampDescriptor(
                 I18N.TR_NAME(I18N.Type.NONE, "240V LED Light Bulb"), "ledlamp",
                 SpecificLampData(LampLists.getLampData("led")!!, NominalVoltage.V240)
+            )
+            Eln.sharedItem.addElement(completeId, descriptor)
+        }
+
+        run {
+            subId = 40
+            completeId = subId + (id shl 6)
+            descriptor = LampDescriptor(
+                I18N.TR_NAME(I18N.Type.NONE, "240V Multicolor LED Light Bulb"), "ledlamp",
+                SpecificLampData(LampLists.getLampData("led")!!, NominalVoltage.V240), multicolor = true
             )
             Eln.sharedItem.addElement(completeId, descriptor)
         }

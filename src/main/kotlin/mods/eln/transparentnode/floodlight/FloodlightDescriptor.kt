@@ -91,7 +91,7 @@ class FloodlightDescriptor(val itemName: String, val obj: Obj3D, val motorized: 
         bulb2off.draw()
     }
 
-    fun draw(swivelAngle: Double, headAngle: Double, bulb1: ItemStack?, bulb2: ItemStack?, powered: Boolean) {
+    fun draw(swivelAngle: Double, headAngle: Double, bulb1: ItemStack?, bulb2: ItemStack?, powered: Boolean, tint1: Int? = null, tint2: Int? = null) {
         GL11.glTranslated(-0.5, -0.5, 0.5)
         base.draw()
         GL11.glTranslated(0.5, 0.5, -0.5)
@@ -104,11 +104,11 @@ class FloodlightDescriptor(val itemName: String, val obj: Obj3D, val motorized: 
         head.draw()
 
         if (bulb1 != null) {
-            if (powered) bulb1on.draw()
+            if (powered && tint1 != 0) lampSurface(true, tint1) { bulb1on.draw() }
             else bulb1off.draw()
         }
         if (bulb2 != null) {
-            if (powered) bulb2on.draw()
+            if (powered && tint2 != 0) lampSurface(true, tint2) { bulb2on.draw() }
             else bulb2off.draw()
         }
     }

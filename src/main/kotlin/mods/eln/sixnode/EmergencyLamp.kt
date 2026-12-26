@@ -19,6 +19,8 @@ import mods.eln.sixnode.electricalcable.ElectricalCableDescriptor
 import mods.eln.sixnode.lampsupply.LampSupplyElement
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.entity.player.EntityPlayerMP
+import mods.eln.node.LampPlacement
 import net.minecraft.item.ItemStack
 import net.minecraft.nbt.NBTTagCompound
 import org.lwjgl.opengl.GL11
@@ -202,6 +204,22 @@ class EmergencyLampElement(sixNode: SixNode, side: Direction, descriptor: SixNod
         stream.writeBoolean(isConnectedToLampSupply)
     }
 
+    private val placementKey get() = "eln.EmergencyLamp.${desc.newItemStack().itemDamage}"
+
+    fun restorePlacement(player: EntityPlayer) {
+        val saved = LampPlacement.settings(player, placementKey) ?: return
+        channel = saved.getString("channel")
+        poweredByCable = saved.getBoolean("poweredByCable")
+    }
+
+    override fun networkUnserialize(stream: DataInputStream, player: EntityPlayerMP?) {
+        networkUnserialize(stream)
+        if (player != null) LampPlacement.save(player, placementKey, null) {
+            it.setString("channel", channel)
+            it.setBoolean("poweredByCable", poweredByCable)
+        }
+    }
+
     override fun networkUnserialize(stream: DataInputStream) {
         super.networkUnserialize(stream)
         when (stream.readByte()) {
@@ -242,7 +260,7 @@ class EmergencyLampRender(entity: SixNodeEntity, side: Direction, descriptor: Si
     override fun draw() {
         super.draw()
         front!!.glRotateOnX()
-        desc.draw(side == Direction.YP, on, front == LRDU.Up)
+        lampSurface(on) { desc.draw(side == Direction.YP, on, front == LRDU.Up) }
     }
 
     override fun publishUnserialize(stream: DataInputStream) {
@@ -297,9 +315,9 @@ class EmergencyLampGui(private var render: EmergencyLampRender)
             buttonSupplyType.displayString = tr("Powered by Lamp Supply")
             channel.visible = true
             if (render.isConnectedToLampSupply)
-                channel.setComment(1, "§2" + tr("connected to " + render.channel))
+                channel.setComment(1, "Â§2" + tr("connected to " + render.channel))
             else
-                channel.setComment(1, "§4" + tr("%1$ is not in range!", render.channel))
+                channel.setComment(1, "Â§4" + tr("%1$ is not in range!", render.channel))
         } else {
             channel.visible = false
             buttonSupplyType.displayString = tr("Powered by cable")

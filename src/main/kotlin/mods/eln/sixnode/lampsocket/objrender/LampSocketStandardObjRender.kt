@@ -7,6 +7,7 @@ import mods.eln.misc.UtilsClient
 import mods.eln.sixnode.lampsocket.LampSocketDescriptor
 import mods.eln.sixnode.lampsocket.LampSocketRender
 import net.minecraftforge.client.IItemRenderer.ItemRenderType
+import mods.eln.misc.lampSurface
 import org.lwjgl.opengl.GL11
 
 class LampSocketStandardObjRender(obj: Obj3D, val onOffModel: Boolean) : ILampSocketObjRender {
@@ -44,19 +45,20 @@ class LampSocketStandardObjRender(obj: Obj3D, val onOffModel: Boolean) : ILampSo
     override fun draw(render: LampSocketRender, distanceToPlayer: Double) {
         val color = if (render.descriptor.paintable) render.paintColor else LampSocketRender.DEFAULT_PAINT_COLOR
 
-        draw(render.front!!, render.lightValue, render.lampDescriptor != null, color, distanceToPlayer)
+        draw(render.front!!, render.lightValue, render.lampDescriptor != null, color, distanceToPlayer, render.surfaceTint)
     }
 
-    fun draw(front: LRDU, light: Int, hasBulb: Boolean, color: Int, distanceToPlayer: Double) {
+    fun draw(front: LRDU, light: Int, hasBulb: Boolean, color: Int, distanceToPlayer: Double, tint: Int? = null) {
+        val on = if (tint != null) light > 0 else light >= LampSocketRender.MIN_LIGHT_ON_VALUE
         front.glRotateOnX()
 
         UtilsClient.disableCulling()
         Utils.setGlColorFromLamp(color)
 
         if (!onOffModel) {
-            if (socket != null) socket.draw()
+            lampSurface(on && tint != null, tint) { socket?.draw() }
         } else {
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) {
+            if (on) {
                 UtilsClient.bindTexture(tOn)
             } else {
                 UtilsClient.bindTexture(tOff)
@@ -64,27 +66,11 @@ class LampSocketStandardObjRender(obj: Obj3D, val onOffModel: Boolean) : ILampSo
 
             if (socketUnlightable != null) socketUnlightable.drawNoBind()
 
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) {
-                UtilsClient.disableLight()
-
-                // GL11.glColor3d(light / 15.0, light / 15.0, light / 15.0)
-
-                if (socketLightable != null) socketLightable.drawNoBind()
-
-                // GL11.glColor3d(1.0, 1.0, 1.0)
+            lampSurface(on, tint) {
+                if (on) socketLightable?.drawNoBind()
+                if (hasBulb) (if (on) lampOn else lampOff)?.draw()
+                socket?.drawNoBind()
             }
-
-            if (hasBulb) {
-                if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) {
-                    if (lampOn != null) lampOn.draw()
-                } else {
-                    if (lampOff != null) lampOff.draw()
-                }
-            }
-
-            if (socket != null) socket.drawNoBind()
-
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) UtilsClient.enableLight()
         }
 
         UtilsClient.enableBlend()

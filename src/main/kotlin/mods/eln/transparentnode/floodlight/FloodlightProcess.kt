@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.floodlight
 
+import mods.eln.item.lampitem.LedWhite
 import mods.eln.item.lampitem.BoilerplateLampData
 import mods.eln.item.lampitem.LampDescriptor
 import mods.eln.lightblock.LightBlockEntity
@@ -42,6 +43,7 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
         for ((idx, lampStack) in lampStacks.withIndex()) {
             if (lampStack != null) {
                 val lampDescriptor = getItemObject(lampStack) as LampDescriptor
+                val white = if (lampDescriptor.multicolor) LedWhite.read(lampStack) else null
                 val lampData = lampDescriptor.lampData
                 val lampVoltage = abs(element.electricalLoad.voltage)
 
@@ -54,7 +56,8 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
                     if (lampLightValues[idx] < BoilerplateLampData.MIN_LIGHT_VALUE) lampLightValues[idx] = BoilerplateLampData.MIN_LIGHT_VALUE
                     else if (lampLightValues[idx] > BoilerplateLampData.MAX_LIGHT_VALUE) lampLightValues[idx] = BoilerplateLampData.MAX_LIGHT_VALUE
 
-                    lampLightRanges.add(BASE_THROW_DISTANCE)
+                    if (white != null) lampLightValues[idx] = white.dim(lampLightValues[idx])
+                    lampLightRanges.add(if (lampLightValues[idx] > 0) BASE_THROW_DISTANCE else 0)
                 } else {
                     lampLightValues.add(BoilerplateLampData.MIN_LIGHT_VALUE)
                     lampLightRanges.add(0)
@@ -65,7 +68,7 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
                  * shift-clicking. When the bug is eventually fixed, the processElapsedTime variable and supporting code can
                  * be deleted. Also update the decreaseLampLife function definition according to the note there.
                 */
-                if (processElapsedTime in -0.001..0.001) {
+                if (white?.percent != 0 && processElapsedTime in -0.001..0.001) {
                     val lampLife = lampDescriptor.decreaseLampLife(lampStack, lampVoltage)
 
                     if (lampLife <= 0.0) {
@@ -86,6 +89,11 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
         // Only run raytracing when the floodlight is actually on.
         if (newLightValue > BoilerplateLampData.MIN_LIGHT_VALUE) placeSpots(newLightValue, newLightRange)
 
+        if (element.level1 != lampLightValues[0] || element.level2 != lampLightValues[1]) {
+            element.level1 = lampLightValues[0]
+            element.level2 = lampLightValues[1]
+            element.needPublish()
+        }
         if (newLightValue != element.node!!.lightValue) {
             element.node!!.lightValue = newLightValue
             element.powered = newLightValue > BoilerplateLampData.MIN_LIGHT_VALUE
@@ -124,7 +132,7 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
             val offsetAngleFraction = offsetAngle * fractionTable[idx]
 
             // Unit vectors for the central and vertical spots
-            rotationVectors.add(Pair(createRotationVector(horzAngle, vertAngle + offsetAngleFraction, rotationAxis, facingDirection), offsetAngleFraction))
+            rotationVectors.add(Pair(FloodlightBeam.createRotationVector(horzAngle, vertAngle + offsetAngleFraction, rotationAxis, facingDirection), offsetAngleFraction))
 
             if (fractionTable[idx] > 0.0) {
                 for (jdx in fractionTable.indices) {
@@ -134,8 +142,8 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
                         val (hAdj, kAdj) = calculateAngleAdjustments(vertAngle, offsetAngleFraction, diagonalAngle)
 
                         // Unit vectors for the horizontal and diagonal spots (mirrored across vertical axis)
-                        rotationVectors.add(Pair(createRotationVector(horzAngle + hAdj, kAdj, rotationAxis, facingDirection), offsetAngleFraction))
-                        rotationVectors.add(Pair(createRotationVector(horzAngle - hAdj, kAdj, rotationAxis, facingDirection), offsetAngleFraction))
+                        rotationVectors.add(Pair(FloodlightBeam.createRotationVector(horzAngle + hAdj, kAdj, rotationAxis, facingDirection), offsetAngleFraction))
+                        rotationVectors.add(Pair(FloodlightBeam.createRotationVector(horzAngle - hAdj, kAdj, rotationAxis, facingDirection), offsetAngleFraction))
                     }
                 }
             }
@@ -202,12 +210,15 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
         return Pair(toDegrees(hAdj), toDegrees(kAdj))
     }
 
-    private fun getRawRotationVector(horzAngle: Double, vertAngle: Double): Vec3 {
-        val horzSin = sin(toRadians(horzAngle))
-        val horzCos = cos(toRadians(horzAngle))
+}
 
-        val vertSin = sin(toRadians(vertAngle))
-        val vertCos = cos(toRadians(vertAngle))
+internal object FloodlightBeam {
+    private fun getRawRotationVector(horzAngle: Double, vertAngle: Double): Vec3 {
+        val horzSin = sin(Math.toRadians(horzAngle))
+        val horzCos = cos(Math.toRadians(horzAngle))
+
+        val vertSin = sin(Math.toRadians(vertAngle))
+        val vertCos = cos(Math.toRadians(vertAngle))
 
         val v = Vec3.createVectorHelper(0.0, 0.0, 0.0)
 
@@ -218,7 +229,7 @@ class FloodlightProcess(val element: FloodlightElement) : IProcess {
         return v
     }
 
-    private fun createRotationVector(horzAngle: Double, vertAngle: Double, axis: HybridNodeDirection, facing: HybridNodeDirection): Vec3 {
+    fun createRotationVector(horzAngle: Double, vertAngle: Double, axis: HybridNodeDirection, facing: HybridNodeDirection): Vec3 {
         val oldV = getRawRotationVector(horzAngle, vertAngle)
         val newV = Vec3.createVectorHelper(0.0, 0.0, 0.0)
 

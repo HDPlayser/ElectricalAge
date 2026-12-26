@@ -1,11 +1,14 @@
 #<ELN_LANGFILE_V1_1>
 
 # Appearing in multiple source files
+%1$%=%1$%
 %1$,_%2$,_%3$=%1$, %2$, %3$
 %1$_/_%2$_mB=%1$ / %2$ mB
+%1$_K=%1$ K
 %1$_V=%1$ V
 %1$_W=%1$ W
 %1$_is_not_in_range!=%1$ ist außerhalb des Bereichs!
+%1$°=%1$°
 (Increases_capacity)=(Erhöht Kapazität)
 (Increases_inductance)=(Erhöht Induktivität)
 *_Missing_an_inductive_voltage_spike_on_field_collapse=* Induktive Spannungsspitze beim Feldzusammenbruch fehlt
@@ -19,6 +22,7 @@ Biggest=Größter
 Black=Schwarz
 Blue=Blau
 Booster_slot=Booster-Slot
+Brightness\:_%1$%=Brightness: %1$%
 Brown=Braun
 Cable_slot=Kabelslot
 Can_create\:=Kann erzeugen:
@@ -30,6 +34,7 @@ Charge=Ladung
 Charge_power=Ladeleistung
 Charge_power\:_%1$W=Ladeleistung: %1$W
 Closed=Geschlossen
+Color_temperature\:_%1$_K=Color temperature: %1$ K
 Condition\:_%1$=Bedingung: %1$
 Connected=Verbunden
 Connected_to_%1$=Verbunden mit %1$
@@ -499,9 +504,11 @@ The_wireless_power_aspect_is_pretending_there_are_wires_in_the_walls=Der drahtlo
 Wireless_control_signals_are_totally_possible=Drahtlose Steuersignale sind durchaus möglich
 
 # src/main/java/mods/eln/sixnode/lampsupply/LampSupplyElement.java
+Dimmer\:_%1$%=Dimmer: %1$%
 Total_power=Gesamtleistung
 
 # src/main/java/mods/eln/sixnode/lampsupply/LampSupplyGui.java
+Multicolor_LEDs_follow_the_strongest_signal_directly.=Multicolor LEDs follow the strongest signal directly.
 Power_channel_name=Leistungskanalname
 Wireless_channel_name=Drahtloskanalname
 
@@ -1009,6 +1016,39 @@ halogen=Halogen
 incandescent=Glühlampe
 led=LED
 
+# src/main/kotlin/mods/eln/item/lampitem/LedWhiteControls.kt
+Click_for_cooler_white,_Shift-click_for_warmer_white.=Click for cooler white, Shift-click for warmer white.
+Click_to_brighten,_Shift-click_to_dim.=Click to brighten, Shift-click to dim.
+
+# src/main/kotlin/mods/eln/lift/LiftTile.kt
+Clear_the_inside_of_the_lift_shaft.=Räume das Innere des Aufzugsschachts frei.
+Clear_the_lift_shaft_and_close_all_doors.=Räume den Schacht frei und schließe alle Türen.
+Each_lift_door_must_form_a_rectangle.=Jede Aufzugstür muss ein Rechteck bilden.
+Lift_frame_recognized.=Aufzugsrahmen erkannt.
+Lift_released.=Aufzug freigegeben.
+Move_the_cabin_down_before_rebuilding.=Fahre die Kabine vor dem Umbau nach unten.
+No_usable_lift_landing._Leave_room_for_the_cabin_and_roof.=Keine nutzbare Haltestelle. Lass Platz für Kabine und Dach.
+
+# src/main/kotlin/mods/eln/lift/LiftView.kt
+Add_a_sliding_door_to_create_a_floor.=Schiebetür für eine Etage einbauen.
+Code=Code
+Floor_at_Y_%1$=Etage auf Y %1$
+Floor_name=Etagenname
+Freight_platform=Lastenplattform
+Industrial_cabin=Industriekabine
+Lift_settings=Aufzugseinstellungen
+Panorama_cabin=Panoramakabine
+Release_safety_brake=Sicherheitsbremse lösen
+Save=Speichern
+Shaft_%1$_×_%2$_×_%3$=Schacht %1$ × %2$ × %3$
+
+# src/main/kotlin/mods/eln/lift/Lifts.kt
+Complete_both_lift_frame_rings_and_all_four_corner_posts.=Vervollständige beide Rahmenringe und alle vier Eckpfosten.
+tile.Lift controller.name=Aufzugssteuerung
+tile.Lift frame.name=Schachtrahmen
+tile.Lift shaft.name=Aufzugsschacht
+tile.Lift sliding door.name=Aufzugsschiebetür
+
 # src/main/kotlin/mods/eln/mechanical/Clutch.kt
 Clutch_Pin=Kupplungsstift
 Clutch_Plate=Kupplungsscheibe
@@ -1093,6 +1133,7 @@ Cart_Energy\:_=Loren-Energie:
 240V_Incandescent_Light_Bulb.name=240V Glühlampe
 240V_Iron_Heating_Element.name=240V-Eisenheizelement
 240V_LED_Light_Bulb.name=240V LED-Lampe
+240V_Multicolor_LED_Light_Bulb.name=240V Multicolor LED Light Bulb
 240V_Tungsten_Heating_Element.name=240V-Wolframheizelement
 2x_Graphite_Rods.name=2x Graphitstäbe
 3x_Graphite_Rods.name=3x Graphitstäbe
@@ -1990,12 +2031,15 @@ Bulb=Lampe
 Bulb_Life_Left=Restlebensdauer Lampe
 
 # src/main/kotlin/mods/eln/sixnode/lampsocket/LampSocketGui.kt
-Beam_orientation\:_%1$°=Strahlausrichtung: %1$°
+Beam_orientation=Beam orientation
+Brightness=Brightness
 Cable_slot_empty=Kabelslot leer
+Color_temperature=Color temperature
 Grounded=Geerdet
 Lamp_slot_empty=Lampen-Slot leer
 Powered_by_lamp_supply=Von Lampenversorgung gespeist
 This_currently_does_nothing.=Dies bewirkt derzeit nichts.
+Toggle_the_internal_ground_connection=Toggle the internal ground connection
 Ungrounded=Ungeerdet
 
 # src/main/kotlin/mods/eln/sixnode/mqttmeter/MqttEnergyMeterElement.kt
@@ -2025,7 +2069,6 @@ Multiple_Inputs=Multiple Inputs
 # src/main/kotlin/mods/eln/sixnode/plc/LedRender.kt
 %1$_%=%1$ %
 %1$_A=%1$ A
-%1$°=%1$°
 Actual_power=Actual power
 Beam_angle=Beam angle
 Connected_strips=Connected strips

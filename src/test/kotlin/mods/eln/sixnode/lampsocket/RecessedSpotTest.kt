@@ -5,10 +5,11 @@ import kotlin.test.assertEquals
 
 class RecessedSpotTest {
     @Test
-    fun dimsWithSupplyAndNeverExceedsSeven() {
+    fun dimsWithSupplyAndCapsAtFourteen() {
         assertEquals(0, recessedLight(0))
-        assertEquals(4, recessedLight(8))
-        assertEquals(7, recessedLight(15))
-        assertEquals(7, recessedLight(16))
+        assertEquals(7, recessedLight(8))
+        assertEquals(12, recessedLight(13))
+        assertEquals(14, recessedLight(15))
+        assertEquals(14, recessedLight(16))
     }
 }

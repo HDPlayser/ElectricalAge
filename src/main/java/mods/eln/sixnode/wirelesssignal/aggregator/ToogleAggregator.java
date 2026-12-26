@@ -12,6 +12,10 @@ public class ToogleAggregator extends BiggerAggregator implements INBTTReady {
 
     boolean state = false;
 
+    public double getInputValue() {
+        return oldValue;
+    }
+
     @Override
     public double aggregate(Collection<IWirelessSignalTx> txs) {
         double value = super.aggregate(txs);

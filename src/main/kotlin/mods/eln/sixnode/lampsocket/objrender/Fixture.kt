@@ -1,7 +1,8 @@
 package mods.eln.sixnode.lampsocket.objrender
 
 import mods.eln.misc.LRDU
-import mods.eln.misc.UtilsClient
+import mods.eln.misc.lampSurface
+import mods.eln.misc.withModelColor
 import mods.eln.sixnode.lampsocket.LampSocketDescriptor
 import mods.eln.sixnode.lampsocket.LampSocketRender
 import net.minecraftforge.client.IItemRenderer.ItemRenderType
@@ -20,14 +21,12 @@ enum class Fixture : ILampSocketObjRender {
     }
 
     override fun draw(render: LampSocketRender, distanceToPlayer: Double) {
-        render(render.front!!, render.projectionRotationAngle, render.lightValue)
+        render(render.front!!, render.projectionRotationAngle, render.lightValue, render.surfaceTint)
     }
 
     // Local X points away from the support. Dimensions below are in sixteenths of a block.
-    private fun render(front: LRDU, angle: Double, light: Int) {
-        glPushMatrix()
-        glPushAttrib(GL_ENABLE_BIT or GL_CURRENT_BIT)
-        glDisable(GL_TEXTURE_2D)
+    // Bind white just like the tube: KUDA samples the diffuse texture even for solid colors.
+    private fun render(front: LRDU, angle: Double, light: Int, tint: Int? = null) = withModelColor {
         glDisable(GL_LIGHTING)
         glDisable(GL_CULL_FACE)
         glScaled(0.0625, 0.0625, 0.0625)
@@ -49,7 +48,7 @@ enum class Fixture : ILampSocketObjRender {
                     }
                     glPopMatrix()
                 }
-                lenses(light) {
+                lenses(light, tint) {
                     box(it, 0.22, 0.0, 0.0, 0.04, 3.2, 1.6)
                     box(it, 0.22, 0.0, 0.0, 0.04, 2.6, 2.6)
                     box(it, 0.22, 0.0, 0.0, 0.04, 1.6, 3.2)
@@ -69,12 +68,12 @@ enum class Fixture : ILampSocketObjRender {
                     box(dark, -0.5, 0.0, 0.0, 4.5, 4.5, 4.5)
                     box(steel, 1.8, 0.0, 0.0, 1.0, 5.0, 5.0)
                     box(dark, 2.4, 0.0, 0.0, 0.6, 4.4, 4.4)
-                    lenses(light) { box(it, 2.7, 0.0, 0.0, 0.2, 3.6, 3.6) }
+                    lenses(light, tint) { box(it, 2.7, 0.0, 0.0, 0.2, 3.6, 3.6) }
                 } else {
                     box(dark, 0.0, 0.0, 0.0, 2.4, 7.5, width)
                     for (i in -4..4) box(steel, -1.5, 0.0, i.toDouble(), 0.8, 6.0, 0.4)
                     box(steel, 1.2, 0.0, 0.0, 0.3, 6.6, 11.0)
-                    lenses(light) {
+                    lenses(light, tint) {
                         for (y in -1..1) for (z in -2..2)
                             box(it, 1.4, y * 2.0, z * 2.1, 0.25, 1.7, 1.8)
                     }
@@ -84,7 +83,7 @@ enum class Fixture : ILampSocketObjRender {
                 box(dark, 0.6, 0.0, 0.0, 1.2, 5.0, 4.0)
                 box(steel, 2.5, 0.0, 0.0, 3.0, 6.0, 6.0)
                 box(dark, 3.0, 0.0, 0.0, 3.0, 5.6, 6.4)
-                lenses(light) {
+                lenses(light, tint) {
                     for (s in listOf(-1, 1)) box(it, 2.5, s * 3.0, 0.0, 2.6, 0.3, 5.5)
                 }
             }
@@ -109,21 +108,17 @@ enum class Fixture : ILampSocketObjRender {
                 box(dark, 9.0, 0.0, 0.0, 1.0, 31.0, 5.5)
                 box(rim, 9.6, 0.0, 0.0, 0.4, 31.5, 6.0)
                 for (s in listOf(-1, 1)) box(steel, 9.9, 0.0, s * 1.4, 0.3, 30.8, 2.55)
-                lenses(light) {
+                lenses(light, tint) {
                     for (row in listOf(-2.0, -0.8, 0.8, 2.0)) for (i in -13..13)
                         box(it, 10.1, i * 1.1, row, 0.2, 0.88, 0.93)
                 }
             }
         }
-        glPopAttrib()
-        glPopMatrix()
     }
 
-    private inline fun lenses(light: Int, draw: (Int) -> Unit) {
-        val on = if (this == RECESSED) light > 0 else light >= LampSocketRender.MIN_LIGHT_ON_VALUE
-        if (on) UtilsClient.disableLight()
-        draw(if (on) 0xFFF9E6 else 0xBCC6CC)
-        if (on) UtilsClient.enableLight()
+    private inline fun lenses(light: Int, tint: Int?, draw: (Int) -> Unit) {
+        val on = if (this == RECESSED || tint != null) light > 0 else light >= LampSocketRender.MIN_LIGHT_ON_VALUE
+        lampSurface(on) { draw(if (on) tint ?: 0xFFF9E6 else 0xBCC6CC) }
     }
 
     private fun box(rgb: Int, x: Double, y: Double, z: Double, dx: Double, dy: Double, dz: Double) {

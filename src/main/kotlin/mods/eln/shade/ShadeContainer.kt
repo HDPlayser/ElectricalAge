@@ -1,6 +1,7 @@
 package mods.eln.shade
 
 import net.minecraft.entity.player.EntityPlayer
+import net.minecraft.entity.player.EntityPlayerMP
 import mods.eln.gui.ISlotSkin.SlotSkin
 import mods.eln.gui.SlotWithSkin
 import mods.eln.misc.BasicContainer
@@ -14,6 +15,15 @@ class ShadeContainer private constructor(player: EntityPlayer, val tile: ShadeTi
         if (panel) emptyArray() else arrayOf(object : SlotWithSkin(tile.inventory, 0, 144, 32, SlotSkin.big) {
             override fun isItemValid(stack: ItemStack) = stack.item === Shades.roller || stack.item === Shades.slats
         })) {
+    private val initialKind = tile.kind
+
+    override fun onContainerClosed(player: EntityPlayer) {
+        super.onContainerClosed(player)
+        if (player !is EntityPlayerMP || !canInteractWith(player)) return
+        ShadeNetwork.applyPending(player, this)
+        if (!panel) ShadePlacement.save(player, tile, initialKind)
+    }
+
     var radioCount = 0
     var powerCount = 0
     private var ticks = 0

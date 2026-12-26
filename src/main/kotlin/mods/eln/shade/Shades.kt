@@ -90,9 +90,14 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
     }
 
     override fun onBlockPlacedBy(w: World, x: Int, y: Int, z: Int, player: EntityLivingBase, stack: ItemStack) {
-        if (!panel && w.getBlockMetadata(x, y, z) != 8) return
-        val dir = MathHelper.floor_double(player.rotationYaw * 4.0 / 360.0 + 0.5) and 3
-        w.setBlockMetadataWithNotify(x, y, z, dir, 3)
+        if (panel || w.getBlockMetadata(x, y, z) == 8) {
+            val dir = MathHelper.floor_double(player.rotationYaw * 4.0 / 360.0 + 0.5) and 3
+            w.setBlockMetadataWithNotify(x, y, z, dir, 3)
+        }
+        if (!panel && !w.isRemote && player is EntityPlayer) {
+            val tile = w.getTileEntity(x, y, z) as? ShadeTile ?: return
+            ShadePlacement.restore(player, tile)
+        }
     }
 
     override fun setBlockBoundsBasedOnState(w: IBlockAccess, x: Int, y: Int, z: Int) {

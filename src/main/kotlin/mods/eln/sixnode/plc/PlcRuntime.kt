@@ -16,14 +16,15 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
     val meterIds = program.meterIds.toSet()
     var meterOutputs = emptyMap<String, Boolean>()
         private set
-    val wirelessInputs = program.wirelessInputs.toSet()
+    var wirelessInputs = program.wirelessInputs.toSet()
+        private set
     val ledInputs = program.ledInputs.toSet()
     var shadeOutputs = emptyMap<String, ShadeOutput>()
         private set
     var wirelessOutputs = emptyMap<String, Double>()
         private set
     private val pending = ArrayBlockingQueue<PlcInputs>(32)
-    private class Result(val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
+    private class Result(val inputs: Set<String>, val outputs: DoubleArray, val log: List<String>, val leds: List<LedWrite>,
                          val shades: Map<String, ShadeOutput>, val radio: Map<String, Double>, val commands: Map<String, Boolean>,
                          val images: Map<Int, MonitorFrame>)
     var images = emptyMap<Int, MonitorFrame>()
@@ -46,6 +47,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
         meterOutputs = emptyMap()
         if (!failed) {
             ready.poll()?.let {
+                wirelessInputs = it.inputs
                 window = it.outputs
                 images = it.images
                 log = it.log
@@ -80,7 +82,7 @@ internal class PlcRuntime(private val program: PlcProgram, private val executor:
                     pending.poll() ?: run { running = false; return }
                 }
                 val outputs = program.scan(frame.pins, frame.radio, frame.strips, frame.meters, frame.monitors, frame.clicks)
-                if (!ready.offer(Result(outputs, program.logSnapshot, program.ledWrites,
+                if (!ready.offer(Result(program.wirelessInputs.toSet(), outputs, program.logSnapshot, program.ledWrites,
                         program.shadeOutputs, program.wirelessOutputs, program.meterOutputs, program.monitorFrames))) failed = true
             }
         } catch (_: RuntimeException) {

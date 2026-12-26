@@ -68,18 +68,20 @@ object ShadeNetwork : IMessageHandler<ShadePress, IMessage> {
         return null
     }
 
+    // Closing immediately after Apply can precede the next server tick.
+    internal fun applyPending(player: EntityPlayerMP, menu: ShadeContainer?) {
+        val msg = configs.remove(player) ?: return
+        if (menu == null || menu.windowId != msg.window || !menu.canInteractWith(player)) return
+        for (part in menu.tile.row()) {
+            part.channel = channelName(msg.channel)
+            if (!menu.panel) part.supply = channelName(msg.supply)
+            part.changed()
+        }
+    }
+
     @SubscribeEvent fun tick(event: TickEvent.ServerTickEvent) {
         if (event.phase != TickEvent.Phase.END) return
-        for (player in configs.keys) {
-            val msg = configs.remove(player) ?: continue
-            val menu = player.openContainer as? ShadeContainer ?: continue
-            if (menu.windowId != msg.window || !menu.canInteractWith(player)) continue
-            for (part in menu.tile.row()) {
-                part.channel = channelName(msg.channel)
-                if (!menu.panel) part.supply = channelName(msg.supply)
-                part.changed()
-            }
-        }
+        for (player in configs.keys) applyPending(player, player.openContainer as? ShadeContainer)
         for (player in pending.keys) {
             val msg = pending.remove(player) ?: continue
             if (player.isDead || msg.button !in -1..1 ||

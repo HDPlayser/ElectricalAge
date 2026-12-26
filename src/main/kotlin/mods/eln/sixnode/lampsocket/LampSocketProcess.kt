@@ -1,5 +1,6 @@
 package mods.eln.sixnode.lampsocket
 
+import mods.eln.item.lampitem.LedWhite
 import mods.eln.item.lampitem.BoilerplateLampData
 import mods.eln.item.lampitem.LampDescriptor
 import mods.eln.lightblock.LightBlockEntity
@@ -16,9 +17,9 @@ import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Scale both the socket and its projected light, including at partial voltage.
+// Preserve the short throw while allowing nearly full output at rated voltage.
 internal fun recessedLight(value: Int): Int =
-    (value.coerceIn(0, BoilerplateLampData.MAX_LIGHT_VALUE) * 7.0 / BoilerplateLampData.MAX_LIGHT_VALUE).roundToInt()
+    (value.coerceIn(0, BoilerplateLampData.MAX_LIGHT_VALUE) * 14.0 / BoilerplateLampData.MAX_LIGHT_VALUE).roundToInt()
 
 class LampSocketProcess(var element: LampSocketElement) : IProcess {
 
@@ -27,6 +28,10 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
     var cachedBestChannelHandle: Pair<Double, LampSupplyElement.PowerSupplyChannelHandle>? = null
     var stableLightProbability = 0.0
     var fastLightValue = 0
+    var signalPercent = 100
+        private set
+    var baseLight = 0
+        private set
 
     private var lampInInventory = false
     private var cableInInventory = false
@@ -35,19 +40,30 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
         val lampStack = element.inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID)
         val cableStack = element.inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID)
 
+        var nextSignal = 100
+        var nextBase = 0
         var activeLampSupplyConnection = false
         var newLightValue = BoilerplateLampData.MIN_LIGHT_VALUE
 
         if (lampStack != null && cableStack != null) {
             val lampDescriptor = Utils.getItemObject(lampStack) as LampDescriptor
 
+            val white = if (lampDescriptor.multicolor) LedWhite.read(lampStack) else null
             if (element.poweredByLampSupply) {
                 findBestLampSupply(element.sixNode!!.coordinate)
 
                 val bestLampSupply = cachedBestChannelHandle?.second
 
-                if (bestLampSupply != null && bestLampSupply.element.getChannelState(bestLampSupply.id)) {
-                    bestLampSupply.element.addToRp(lampDescriptor.lampData.resistance)
+                nextSignal = when {
+                    bestLampSupply == null -> 0
+                    white != null -> bestLampSupply.element.getChannelPercent(bestLampSupply.id)
+                    bestLampSupply.element.getChannelState(bestLampSupply.id) -> 100
+                    else -> 0
+                }
+                if (bestLampSupply != null && nextSignal > 0) {
+                    // The resistor already includes the local setting. Keep the LED at supply
+                    // voltage and scale its duty cycle, so low signals stay above turn-on voltage.
+                    if (white?.percent != 0) bestLampSupply.element.addToRp(element.lampResistor.resistance / (nextSignal / 100.0))
                     element.electricalLoad.state = bestLampSupply.element.powerLoad.state
                 } else {
                     element.electricalLoad.state = 0.0
@@ -89,6 +105,11 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
                 newLightValue = recessedLight(newLightValue)
             }
 
+            if (white != null) {
+                nextBase = newLightValue
+                newLightValue = white.dim(nextBase, nextSignal)
+            } else nextSignal = 100
+
             if (element.coordinate!!.blockExist) {
                 updateNearbyBlocks(lampData.technology.cropGrowthRateFactor, lampData.nominalLightValue, newLightValue, time)
             }
@@ -98,7 +119,7 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
              * shift-clicking. When the bug is eventually fixed, the processElapsedTime variable and supporting code can
              * be deleted. Also update the decreaseLampLife function definition according to the note there.
              */
-            if (processElapsedTime in -0.001..0.001) {
+            if (white?.percent != 0 && processElapsedTime in -0.001..0.001) {
                 val lampLife = lampDescriptor.decreaseLampLife(lampStack, lampVoltage)
 
                 if (lampLife <= 0.0) {
@@ -114,6 +135,11 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
         // Only run raytracing when the lamp socket is actually on.
         if (newLightValue > BoilerplateLampData.MIN_LIGHT_VALUE) placeSpot(newLightValue)
 
+        if (nextSignal != signalPercent || nextBase != baseLight) {
+            signalPercent = nextSignal
+            baseLight = nextBase
+            element.needPublish()
+        }
         updateFastLight(newLightValue)
         updateInventoryAndPublish(lampStack, cableStack, activeLampSupplyConnection, newLightValue)
 
@@ -190,25 +216,15 @@ class LampSocketProcess(var element: LampSocketElement) : IProcess {
     }
 
     private fun raytrace(rotationVector: Vec3, vectorLengthModifier: Int): Coordinate {
-        val lightVector = element.sixNode!!.coordinate.toVec3()
-        val lbCoordinate = Coordinate(lightVector, element.sixNode!!.coordinate.dimension)
-
-        for (idx in 0 until element.descriptor.range + vectorLengthModifier) {
-            lightVector.xCoord += rotationVector.xCoord
-            lightVector.yCoord += rotationVector.yCoord
-            lightVector.zCoord += rotationVector.zCoord
-            lbCoordinate.setPosition(lightVector)
-
-            if (!lbCoordinate.blockExist || lbCoordinate.block.isOpaqueCube) {
-                lightVector.xCoord -= rotationVector.xCoord
-                lightVector.yCoord -= rotationVector.yCoord
-                lightVector.zCoord -= rotationVector.zCoord
-                lbCoordinate.setPosition(lightVector)
-                break
-            }
+        val source = element.sixNode!!.coordinate
+        val world = source.world()
+        val cell = IntArray(3)
+        traceLampRay(doubleArrayOf(source.x + .5, source.y + .5, source.z + .5),
+            doubleArrayOf(rotationVector.xCoord, rotationVector.yCoord, rotationVector.zCoord),
+            (element.descriptor.range + vectorLengthModifier).toDouble(), cell) { x, y, z ->
+            !world.blockExists(x, y, z) || world.getBlock(x, y, z).isOpaqueCube
         }
-
-        return lbCoordinate
+        return Coordinate(cell[0], cell[1], cell[2], source.dimension)
     }
 
     /**

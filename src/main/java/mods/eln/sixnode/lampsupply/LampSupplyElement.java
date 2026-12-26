@@ -96,6 +96,7 @@ public class LampSupplyElement extends SixNodeElement implements IConfigurable {
     double RpStack = 0;
 
     boolean[] channelStates;
+    private final LampChannel[] dimmers;
     IWirelessSignalAggregator[][] aggregators;
 
     @Override
@@ -126,9 +127,11 @@ public class LampSupplyElement extends SixNodeElement implements IConfigurable {
 
         slowProcessList.add(voltageWatchdog);
         voltageWatchdog.setDestroys(new WorldExplosion(this).cableExplosion());
+        dimmers = new LampChannel[this.descriptor.channelCount];
         channelStates = new boolean[this.descriptor.channelCount];
         aggregators = new IWirelessSignalAggregator[this.descriptor.channelCount][3];
         for (int idx = 0; idx < this.descriptor.channelCount; idx++) {
+            dimmers[idx] = new LampChannel();
             channelStates[idx] = false;
             entries.add(new Entry("", "", 2));
 
@@ -166,20 +169,8 @@ public class LampSupplyElement extends SixNodeElement implements IConfigurable {
 
             for (int idx = 0; idx < LampSupplyElement.this.descriptor.channelCount; idx++) {
                 Entry e = entries.get(idx);
-                if (e.wirelessChannel.equals("")) {
-                    channelStates[idx] = true;
-                } else if (e.wirelessChannel.toLowerCase().equals("true")) {
-                    channelStates[idx] = true;
-                } else if (e.wirelessChannel.toLowerCase().equals("false")) {
-                    channelStates[idx] = false;
-                } else {
-                    HashSet<IWirelessSignalTx> txs = txSet.get(e.wirelessChannel);
-                    if (txs == null) {
-                        channelStates[idx] = false;
-                    } else {
-                        channelStates[idx] = LampSupplyElement.this.aggregators[idx][e.aggregator].aggregate(txs) >= 0.5;
-                    }
-                }
+                channelStates[idx] = dimmers[idx].update(e.wirelessChannel,
+                    txSet.get(e.wirelessChannel), aggregators[idx][e.aggregator]);
             }
 
         }
@@ -240,7 +231,8 @@ public class LampSupplyElement extends SixNodeElement implements IConfigurable {
             Entry e = entries.get(i);
             if (!e.powerChannel.isEmpty()) {
                 info.put(I18N.tr("Channel") + " " + (i + 1), e.powerChannel + " = " +
-                    (channelStates[i] ? "\u00A7aON" : "\u00A7cOFF"));
+                    (channelStates[i] ? "\u00A7aON" : "\u00A7cOFF") + " \u00A7r" +
+                    I18N.tr("Dimmer: %1$%", getChannelPercent(i)));
             }
         }
         info.put(I18N.tr("Total power"), Utils.plotPower("", powerLoad.getVoltage() * powerLoad.getCurrent()));
@@ -429,6 +421,10 @@ public class LampSupplyElement extends SixNodeElement implements IConfigurable {
 
     public void addToRp(double r) {
         RpStack += 1 / r;
+    }
+
+    public int getChannelPercent(int channel) {
+        return dimmers[channel].getPercent();
     }
 
     public boolean getChannelState(int channel) {

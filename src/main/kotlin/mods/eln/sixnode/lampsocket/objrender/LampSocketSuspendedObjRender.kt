@@ -6,6 +6,7 @@ import mods.eln.misc.UtilsClient
 import mods.eln.sixnode.lampsocket.LampSocketDescriptor
 import mods.eln.sixnode.lampsocket.LampSocketRender
 import net.minecraftforge.client.IItemRenderer.ItemRenderType
+import mods.eln.misc.lampSurface
 import org.lwjgl.opengl.GL11
 
 class LampSocketSuspendedObjRender(obj: Obj3D, val onOffModel: Boolean, val length: Int, val canSwing: Boolean) : ILampSocketObjRender {
@@ -19,6 +20,7 @@ class LampSocketSuspendedObjRender(obj: Obj3D, val onOffModel: Boolean, val leng
     private val chainLength = chain.getFloat("length").toDouble()
     private val chainFactor = chain.getFloat("factor").toDouble()
     private val baseLength = base.getFloat("length").toDouble()
+    internal val drop get() = baseLength + chainLength * length
 
     override fun draw(descriptor: LampSocketDescriptor, type: ItemRenderType, distanceToPlayer: Double) {
         if (type == ItemRenderType.INVENTORY) {
@@ -37,10 +39,11 @@ class LampSocketSuspendedObjRender(obj: Obj3D, val onOffModel: Boolean, val leng
     }
 
     override fun draw(render: LampSocketRender, distanceToPlayer: Double) {
-        draw(render.front!!, render.lightValue, render.perturbPy, render.perturbPz, distanceToPlayer)
+        draw(render.front!!, render.lightValue, render.perturbPy, render.perturbPz, distanceToPlayer, render.surfaceTint)
     }
 
-    fun draw(front: LRDU, light: Int, perturbPy: Double, perturbPz: Double, distanceToPlayer: Double) {
+    fun draw(front: LRDU, light: Int, perturbPy: Double, perturbPz: Double, distanceToPlayer: Double, tint: Int? = null) {
+        val on = if (tint != null) light > 0 else light >= LampSocketRender.MIN_LIGHT_ON_VALUE
         // front.glRotateOnX()
 
         val perturbPy = perturbPy / length.toDouble()
@@ -72,17 +75,16 @@ class LampSocketSuspendedObjRender(obj: Obj3D, val onOffModel: Boolean, val leng
         if (!onOffModel) {
             socket.draw()
         } else {
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) {
+            if (on) {
                 GL11.glColor3d(light / 15.0, light / 15.0, light / 15.0)
                 UtilsClient.bindTexture(tOn)
             } else UtilsClient.bindTexture(tOff)
 
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) UtilsClient.disableLight()
+            lampSurface(on, tint) {
+                socket.drawNoBind()
+            }
 
-            if (socket != null) socket.drawNoBind()
-
-            if (light >= LampSocketRender.MIN_LIGHT_ON_VALUE) {
-                UtilsClient.enableLight()
+            if (on) {
                 GL11.glColor3d(1.0, 1.0, 1.0)
             }
         }

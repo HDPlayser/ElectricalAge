@@ -36,3 +36,5 @@ If you learn things about making the Gradle build work in the sandbox, document 
 * If compileJava hangs after Windows reports "could not open (5) pipe" for javatool, stop the stalled build to release the Gradle lock. Repeating the same offline --no-daemon build outside the sandbox allowed Jabel to initialize and the tests to run.
 
 * Keep edited Kotlin files in LF format as specified by .gitattributes. On Windows, generateLangFiles silently missed nested TR_NAME calls in CRLF files and removed existing translations. Restoring LF before regeneration preserved the original keys.
+
+* If Jabel stalls on a Windows javatool pipe error, preloading the cached Byte Buddy agent in JAVA_TOOL_OPTIONS for this build process (for example -javaagent:<absolute path to byte-buddy-agent-1.14.9.jar>) allowed compileJava to initialize in the sandbox. Do not change the wrapper or global Java settings.

@@ -14,7 +14,7 @@ import net.minecraft.nbt.NBTTagCompound
 import kotlin.math.abs
 import kotlin.math.pow
 
-class LampDescriptor(name: String, iconName: String, val lampData: SpecificLampData) : GenericItemUsingDamageDescriptorUpgrade(name) {
+class LampDescriptor(name: String, iconName: String, val lampData: SpecificLampData, val multicolor: Boolean = false) : GenericItemUsingDamageDescriptorUpgrade(name) {
 
     init {
         setDefaultIcon(iconName)
@@ -45,8 +45,10 @@ class LampDescriptor(name: String, iconName: String, val lampData: SpecificLampD
         return tag
     }
 
-    fun applyTo(resistor: Resistor) {
-        resistor.resistance = lampData.resistance
+    fun applyTo(resistor: Resistor, stack: ItemStack? = null) {
+        val percent = if (multicolor) LedWhite.read(stack)?.percent ?: 100 else 100
+        if (percent == 0) resistor.highImpedance()
+        else resistor.resistance = lampData.resistance / (percent / 100.0)
     }
 
     /**
@@ -100,6 +102,10 @@ class LampDescriptor(name: String, iconName: String, val lampData: SpecificLampD
         list.add(I18N.tr("Nominal brightness: %1$", Utils.plotValue(lampData.nominalLightValue.toDouble())))
         list.add(I18N.tr($$"Nominal lifetime: %1$h", lampData.technology.nominalLifeInHours))
 
+        LedWhite.read(itemStack)?.let {
+            list.add(I18N.tr("Color temperature: %1$ K", it.kelvin))
+            list.add(I18N.tr("Brightness: %1$%", it.percent))
+        }
         if (itemStack != null) {
             if (Eln.config.getBooleanOrElse("debug.logging.enabled", false)) {
                 list.add(I18N.tr($$"Current lifetime: %1$h", getLifeInTag(itemStack)))

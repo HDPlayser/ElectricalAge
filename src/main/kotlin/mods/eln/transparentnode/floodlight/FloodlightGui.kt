@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.floodlight
 
+import mods.eln.item.lampitem.LedWhiteControls
 import mods.eln.gui.*
 import mods.eln.i18n.I18N
 import net.minecraft.entity.player.EntityPlayer
@@ -8,6 +9,8 @@ class FloodlightGui(player: EntityPlayer, val render: FloodlightRender) :
     GuiContainerEln(FloodlightContainer(player, render.inventory, render.descriptor)) {
 
     companion object {
+        const val LEFT_WHITE_EVENT: Byte = 3
+        const val RIGHT_WHITE_EVENT: Byte = 4
         const val ADJUST_HORIZONTAL_ANGLE_EVENT: Byte = 0
         const val ADJUST_VERTICAL_ANGLE_EVENT: Byte = 1
         const val ADJUST_BEAM_WIDTH_EVENT: Byte = 2
@@ -24,12 +27,17 @@ class FloodlightGui(player: EntityPlayer, val render: FloodlightRender) :
     private lateinit var verticalAdjust: GuiHorizontalTrackBar
     private lateinit var beamAdjust: GuiHorizontalTrackBar
 
+    private lateinit var left: LedWhiteControls
+    private lateinit var right: LedWhiteControls
+
     override fun newHelper(): GuiHelperContainer {
         return HelperStdContainer(this)
     }
 
     override fun initGui() {
         super.initGui()
+        left = LedWhiteControls(this, 4) { render.clientSendInt(LEFT_WHITE_EVENT, it) }
+        right = LedWhiteControls(this, 107) { render.clientSendInt(RIGHT_WHITE_EVENT, it) }
 
         horizontalAdjust = newGuiHorizontalTrackBar(7, 8, 162, 12)
         horizontalAdjust.setRange(MIN_HORIZONTAL_ANGLE.toFloat(), MAX_HORIZONTAL_ANGLE.toFloat())
@@ -55,6 +63,8 @@ class FloodlightGui(player: EntityPlayer, val render: FloodlightRender) :
 
     override fun preDraw(f: Float, x: Int, y: Int) {
         super.preDraw(f, x, y)
+        left.show(render.white1)
+        right.show(render.white2)
 
         if (render.motorized) {
             horizontalAdjust.value = render.swivelAngle.toFloat()
@@ -69,6 +79,8 @@ class FloodlightGui(player: EntityPlayer, val render: FloodlightRender) :
 
     override fun guiObjectEvent(obj: IGuiObject) {
         super.guiObjectEvent(obj)
+        left.click(obj)
+        right.click(obj)
 
         when (obj) {
             horizontalAdjust -> render.clientSendDouble(ADJUST_HORIZONTAL_ANGLE_EVENT, horizontalAdjust.value.toDouble())

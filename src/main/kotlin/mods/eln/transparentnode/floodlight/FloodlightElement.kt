@@ -1,5 +1,6 @@
 package mods.eln.transparentnode.floodlight
 
+import mods.eln.item.lampitem.LedWhite
 import mods.eln.Eln
 import mods.eln.i18n.I18N
 import mods.eln.item.ConfigCopyToolDescriptor
@@ -31,7 +32,7 @@ import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.inventory.Container
 import net.minecraft.inventory.IInventory
-import net.minecraft.item.ItemStack
+import mods.eln.node.LampPlacement
 import net.minecraft.nbt.NBTTagCompound
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -41,6 +42,8 @@ import kotlin.math.pow
 class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescriptor: TransparentNodeDescriptor) :
     TransparentNodeElement(transparentNode, transparentNodeDescriptor), IConfigurable {
 
+    internal var level1 = 0
+    internal var level2 = 0
     override val inventory = TransparentNodeElementInventory(2, 64, this)
 
     private val inventoryProxy = AutoAcceptInventoryProxy(inventory)
@@ -96,7 +99,7 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
     }
 
     override fun newContainer(side: Direction, player: EntityPlayer): Container {
-        return FloodlightContainer(player, inventory, descriptor)
+        return FloodlightContainer(player, inventory, descriptor, ::remember)
     }
 
     override fun hasGui(): Boolean {
@@ -117,10 +120,7 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
             if (currentEquippedItem.lampData.technology in descriptor.acceptedLampTypes) {
                 AutoAcceptInventoryProxy.creativeFreeInsert = Eln.config.getBooleanOrElse("gameplay.qol.creativeNoConsumeInsertedItems", false) && player is EntityPlayerMP && Utils.isCreative(player)
                 return inventoryProxy.take(player.currentEquippedItem, this, notifyInventoryChange = true).also {
-                    if (it && Eln.config.getBooleanOrElse("gameplay.qol.rememberLastFloodlightBulbs", false)) {
-                        lastLamp1Stack = inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID)?.copy()
-                        lastLamp2Stack = inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID)?.copy()
-                    }
+                    if (it) remember(player)
                     AutoAcceptInventoryProxy.creativeFreeInsert = false
                 }
             }
@@ -166,12 +166,6 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
         electricalComponentList.add(lamp2Resistor)
         computeInventory()
         connect()
-        if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastFloodlightBulbs", false) && placingPlayerIsCreative) {
-            lastLamp1Stack?.let { inventory.setInventorySlotContents(FloodlightContainer.LAMP_SLOT_1_ID, it.copy()) }
-            lastLamp2Stack?.let { inventory.setInventorySlotContents(FloodlightContainer.LAMP_SLOT_2_ID, it.copy()) }
-            computeInventory()
-            placingPlayerIsCreative = false
-        }
     }
 
     override fun connectJob() {
@@ -200,12 +194,12 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
 
         when (lamp1Stack) {
             null -> lamp1Resistor.highImpedance()
-            else -> (getItemObject(lamp1Stack) as LampDescriptor).applyTo(lamp1Resistor)
+            else -> (getItemObject(lamp1Stack) as LampDescriptor).applyTo(lamp1Resistor, lamp1Stack)
         }
 
         when (lamp2Stack) {
             null -> lamp2Resistor.highImpedance()
-            else -> (getItemObject(lamp2Stack) as LampDescriptor).applyTo(lamp2Resistor)
+            else -> (getItemObject(lamp2Stack) as LampDescriptor).applyTo(lamp2Resistor, lamp2Stack)
         }
     }
 
@@ -253,6 +247,10 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
             stream.writeDouble(swivelAngle)
             stream.writeDouble(headAngle)
             stream.writeDouble(beamWidth)
+            stream.writeByte(level1)
+            stream.writeByte(level2)
+            stream.writeInt(LedWhite.read(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))?.pack() ?: 0)
+            stream.writeInt(LedWhite.read(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))?.pack() ?: 0)
             Utils.serialiseItemStack(stream, inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))
             Utils.serialiseItemStack(stream, inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))
         } catch (e: IOException) {
@@ -261,7 +259,12 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
     }
 
     override fun networkUnserialize(stream: DataInputStream): Byte {
-        when (super.networkUnserialize(stream)) {
+        when (val event = super.networkUnserialize(stream)) {
+            FloodlightGui.LEFT_WHITE_EVENT, FloodlightGui.RIGHT_WHITE_EVENT -> {
+                val slot = if (event == FloodlightGui.LEFT_WHITE_EVENT) FloodlightContainer.LAMP_SLOT_1_ID else FloodlightContainer.LAMP_SLOT_2_ID
+                LedWhite.unpack(stream.readInt())?.save(inventory.getStackInSlot(slot))
+                computeInventory()
+            }
             FloodlightGui.ADJUST_HORIZONTAL_ANGLE_EVENT -> swivelAngle = stream.readDouble()
             FloodlightGui.ADJUST_VERTICAL_ANGLE_EVENT -> headAngle = stream.readDouble()
             FloodlightGui.ADJUST_BEAM_WIDTH_EVENT -> beamWidth = stream.readDouble()
@@ -335,38 +338,51 @@ class FloodlightElement(transparentNode: TransparentNode, transparentNodeDescrip
         }
 
         if (ConfigCopyToolDescriptor.readLampDescriptor(compound, "lamp1", inventory, FloodlightContainer.LAMP_SLOT_1_ID, invoker, descriptor.acceptedLampTypes)) {
+            LedWhite.unpack(compound.getInteger("lamp1White"))?.save(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))
             inventoryChanged = true
         }
 
         if (ConfigCopyToolDescriptor.readLampDescriptor(compound, "lamp2", inventory, FloodlightContainer.LAMP_SLOT_2_ID, invoker, descriptor.acceptedLampTypes)) {
+            LedWhite.unpack(compound.getInteger("lamp2White"))?.save(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))
             inventoryChanged = true
         }
 
         // Prevent duplicate calls of these functions
         if (inventoryChanged) {
             inventoryChange(inventory)
-            if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastFloodlightBulbs", false)) {
-                lastLamp1Stack = inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID)?.copy()
-                lastLamp2Stack = inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID)?.copy()
-            }
         }
         else if (publishChanges) needPublish()
+        if (inventoryChanged || publishChanges) remember(invoker)
     }
 
     override fun writeConfigTool(compound: NBTTagCompound, invoker: EntityPlayer) {
+        writeSettings(compound)
+        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp1", inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))
+        compound.setInteger("lamp1White", LedWhite.read(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))?.pack() ?: 0)
+        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp2", inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))
+        compound.setInteger("lamp2White", LedWhite.read(inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))?.pack() ?: 0)
+    }
+
+    private fun writeSettings(compound: NBTTagCompound) {
         if (!motorized) {
             compound.setDouble("swivelAngle", swivelAngle)
             compound.setDouble("headAngle", headAngle)
             compound.setDouble("beamWidth", beamWidth)
         }
-
-        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp1", inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_1_ID))
-        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp2", inventory.getStackInSlot(FloodlightContainer.LAMP_SLOT_2_ID))
     }
 
-    companion object {
-        var lastLamp1Stack: ItemStack? = null
-        var lastLamp2Stack: ItemStack? = null
-        var placingPlayerIsCreative = false
+    private val placementKey get() = "eln.Floodlight.${descriptor.newItemStack().itemDamage}"
+
+    private fun remember(player: EntityPlayer) {
+        LampPlacement.save(player, placementKey, inventory, ::writeSettings)
+    }
+
+    fun restorePlacement(player: EntityPlayer) {
+        val saved = LampPlacement.restore(player, placementKey, inventory, descriptor.acceptedLampTypes, null) ?: return
+        if (!motorized) {
+            swivelAngle = saved.getDouble("swivelAngle")
+            headAngle = saved.getDouble("headAngle")
+            beamWidth = saved.getDouble("beamWidth")
+        }
     }
 }

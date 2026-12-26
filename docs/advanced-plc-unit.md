@@ -96,7 +96,7 @@ setTimeout(() => {
 }, 10000);
 ```
 
-- `AttachEventHandler(A.green, callback)` reagiert auf die erste Messung und Änderungen. Die Parameter sind der aktuelle und der vorige Messwert. `AttachReadHandler(A.green, callback)` reagiert auf explizite Lesezugriffe. Beide Registrierungen gehören auf die oberste Ebene.
+- `AttachEventHandler(A.green, callback)` reagiert auf die erste Messung und Änderungen. Die Parameter sind der aktuelle und der vorige Messwert. `AttachReadHandler(A.green, callback)` reagiert auf explizite Lesezugriffe. Registrierungen für Kabel gehören auf die oberste Ebene.
 - Als Callback funktionieren eine benannte Funktion, `function(x) { ... }`, `(x, alt) => { ... }` und kurze Formen wie `x => analog(D, x)`. Verschachtelte Timer behalten die übergebenen Messwerte.
 - `setTimeout(callback, ms)` läuft einmal, `setInterval(callback, ms)` wiederholt. Beide liefern eine ID. `clearTimeout(id)` und `clearInterval(id)` löschen den Timer. Eine unbekannte ID hat keine Wirkung. Die kleingeschriebenen Varianten werden ebenfalls akzeptiert.
 - Die PLC rundet die Zeit auf ganze Millisekunden auf, mindestens 1 ms. Alle innerhalb eines 50-ms-Ticks fälligen Aufrufe laufen in zeitlicher Reihenfolge. Ein Intervall von 1 ms führt bei 20 TPS zu 50 Aufrufen pro Tick, 10 ms zu 5 Aufrufen. Restzeiten bleiben erhalten. Neue Timer beginnen an der aktuellen Tickgrenze und laufen frühestens im nächsten Tick. LED-Streifen und elektrische Ausgänge zeigen jeweils den Endstand des Ticks. Kurze Impulse innerhalb eines Ticks können dadurch unsichtbar bleiben.
@@ -303,6 +303,16 @@ every(20) {
 - `getWirelessChannel("Name")` liefert den höchsten empfangenen Wert oder 0 ohne Empfang. Der Messwert gilt für den gesamten Durchlauf. Neue Sendewerte werden mit dem nächsten fertigen Ausgangsfenster wirksam.
 - `AttachEventHandler(wirelessChannel("Name"), callback)` meldet wie ein Kabeleingang den ersten Wert und spätere Änderungen. Auch die PLC selbst kann auf demselben Kanal senden und empfangen.
 - Die Reichweite folgt der Konfiguration der normalen Funksender. Die PLC aktualisiert die Empfangswege alle 20 Ticks und bei Änderungen der Senderliste. Signalwerte werden in jedem Tick gelesen. Verwende höchstens 64 verschiedene Kanalnamen pro Programm mit je 1 bis 64 Zeichen in Anführungszeichen.
+
+### Funkkanäle in eigenen Funktionen
+
+Das [vollständige JavaScript-Beispiel](advanced-plc-presence.js) definiert zwei eigene Funktionen für einen Präsenzmelder mit sanftem Auf- und Abdimmen. Kopiere das gesamte Skript in die PLC. Der Aufruf am Ende legt Sensor, Licht, Nachlaufzeit in Millisekunden und maximale Leistung fest. Für weitere Räume kannst du zusätzliche Aufrufe ergänzen.
+
+Für ein zweites Licht im Bad ergänze am Ende des Skripts `AttachPresenceToChannels("BadSensor", "BadLicht", 60000, 0.6);`.
+
+`AttachEventHandler(wirelessChannel(name), callback)` kann innerhalb einer Funktion einen Funkkanal registrieren. Rufe die Funktion einmal pro Zuordnung beim Programmstart auf. Jeder Aufruf registriert einen weiteren Handler (maximal 128). Dynamische Eingänge stehen nach der Übergabe an den Funkempfänger zur Verfügung. Auch `setWirelessChannel` akzeptiert Kanalnamen als Parameter.
+
+Die PLC unterstützt für dieses Beispiel Objektliterale, Zugriffe wie `cache[name]` und `state.direction`, `null`, `===`, `!==` sowie `Math.min` und `Math.max` mit zwei Zahlen. Timer behalten die Referenz auf das mit `var` lokal gespeicherte Objekt. Pro Programmlauf können insgesamt 4096 Objektfelder angelegt werden. Verwende bestehende Objekte weiter, wenn sich nur ihre Werte ändern.
 
 ## Rollläden und Raffstoren
 

@@ -412,6 +412,7 @@ public class Eln {
         GameRegistry.registerBlock(arcClayBlock, ArcClayItemBlock.class, "Eln.arc_clay_block");
         GameRegistry.registerBlock(arcMetalBlock, ArcMetalItemBlock.class, "Eln.arc_metal_block");
         mods.eln.shade.Shades.register(side == Side.CLIENT);
+        mods.eln.lift.Lifts.register(side == Side.CLIENT);
         TileEntity.addMapping(TransparentNodeEntity.class, "TransparentNodeEntity");
         TileEntity.addMapping(TransparentNodeEntityWithFluid.class, "TransparentNodeEntityWF");
         TileEntity.addMapping(mods.eln.transparentnode.SteamOutlet.class, "eln.SteamOutlet");

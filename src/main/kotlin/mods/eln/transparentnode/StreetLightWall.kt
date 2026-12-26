@@ -36,8 +36,10 @@ class StreetLightWallDescriptor(val name: String, val obj: Obj3D): TransparentNo
             GL11.glTranslated(0.0, -0.5, -0.5)
             GL11.glRotated(90.0, 0.0, 0.0, 1.0)
             if (powered) {
-                UtilsClient.drawLight(part2)
-                UtilsClient.drawLight(part3)
+                lampSurface(true) {
+                    UtilsClient.drawLight(part2)
+                    UtilsClient.drawLight(part3)
+                }
             } else {
                 part2?.draw()
                 part3?.draw()

@@ -1,5 +1,6 @@
 package mods.eln.sixnode.lampsocket
 
+import mods.eln.item.lampitem.LedWhite
 import mods.eln.Eln
 import mods.eln.i18n.I18N
 import mods.eln.item.BrushDescriptor
@@ -36,7 +37,7 @@ import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraft.inventory.Container
 import net.minecraft.inventory.IInventory
-import net.minecraft.item.ItemStack
+import mods.eln.node.LampPlacement
 import net.minecraft.nbt.NBTTagCompound
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -66,7 +67,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
     private val lampSocketProcess = LampSocketProcess(this)
 
     var poweredByLampSupply = true
-    var lampSupplyChannel = if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastLampSignalName", false)) lastChannel else "Default channel"
+    var lampSupplyChannel = "Default channel"
     var activeLampSupplyConnection = false
     var projectionRotationAngle = 0.0
     private var paintColor = LampSocketRender.DEFAULT_PAINT_COLOR
@@ -82,7 +83,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
     }
 
     override fun newContainer(side: Direction, player: EntityPlayer): Container {
-        return LampSocketContainer(player, inventory, descriptor)
+        return LampSocketContainer(player, inventory, descriptor, ::remember)
     }
 
     override fun hasGui(): Boolean {
@@ -146,10 +147,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
         return if (takeItem) {
             AutoAcceptInventoryProxy.creativeFreeInsert = Eln.config.getBooleanOrElse("gameplay.qol.creativeNoConsumeInsertedItems", false) && entityPlayer is EntityPlayerMP && isCreative(entityPlayer)
             inventoryProxy.take(entityPlayer.currentEquippedItem, this, notifyInventoryChange = true).also { accepted ->
-                if (accepted && Eln.config.getBooleanOrElse("gameplay.qol.rememberLastLampSocketContents", false)) {
-                    lastLampStack = inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID)?.copy()
-                    lastCableStack = inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID)?.copy()
-                }
+                if (accepted) remember(entityPlayer)
                 AutoAcceptInventoryProxy.creativeFreeInsert = false
             }
         } else false
@@ -204,12 +202,6 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
 
     override fun initialize() {
         computeInventory()
-        if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastLampSocketContents", false) && placingPlayerIsCreative) {
-            lastLampStack?.let { inventory.setInventorySlotContents(LampSocketContainer.LAMP_SLOT_ID, it.copy()) }
-            lastCableStack?.let { inventory.setInventorySlotContents(LampSocketContainer.CABLE_SLOT_ID, it.copy()) }
-            computeInventory()
-            placingPlayerIsCreative = false
-        }
     }
 
     override fun connectJob() {
@@ -239,7 +231,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
 
         when (lampStack) {
             null -> lampResistor.highImpedance()
-            else -> (getItemObject(lampStack) as LampDescriptor).applyTo(lampResistor)
+            else -> (getItemObject(lampStack) as LampDescriptor).applyTo(lampResistor, lampStack)
         }
 
         when (cableStack) {
@@ -289,6 +281,9 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
             stream.writeInt(paintColor)
             stream.writeBoolean(grounded)
             stream.writeInt(sixNode!!.lightValue)
+            stream.writeByte(lampSocketProcess.signalPercent)
+            stream.writeByte(lampSocketProcess.baseLight)
+            stream.writeInt(LedWhite.read(inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))?.pack() ?: 0)
             serialiseItemStack(stream, inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))
             serialiseItemStack(stream, inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID))
         } catch (e: IOException) {
@@ -309,7 +304,10 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
                 }
                 LampSocketGui.UPDATE_LAMP_SUPPLY_CHANNEL_EVENT -> {
                     lampSupplyChannel = stream.readUTF()
-                    if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastLampSignalName", false)) lastChannel = lampSupplyChannel
+                }
+                LampSocketGui.WHITE_EVENT -> {
+                    LedWhite.unpack(stream.readInt())?.save(inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))
+                    computeInventory()
                 }
                 LampSocketGui.ADJUST_ROTATION_ANGLE_EVENT -> projectionRotationAngle = stream.readDouble()
             }
@@ -330,7 +328,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
     override fun getWaila(): Map<String, String> {
         val info: MutableMap<String, String> = LinkedHashMap()
 
-        info[I18N.tr("Power Consumption")] = plotPower("", electricalLoad.voltage.pow(2) / lampResistor.resistance)
+        info[I18N.tr("Power Consumption")] = plotPower("", electricalLoad.voltage.pow(2) / lampResistor.resistance * (lampSocketProcess.signalPercent / 100.0))
 
         val lampStack = inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID)
         if (lampStack != null) info[I18N.tr("Bulb")] = lampStack.displayName
@@ -379,6 +377,7 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
         }
 
         if (ConfigCopyToolDescriptor.readLampDescriptor(compound, "lamp", inventory, LampSocketContainer.LAMP_SLOT_ID, invoker, descriptor.acceptedLampTypes)) {
+            LedWhite.unpack(compound.getInteger("lampWhite"))?.save(inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))
             inventoryChanged = true
         }
 
@@ -389,27 +388,36 @@ class LampSocketElement(sixNode: SixNode, side: Direction, sixNodeDescriptor: Si
         // Prevent duplicate calls of these functions
         if (inventoryChanged) {
             inventoryChange(inventory)
-            if (Eln.config.getBooleanOrElse("gameplay.qol.rememberLastLampSocketContents", false)) {
-                lastLampStack = inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID)?.copy()
-                lastCableStack = inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID)?.copy()
-            }
         }
         else if (publishChanges) needPublish()
+        if (inventoryChanged || publishChanges) remember(invoker)
     }
 
     override fun writeConfigTool(compound: NBTTagCompound, invoker: EntityPlayer) {
+        writeSettings(compound)
+        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp", inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))
+        compound.setInteger("lampWhite", LedWhite.read(inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))?.pack() ?: 0)
+        ConfigCopyToolDescriptor.writeCableType(compound, inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID))
+    }
+
+    private fun writeSettings(compound: NBTTagCompound) {
         compound.setBoolean("poweredByLampSupply", poweredByLampSupply)
         compound.setString("lampSupplyChannel", lampSupplyChannel)
         if (descriptor.enableProjectionRotation) compound.setDouble("projectionRotationAngle", projectionRotationAngle)
         compound.setBoolean("grounded", grounded)
-        ConfigCopyToolDescriptor.writeGenDescriptor(compound, "lamp", inventory.getStackInSlot(LampSocketContainer.LAMP_SLOT_ID))
-        ConfigCopyToolDescriptor.writeCableType(compound, inventory.getStackInSlot(LampSocketContainer.CABLE_SLOT_ID))
     }
 
-    companion object {
-        var lastChannel = "Default channel"
-        var lastLampStack: ItemStack? = null
-        var lastCableStack: ItemStack? = null
-        var placingPlayerIsCreative = false
+    private val placementKey get() = "eln.LampSocket.${descriptor.newItemStack().itemDamage}"
+
+    private fun remember(player: EntityPlayer) {
+        LampPlacement.save(player, placementKey, inventory, ::writeSettings)
+    }
+
+    fun restorePlacement(player: EntityPlayer) {
+        val saved = LampPlacement.restore(player, placementKey, inventory, descriptor.acceptedLampTypes, LampSocketContainer.CABLE_SLOT_ID) ?: return
+        poweredByLampSupply = saved.getBoolean("poweredByLampSupply")
+        lampSupplyChannel = saved.getString("lampSupplyChannel")
+        grounded = saved.getBoolean("grounded")
+        if (descriptor.enableProjectionRotation) projectionRotationAngle = saved.getDouble("projectionRotationAngle")
     }
 }

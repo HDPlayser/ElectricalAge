@@ -21,7 +21,7 @@ import mods.eln.sim.ElectricalConnection
 import mods.eln.sim.ElectricalLoad
 import mods.eln.sim.ThermalConnection
 import mods.eln.sim.ThermalLoad
-import mods.eln.sixnode.lampsocket.LampSocketDescriptor
+import mods.eln.sixnode.EmergencyLampElement
 import mods.eln.sixnode.lampsocket.LampSocketElement
 import net.minecraft.block.Block
 import net.minecraft.entity.EntityLivingBase
@@ -81,9 +81,6 @@ class SixNode : Node() {
         try {
             sideElementIdList[direction.int] = itemStack.itemDamage //Je sais c'est moche !
             sideElementList[direction.int] = descriptor!!.ElementClass.getConstructor(SixNode::class.java, Direction::class.java, SixNodeDescriptor::class.java).newInstance(this, direction, descriptor) as SixNodeElement
-            if (descriptor is LampSocketDescriptor) {
-                LampSocketElement.placingPlayerIsCreative = player is EntityPlayerMP && isCreative(player)
-            }
             sideElementIdList[direction.int] = 0
             disconnect()
             val element = sideElementList[direction.int]!!
@@ -91,9 +88,11 @@ class SixNode : Node() {
             if (tubeFront != null && element is mods.eln.sixnode.plc.LedElement && element.kind == mods.eln.sixnode.plc.LedKind.CONTROLLER) {
                 element.mountTubeController()
             }
-            sideElementList[direction.int]!!.initialize()
+            if (element is LampSocketElement && player != null) element.restorePlacement(player)
+            element.initialize()
             sideElementIdList[direction.int] = itemStack.itemDamage
             connect()
+            if (element is EmergencyLampElement && player != null) element.restorePlacement(player)
             println("createSubBlock " + sideElementIdList[direction.int] + " " + direction)
             needPublish = true
             return true
