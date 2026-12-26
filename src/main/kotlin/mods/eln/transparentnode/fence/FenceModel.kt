@@ -19,7 +19,7 @@ private const val YELLOW = 0xFFCE19
 private fun color(rgb: Int) = glColor3ub((rgb shr 16).toByte(), (rgb shr 8).toByte(), rgb.toByte())
 
 // Coordinates in sixteenths of a block, measured from the base centre.
-private fun box(x: Double, y: Double, z: Double, width: Double, height: Double, depth: Double, rgb: Int? = null) {
+internal fun box(x: Double, y: Double, z: Double, width: Double, height: Double, depth: Double, rgb: Int? = null) {
     val l = x - width/2
     val r = x + width/2
     val b = y - height/2
@@ -125,7 +125,7 @@ internal fun fenceGridPixels() = IntArray(16 * 64) { index ->
     if (x in 7..8 || y in 14..17) -1 else 0x00ffffff
 }
 
-private val gridTexture by lazy {
+internal val gridTexture by lazy {
     DynamicTexture(16, 64).apply {
         fenceGridPixels().copyInto(textureData)
         updateDynamicTexture()
@@ -295,6 +295,10 @@ private fun header(tile: TransparentNodeEntity, view: FenceView) {
 }
 
 internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Float = 0f) = withModelColor({ gridTexture.glTextureId }) {
+    drawFenceParts(view, tile, angle)
+}
+
+internal fun drawFenceParts(view: FenceView, tile: TransparentNodeEntity?, angle: Float) {
     glDisable(GL_CULL_FACE)
     glEnable(GL_NORMALIZE)
     if (tile == null) {
@@ -314,6 +318,13 @@ internal fun drawFence(view: FenceView, tile: TransparentNodeEntity?, angle: Flo
         val h = if (electric) height - 6.0 else height
         post(h, if (electric) view.lean else null, metal)
         val sides = arms(tile,view)
+        forDeckCorners(tile, view, sides) { corner ->
+            glPushMatrix()
+            glRotatef(corner.angle, 0f, 1f, 0f)
+            mesh(5.65, 11.3, h, metal)
+            box(11.0, h/2, 0.0, 1.0, h, 1.0, metal)
+            glPopMatrix()
+        }
         if (electric) fenceTop(tile, view, sides, h)
         for (axis in listOf(Direction.ZP, Direction.XP)) {
             val left = axis.left() in sides

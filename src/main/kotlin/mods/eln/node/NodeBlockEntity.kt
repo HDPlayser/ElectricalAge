@@ -191,6 +191,7 @@ abstract class NodeBlockEntity : TileEntity(), ITileEntitySpawnClient, INodeEnti
 
     //client only
     open fun destructor() {
+        mods.eln.client.SectionModels.changed(this)
         clientList.remove(this)
     }
 

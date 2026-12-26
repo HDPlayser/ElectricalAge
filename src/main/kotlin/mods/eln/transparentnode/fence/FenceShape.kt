@@ -89,6 +89,24 @@ internal fun signOffset(positive: Boolean, neighbor: FenceKind?): Double? = when
     else -> -4.0
 }
 
+internal enum class DeckCorner(val dx: Int, val dz: Int, val angle: Float) {
+    NW(-1, -1, 135f), NE(1, -1, 45f), SW(-1, 1, -135f), SE(1, 1, -45f)
+}
+
+// A diagonal half-panel ends at the corner of the fence block. Never cut across
+// an existing arm or add a diagonal to a straight run alongside a platform.
+internal inline fun forDeckCorners(tile: TransparentNodeEntity?, view: FenceView, sides: List<Direction>,
+                                   accept: (DeckCorner) -> Unit) {
+    if (tile == null || view.kind != FenceKind.PLAIN || sides.size >= 3) return
+    for (corner in DeckCorner.entries) {
+        val xSide = if (corner.dx < 0) Direction.XN else Direction.XP
+        val zSide = if (corner.dz < 0) Direction.ZN else Direction.ZP
+        if (xSide in sides || zSide in sides) continue
+        val deck = tile.worldObj.walkTile(tile.xCoord + corner.dx, tile.yCoord, tile.zCoord + corner.dz)
+        if (deck?.walkView()?.kind == WalkKind.DECK) accept(corner)
+    }
+}
+
 internal fun arms(tile: TransparentNodeEntity?, view: FenceView): List<Direction> {
     if (tile == null || view.door) return listOf(view.front.left(), view.front.right())
     val adjacent = horizontal.filter { side ->
@@ -98,10 +116,13 @@ internal fun arms(tile: TransparentNodeEntity?, view: FenceView): List<Direction
         val z = tile.zCoord + d.offsetZ
         val y = tile.yCoord
         if (!w.blockExists(x, y, z)) return@filter false
-        val other = (w.getTileEntity(x, y, z) as? TransparentNodeEntity)?.fenceView()
+        val neighbor = w.getTileEntity(x, y, z) as? TransparentNodeEntity
+        if (view.kind == FenceKind.PLAIN && neighbor?.walkView()?.kind == WalkKind.DECK) return@filter true
+        val other = neighbor?.fenceView()
         if (other != null) !other.door || side == other.front.left() || side == other.front.right()
         else w.isSideSolid(x, y, z, d.opposite)
     }
+    if (adjacent.isEmpty()) forDeckCorners(tile, view, adjacent) { return adjacent }
     return adjacent.ifEmpty { listOf(view.front.left(), view.front.right()) }
 }
 
@@ -130,7 +151,14 @@ internal fun fenceBoxes(tile: TransparentNodeEntity, accept: (AxisAlignedBB) -> 
         }
         return
     }
-    for (side in arms(tile, view)) {
+    val sides = arms(tile, view)
+    forDeckCorners(tile, view, sides) { corner ->
+        for (i in 0..3) {
+            val distance = (i + .5) / 8
+            box(corner.dx * distance, corner.dz * distance, .085, .085)
+        }
+    }
+    for (side in sides) {
         val d = side.toForge()
         box(d.offsetX*.25, d.offsetZ*.25, if (d.offsetX == 0) .0625 else .25, if (d.offsetZ == 0) .0625 else .25)
     }

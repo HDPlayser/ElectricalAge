@@ -168,6 +168,10 @@ class OneWayDcDcDescriptor(
         }
     }
 
+    private data class Body(val descriptor: OneWayDcDcDescriptor, val core: Obj3D.Obj3DPart?,
+        val primary: Int, val secondary: Int, val primaryThickness: Float, val secondaryThickness: Float,
+        val casing: Boolean)
+
     fun draw(
         core: Obj3D.Obj3DPart?,
         priCableNbr: Int,
@@ -177,16 +181,22 @@ class OneWayDcDcDescriptor(
         hasCasing: Boolean,
         doorOpen: Float
     ) {
-        main?.draw()
-        if (regulated) BuckBoostMarkings.drawBase()
-        core?.draw()
-        if (core != null) {
-            drawCoils(priCableNbr, false, primaryThickness)
-            drawCoils(secCableNbr, true, secondaryThickness)
+        fun body() {
+            main?.draw()
+            if (regulated) BuckBoostMarkings.drawBase()
+            core?.draw()
+            if (core != null) {
+                drawCoils(priCableNbr, false, primaryThickness)
+                drawCoils(secCableNbr, true, secondaryThickness)
+            }
+            if (hasCasing) casing?.draw()
         }
+        if (regulated) {
+            mods.eln.client.FixedModels.draw(Body(this, core, priCableNbr, secCableNbr,
+                primaryThickness, secondaryThickness, hasCasing), ::body)
+        } else body()
 
         if (hasCasing) {
-            casing?.draw()
             casingLeftDoor?.draw(-doorOpen * 90, 0f, 1f, 0f)
             casingRightDoor?.draw(doorOpen * 90, 0f, 1f, 0f)
             if (regulated) BuckBoostMarkings.drawCase(doorOpen)

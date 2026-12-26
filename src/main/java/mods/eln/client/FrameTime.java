@@ -47,6 +47,7 @@ public class FrameTime {
     public void tick(RenderTickEvent event) {
         mods.eln.ElnProfiler.Window profile = mods.eln.ElnProfiler.client;
         if (event.phase != Phase.START) {
+            AdvancedRender.end();
             if (profile.getActive()) {
                 int chunks = net.minecraft.client.renderer.WorldRenderer.chunksUpdated;
                 profile.count(0, Math.max(0, chunks - previousChunks));
@@ -55,6 +56,7 @@ public class FrameTime {
             return;
         }
         profile.begin(System.nanoTime());
+        AdvancedRender.begin();
         if (profile.getActive()) previousChunks = net.minecraft.client.renderer.WorldRenderer.chunksUpdated;
 
         long nanoTime = System.nanoTime();
@@ -68,7 +70,12 @@ public class FrameTime {
         oldNanoTime = nanoTime;
         Iterator<NodeBlockEntity> i = NodeBlockEntity.clientList.iterator();
         World w = Minecraft.getMinecraft().theWorld;
+        SectionModels.begin(w);
         mods.eln.sixnode.plc.TubeShader.update(w, nanoTime);
+        if (profile.getAdvanced()) {
+            profile.sample("tubeUpdateNs", System.nanoTime() - nanoTime);
+            profile.sample("clientNodes", NodeBlockEntity.clientList.size());
+        }
 
         if (!Utils.isGameInPause()) {
             float deltaTcaped = getNotCaped2();
@@ -78,7 +85,13 @@ public class FrameTime {
                     i.remove();
                     continue;
                 }
-                e.clientRefresh(deltaTcaped);
+                if (profile.getAdvanced()) {
+                    long start = System.nanoTime();
+                    e.clientRefresh(deltaTcaped);
+                    profile.sample(e.getClass().getName(), System.nanoTime() - start);
+                } else {
+                    e.clientRefresh(deltaTcaped);
+                }
             }
             if (profile.getActive()) profile.addTime(1, System.nanoTime() - nanoTime);
         }

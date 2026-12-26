@@ -21,6 +21,7 @@ internal class StaticGeometry(private val emit: () -> Unit) {
             list = id
             compiled.add(this)
         }
+        if (mods.eln.ElnProfiler.client.advanced) mods.eln.client.AdvancedRender.listCall()
         glCallList(list)
     }
 

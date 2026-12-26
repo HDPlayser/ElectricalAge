@@ -37,7 +37,9 @@ class FenceRender(tile: TransparentNodeEntity, desc: TransparentNodeDescriptor) 
     }
 
     override fun draw() {
-        drawFence(view, tileEntity, swing?.degrees ?: 0f)
+        if (view.door || !mods.eln.client.SectionModels.draw(tileEntity, transparentNodeDescriptor)) {
+            drawFence(view, tileEntity, swing?.degrees ?: 0f)
+        }
         floorRender?.let { drawCable(Direction.YN, it, floorMask, null) }
     }
 
@@ -47,6 +49,7 @@ class FenceRender(tile: TransparentNodeEntity, desc: TransparentNodeDescriptor) 
 
     override fun networkUnserialize(stream: DataInputStream) {
         super.networkUnserialize(stream)
+        if (!view.door || view.front != front) mods.eln.client.SectionModels.changed(tileEntity)
         view.front = front!!
         view.paint = stream.readInt()
         if (!view.door) {

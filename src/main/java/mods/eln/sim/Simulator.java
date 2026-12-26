@@ -371,6 +371,7 @@ public class Simulator /* ,IPacketHandler */ {
             process.process(1.0 / 20);
         }
 
+        if (profile.getAdvanced()) profile.sample("slowPreNs", System.nanoTime() - startTime);
         timeout += callPeriod;
 
         while (timeout > 0) {
@@ -390,6 +391,7 @@ public class Simulator /* ,IPacketHandler */ {
                 stackStart = System.nanoTime();
 
                 mna.step();
+                if (profile.getAdvanced()) profile.sample("mnaNs", System.nanoTime() - stackStart);
                 for (IProcess p : electricalProcessList) {
                     p.process(electricalPeriod);
                 }
@@ -406,6 +408,7 @@ public class Simulator /* ,IPacketHandler */ {
 
                 thermalStep(thermalPeriod, thermalFastConnectionList, thermalFastProcessList, thermalFastLoadList);
 
+                if (profile.getAdvanced()) profile.sample("thermalFastNs", System.nanoTime() - stackStart);
                 thermalFastNsStack += System.nanoTime() - stackStart;
             }
             thermalTimeout -= dt;
@@ -416,6 +419,7 @@ public class Simulator /* ,IPacketHandler */ {
         {
             stackStart = System.nanoTime();
             thermalStep(0.05, thermalSlowConnectionList, thermalSlowProcessList, thermalSlowLoadList);
+            if (profile.getAdvanced()) profile.sample("thermalSlowNs", System.nanoTime() - stackStart);
             thermalSlowNsStack += System.nanoTime() - stackStart;
         }
 
@@ -431,6 +435,7 @@ public class Simulator /* ,IPacketHandler */ {
         }
         destructableSet.clear();
 
+        if (profile.getAdvanced()) profile.sample("slowNs", System.nanoTime() - stackStart);
         slowNsStack += System.nanoTime() - stackStart;
         if (profile.getActive()) profile.addTime(1, System.nanoTime() - startTime);
         avgTickTime += 1.0 / 20 * ((int) (System.nanoTime() - startTime) / 1000);

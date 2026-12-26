@@ -6,6 +6,9 @@ import mods.eln.node.NodeBlock
 import mods.eln.node.NodeBlockEntity
 import mods.eln.transparentnode.fence.fenceView
 import mods.eln.transparentnode.fence.traceFence
+import mods.eln.transparentnode.fence.walkBoxes
+import mods.eln.transparentnode.fence.walkView
+import mods.eln.transparentnode.fence.WalkDescriptor
 import net.minecraft.block.material.Material
 import net.minecraft.creativetab.CreativeTabs
 import net.minecraft.entity.Entity
@@ -24,6 +27,14 @@ import java.lang.reflect.InvocationTargetException
 import java.util.*
 
 class TransparentNodeBlock(material: Material?, tileEntityClass: Class<*>?) : NodeBlock(material, tileEntityClass!!, 0) {
+
+    override fun onBlockActivated(world: World, x: Int, y: Int, z: Int, entityPlayer: EntityPlayer,
+                                  side: Int, vx: Float, vy: Float, vz: Float): Boolean {
+        val held = entityPlayer.currentEquippedItem
+        if (held?.item === Eln.transparentNodeItem && Eln.transparentNodeItem.getDescriptor(held) is WalkDescriptor &&
+            (world.getTileEntity(x, y, z) as? TransparentNodeEntity)?.walkView() != null) return false
+        return super.onBlockActivated(world, x, y, z, entityPlayer, side, vx, vy, vz)
+    }
 
     override fun getSubBlocks(par1: Item, tab: CreativeTabs?, subItems: List<*>?) {
         // Block#getSubBlocks exposes a raw list to Kotlin, but the item path consumes ItemStack entries.
@@ -81,6 +92,19 @@ class TransparentNodeBlock(material: Material?, tileEntityClass: Class<*>?) : No
     override fun collisionRayTrace(world: World, x: Int, y: Int, z: Int, start: Vec3, end: Vec3): MovingObjectPosition? {
         val tile = world.getTileEntity(x, y, z) as? TransparentNodeEntity
         if (tile != null && tile.fenceView() != null) return traceFence(tile, y, start, end)
+        tile?.walkView()?.let { view ->
+            var nearest: MovingObjectPosition? = null
+            var distance = Double.POSITIVE_INFINITY
+            walkBoxes(tile, view) { box ->
+                val hit = box.calculateIntercept(start, end) ?: return@walkBoxes
+                val d = start.squareDistanceTo(hit.hitVec)
+                if (d < distance) {
+                    nearest = MovingObjectPosition(x, y, z, hit.sideHit, hit.hitVec)
+                    distance = d
+                }
+            }
+            return nearest
+        }
         return super.collisionRayTrace(world, x, y, z, start, end)
     }
 

@@ -1,5 +1,8 @@
 package mods.eln.registration
 
+import mods.eln.transparentnode.fence.WalkDescriptor
+import mods.eln.transparentnode.fence.WalkKind
+
 import mods.eln.Eln
 import mods.eln.Eln.instance
 import mods.eln.Eln.transparentNodeItem
@@ -157,6 +160,12 @@ object TransparentNodeRegistration {
             TR_NAME(I18N.Type.NONE, "Electric Fence"), mods.eln.transparentnode.fence.FenceKind.ELECTRIC))
         Eln.transparentNodeItem.addDescriptor(fenceId + 2, mods.eln.transparentnode.fence.FenceDescriptor(
             TR_NAME(I18N.Type.NONE, "Safety Door"), mods.eln.transparentnode.fence.FenceKind.DOOR))
+        Eln.transparentNodeItem.addDescriptor(fenceId + 3, WalkDescriptor(
+            TR_NAME(I18N.Type.NONE, "Industrial Walkway"), WalkKind.DECK))
+        Eln.transparentNodeItem.addDescriptor(fenceId + 4, WalkDescriptor(
+            TR_NAME(I18N.Type.NONE, "Industrial Stairs"), WalkKind.STAIRS))
+        Eln.transparentNodeItem.addDescriptor(fenceId + 5, WalkDescriptor(
+            TR_NAME(I18N.Type.NONE, "Industrial Support"), WalkKind.SUPPORT))
         registerLargeRheostat() // 96, but from the wrong side.
         registerNixieTube() // 117, but from the wrong side.
         registerGridDevices(123)

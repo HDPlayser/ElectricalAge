@@ -28,6 +28,7 @@ class SixNodeEntity : NodeBlockEntity() {
     var sixNodeCacheBlock = Blocks.air
     var sixNodeCacheBlockMeta: Byte = 0
     override fun serverPublishUnserialize(stream: DataInputStream) {
+        val hadCable = elementRenderList.any { it is mods.eln.sixnode.electricalcable.ElectricalCableRender }
         val sixNodeCacheBlockOld = sixNodeCacheBlock
         super.serverPublishUnserialize(stream)
         try {
@@ -75,6 +76,9 @@ class SixNodeEntity : NodeBlockEntity() {
             e.printStackTrace()
         }
 
+        if (hadCable || elementRenderList.any { it is mods.eln.sixnode.electricalcable.ElectricalCableRender }) {
+            mods.eln.client.SectionModels.changed(this)
+        }
         //	worldObj.setLightValue(EnumSkyBlock.Sky, xCoord,yCoord,zCoord,15);
         if (sixNodeCacheBlock !== sixNodeCacheBlockOld) {
             val chunk = worldObj.getChunkFromBlockCoords(xCoord, zCoord)

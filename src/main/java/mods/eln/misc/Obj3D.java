@@ -126,6 +126,7 @@ public class Obj3D {
                 GL11.glEndList();
             }
 
+            if (mods.eln.ElnProfiler.client.getAdvanced()) mods.eln.client.AdvancedRender.listCall();
             GL11.glCallList(glList);
         }
     }

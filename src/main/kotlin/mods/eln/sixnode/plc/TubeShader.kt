@@ -45,9 +45,13 @@ object TubeShader {
                 val led = tile.elementRenderList[Direction.YP.int] as? LedRender ?: continue
                 val light = led.tubeLight ?: continue
                 if (light.distanceSquared(camera.posX, camera.posY, camera.posZ) > 96 * 96) continue
-                parts.add(led.clippedLight(light, now))
+                if (mods.eln.client.RenderChunks.ready(tile)) parts.add(led.clippedLight(light, now))
             }
             val lines = mergeTubeLights(parts, camera.posX, camera.posY, camera.posZ)
+            if (mods.eln.ElnProfiler.client.advanced) {
+                mods.eln.ElnProfiler.client.sample("tubeParts", parts.size.toLong())
+                mods.eln.ElnProfiler.client.sample("tubeLines", lines.size.toLong())
+            }
             buffer.clear()
             depths.clear()
             for ((i, line) in lines.withIndex()) {

@@ -20,6 +20,28 @@ object ElnProfiler {
         side: String, timers: List<String>, counters: List<String>,
         directory: File = File("logs")
     ) {
+        private val advancedMarker = File(directory, "eln-profile-advanced.on")
+        private val details = File(directory, "eln-profile-$side-advanced.csv")
+        var advanced = false
+            private set
+        private val metrics = linkedMapOf<String, Metric>()
+        private class Metric(var count: Long = 0, var sum: Long = 0, var peak: Long = 0)
+        private var cpuStart = -1L
+        private var gcStart = -1L
+        private fun cpu() = runCatching { java.lang.management.ManagementFactory.getThreadMXBean().currentThreadCpuTime }.getOrDefault(-1L)
+        private fun gc() = runCatching {
+            java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().map { it.collectionTime }
+                .filter { it >= 0 }.takeIf { it.isNotEmpty() }?.sum() ?: -1L
+        }.getOrDefault(-1L)
+
+        fun sample(key: String, value: Long) {
+            if (!advanced) return
+            val stat = metrics.getOrPut(key) { Metric() }
+            stat.count++
+            stat.sum += value
+            stat.peak = maxOf(stat.peak, value)
+        }
+
         private val marker = File(directory, "eln-profile.on")
         private val blockOutput = File(directory, "eln-profile-blocks.csv")
         // Descriptors and shade blocks are shared singletons. Never retain tile entities.
@@ -43,14 +65,21 @@ object ElnProfiler {
             if (!checked || now - windowStart >= 1_000_000_000L) {
                 try {
                     if (active && intervals.isNotEmpty()) flush(now)
-                    active = marker.isFile
+                    advanced = advancedMarker.isFile
+                    active = advanced || marker.isFile
+                    if (advanced) {
+                        cpuStart = cpu()
+                        gcStart = gc()
+                    }
                     warned = false
                 } catch (e: IOException) {
+                    advanced = false
                     active = false
                     if (!warned) Logger.getLogger("ELN").warning(e.toString())
                     warned = true
                 }
                 checked = true
+                metrics.clear()
                 draws.clear()
                 intervals.clear()
                 data.fill(0)
@@ -114,6 +143,23 @@ object ElnProfiler {
             output.appendText((if (output.length() == 0L) header + "\n" else "") +
                 row.joinToString(",") + "," + data.joinToString(",") + "\n")
             flushDraws(epoch, now - windowStart, n)
+            if (advanced) {
+                val thread = cpu()
+                val collected = gc()
+                if (cpuStart >= 0 && thread >= cpuStart) sample("threadCpuNs", thread - cpuStart)
+                if (gcStart >= 0 && collected >= gcStart) sample("jvmGcMs", collected - gcStart)
+                val runtime = Runtime.getRuntime()
+                sample("heapBytes", runtime.totalMemory() - runtime.freeMemory())
+                sample("p99Ns", intervals[(99 * n - 1) / 100])
+                sample("over33ms", intervals.count { it > 33_333_333 }.toLong())
+                sample("over50ms", intervals.count { it > 50_000_000 }.toLong())
+                details.appendText(buildString {
+                    if (details.length() == 0L) append("epochMs,elapsedNs,samples,metric,count,sum,max\n")
+                    for ((key, stat) in metrics) {
+                        append("$epoch,${now - windowStart},$n,$key,${stat.count},${stat.sum},${stat.peak}\n")
+                    }
+                })
+            }
         }
     }
 }

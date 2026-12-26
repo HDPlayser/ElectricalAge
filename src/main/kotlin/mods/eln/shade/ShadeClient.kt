@@ -174,8 +174,10 @@ object ShadeClient : TileEntitySpecialRenderer() {
     }
 
     override fun renderTileEntityAt(entity: TileEntity, x: Double, y: Double, z: Double, partial: Float) {
+        if (!mods.eln.client.RenderChunks.ready(entity)) return
         val tile = entity as ShadeTile
         val profile = mods.eln.ElnProfiler.client
+        if (profile.advanced) mods.eln.client.AdvancedRender.beginDraw()
         val start = if (profile.active) System.nanoTime() else 0L
         withModelColor {
             glTranslated(x + .5, y, z + .5)
@@ -188,6 +190,7 @@ object ShadeClient : TileEntitySpecialRenderer() {
         if (profile.active) {
             val elapsed = System.nanoTime() - start
             val block = tile.getBlockType()
+            if (profile.advanced) mods.eln.client.AdvancedRender.draw("shade", net.minecraft.block.Block.getIdFromBlock(block), elapsed)
             profile.recordDraw(block, "shade", net.minecraft.block.Block.getIdFromBlock(block),
                 block.unlocalizedName, this, elapsed)
         }

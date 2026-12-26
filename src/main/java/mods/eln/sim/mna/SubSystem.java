@@ -306,14 +306,23 @@ public class SubSystem {
             }
 
             int idx2 = pin.getId();
-            DD stack = DD.ZERO;
-            DD[] inverseRow = AInvdata[idx2];
-            for (int idx = 0; idx < stateCount; idx++) {
-                stack = stack.add(inverseRow[idx].multiply(Idata[idx]));
-            }
-            return stack.doubleValue();
+            return solveRow(AInvdata[idx2], Idata);
         }
         return 0;
+    }
+
+    // Both Thevenin probes must run processI (e.g. Delay updates its history).
+    // Most passive nodes contribute zero. Keep DD precision and summation order
+    // for the active sources, and preserve propagation of non-finite coefficients.
+    static double solveRow(DD[] row, double[] rhs) {
+        DD sum = DD.ZERO;
+        for (int i = 0; i < rhs.length; i++) {
+            double value = rhs[i];
+            if (value != 0.0 || !Double.isFinite(row[i].doubleValue())) {
+                sum = sum.add(row[i].multiply(value));
+            }
+        }
+        return sum.doubleValue();
     }
 
     private static double[][] copyMatrix(double[][] source) {

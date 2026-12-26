@@ -753,6 +753,12 @@ object CraftingRecipes {
                         "Block"
             ), 'm', findItemStack("Advanced Electrical Motor"), 'E', findItemStack("Very High Voltage Cable")
         )
+        addRecipe(Eln.findItemStack("Industrial Walkway", 4), "BBB", "III",
+            'I', "ingotIron", 'B', ItemStack(Blocks.iron_bars))
+        addRecipe(Eln.findItemStack("Industrial Stairs", 3), "  W", " W ", "W  ",
+            'W', findItemStack("Industrial Walkway"))
+        addRecipe(Eln.findItemStack("Industrial Support", 4), "B B", " I ", "B B",
+            'I', "ingotIron", 'B', ItemStack(Blocks.iron_bars))
         addRecipe(Eln.findItemStack("Industrial Fence", 4), "IBI", "IBI",
             'I', "ingotIron", 'B', ItemStack(Blocks.iron_bars))
         addRecipe(findItemStack("Electric Fence"), "CCC", " F ",

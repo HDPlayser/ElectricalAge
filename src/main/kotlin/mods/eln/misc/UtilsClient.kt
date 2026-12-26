@@ -604,6 +604,7 @@ object UtilsClient {
 
     @JvmStatic
     fun glDeleteListsAllSafe() {
+        mods.eln.client.SectionModels.clear()
         StaticGeometry.invalidateAll()
         try {
             for (id in glListsAllocated) {

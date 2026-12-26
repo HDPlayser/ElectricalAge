@@ -6,6 +6,33 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class ElnProfilerTest {
+    @Test fun advancedMarkerEnablesBaseAndAggregatesOnlyActiveWindows() {
+        val dir = Files.createTempDirectory("eln-advanced").toFile()
+        try {
+            val w = ElnProfiler.Window("client", listOf("render"), emptyList(), dir)
+            val marker = dir.resolve("eln-profile-advanced.on")
+            marker.createNewFile()
+            w.begin(0)
+            w.sample("drawNs", 7)
+            w.begin(20_000_000)
+            w.sample("drawNs", 5)
+            w.begin(1_000_000_000)
+            marker.delete()
+            dir.resolve("eln-profile.on").createNewFile()
+            w.begin(2_000_000_000)
+            assertFalse(w.advanced)
+            w.sample("drawNs", 42)
+            w.begin(3_000_000_000)
+            val rows = dir.resolve("eln-profile-client-advanced.csv").readLines()
+            assertEquals("1000000000,2,drawNs,2,12,7", rows.single { ",drawNs," in it }.substringAfter(','))
+            assertEquals(2, rows.count { ",p99Ns," in it })
+            assertEquals("1,980000000,980000000", rows.first { ",p99Ns," in it }.substringAfter(",p99Ns,"))
+            assertEquals(4, dir.resolve("eln-profile-client.csv").readLines().size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun separatesTypesSharingRendererAndResetsBetweenWindows() {
         val dir = Files.createTempDirectory("eln-block-test").toFile()
         try {

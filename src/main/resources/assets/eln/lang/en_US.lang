@@ -1737,6 +1737,9 @@ High_Power_Receiver_Antenna.name=High Power Receiver Antenna
 High_Power_Transmitter_Antenna.name=High Power Transmitter Antenna
 Holiday_Candle.name=Holiday Candle
 Industrial_Fence.name=Industrial Fence
+Industrial_Stairs.name=Industrial Stairs
+Industrial_Support.name=Industrial Support
+Industrial_Walkway.name=Industrial Walkway
 Isolation_Transformer.name=Isolation Transformer
 Joint.name=Joint
 Joint_hub.name=Joint hub
@@ -2274,6 +2277,13 @@ Pulse=Pulse
 Safety_Door=Safety Door
 Signal_bus=Signal bus
 Source_channel=Source channel
+
+# src/main/kotlin/mods/eln/transparentnode/fence/Walk.kt
+Place_below_a_walkway_or_hang_it_from_the_ceiling.=Place below a walkway or hang it from the ceiling.
+Railing\:_automatic=Railing: automatic
+Railing\:_off=Railing: off
+Railing\:_on=Railing: on
+Use_a_wrench_on_an_edge_to_cycle_its_railing_between_automatic,_on_and_off.=Use a wrench on an edge to cycle its railing between automatic, on and off.
 
 # src/main/kotlin/mods/eln/transparentnode/festive/FestiveElement.kt
 It_probably_works_if_you_apply_~200v_to_the_xmas_wireless_channel=It probably works if you apply ~200v to the xmas wireless channel
