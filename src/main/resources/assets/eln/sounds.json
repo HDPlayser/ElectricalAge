@@ -1,4 +1,7 @@
 {
+    "lift_drive": {"category": "block", "sounds": ["lift_drive"]},
+    "lift_key": {"category": "block", "sounds": ["lift_key"]},
+    "lift_gong": {"category": "block", "sounds": ["lift_gong"]},
     "boiler_bubbling": {
         "category": "block",
         "sounds": ["boiler_bubbling1", "boiler_bubbling2", "boiler_bubbling3"]

@@ -227,7 +227,23 @@ Die PLC führt zuerst fällige verschachtelte Timer aus, dann die übrigen passe
 
 ## Sprachumfang
 
-Die Sprache ist eine begrenzte JavaScript-ähnliche PLC-Sprache. Sie erlaubt keine externen Bibliotheken, Schleifen, Dateien, Netzwerkzugriffe oder JVM-Aufrufe.
+Die Sprache ist eine begrenzte JavaScript-ähnliche PLC-Sprache. Sie erlaubt keine externen Bibliotheken, Dateien, Netzwerkzugriffe oder JVM-Aufrufe.
+
+### Arrays und Schleifen
+
+Das [Beispiel mit Lichtstufen](advanced-plc-markisen-steps.js) legt für jede Markise eine Stufentabelle und den Regenschutz fest. Sortiere die Stufen nach aufsteigender Helligkeit. Bei 55 % Licht gilt schon die Zeile mit `ab: 55`. Wenn keine Stufe erreicht ist, bleibt der Zielwert bei 0.
+
+```js
+var steps = [{ ab: 0, pos: 0 }, { ab: 55, pos: 75 }];
+for (var step of steps) {
+    log(step.pos);
+}
+for (let i = 0; i < steps.length; i++) {
+    log(steps[i].ab);
+}
+```
+
+Arrays haben eine feste Länge. Die Indizes beginnen bei 0. Vorhandene Elemente lassen sich ersetzen. Die Zählschleife unterstützt `i++` als Schritt. Jede Iteration zählt zum Ausführungsbudget der PLC. Lege Tabellen einmal beim Start an, da ihre Einträge zum Speicherlimit zählen. Lokale `var`-Variablen lassen sich innerhalb derselben Funktion neu zuweisen.
 
 - Anweisungen enden mit `;`. Nach `if` und `else` darf eine einzelne Anweisung ohne Klammern stehen. Für mehrere Anweisungen sind `{ ... }` nötig. Ein `else` gehört zum nächsten noch offenen `if`. Kommentare beginnen mit `//`.
 - `let x = 0;` deklariert eine programmweit sichtbare Variable. `x = x + 1;` ändert sie. Eine Deklaration weist bei jeder Ausführung neu zu. Dauerhafte Zähler daher in `start` initialisieren. `ticks` enthält die aktuelle Ticknummer.
@@ -342,6 +358,8 @@ tick {
 ```
 
 Mit `setShadePositionAndAngle(Kanal, Prozent, Grad)` fährt jeder Raffstore auf dem Kanal zuerst auf die Zielposition und stellt danach den Lamellenwinkel ein. Im Beispiel fährt er auf 70 % und dreht die Lamellen anschließend auf 45°. Steht er schon auf 70 %, dreht er sie sofort. Die PLC braucht dafür keinen Timer. Ein Rollladen ohne Lamellen übernimmt nur die Position.
+
+Alle drei Markisenbefehle akzeptieren Kanalnamen auch als Funktionsparameter. Im [Beispiel zur stufenlosen Beschattung](advanced-plc-markisen.js) fährt `AttachShadeToChannel("PoolRoof", 40, 70)` das Dach bei bis zu 40 % Tageslicht ganz hoch und darüber ganz herunter. Nur der Winkel steigt zwischen 40 und 70 % Licht linear von 0° auf 80°. Regen schließt die beiden Dächer, Gewitter fährt alle Markisen hoch.
 
 Die Position reicht von 0 % (oben) bis 100 % (unten), der Winkel von −80° bis +80°. Bei Stromausfall bleibt der Auftrag erhalten. Ein manueller Stopp verwirft den ausstehenden Winkel. Unveränderte Aufrufe im `tick` starten die Fahrt nicht erneut. Ändert sich einer der beiden Werte des kombinierten Befehls, erhält die Anlage wieder den ganzen Auftrag.
 

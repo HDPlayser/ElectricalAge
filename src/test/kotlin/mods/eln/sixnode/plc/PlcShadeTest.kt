@@ -148,6 +148,86 @@ class PlcShadeTest {
         assertFailsWith<PlcError> { PlcProgram("""tick { setShadePositionAndAngle("West", 50); }""") }
     }
 
+    @Test fun shadeStepsAndArrays() {
+        val p = PlcProgram(java.io.File("docs/advanced-plc-markisen-steps.js").readText())
+        fun scan(light: Double, weather: Double) {
+            p.scan(DoubleArray(CHANNELS), mapOf("Daylight" to light, "Weather" to weather))
+        }
+        scan(.55, 0.0)
+        assertEquals(ShadeOutput(100.0, 45.0, combined = true), p.shadeOutputs["PoolRoof"])
+        scan(.45, .5)
+        assertEquals(100.0, p.shadeOutputs["PoolRoof"]?.position)
+        assertEquals(ShadeOutput(100.0, 10.0, combined = true), p.shadeOutputs["M1"])
+        scan(.1, 1.0)
+        assertEquals(5, p.shadeOutputs.size)
+        p.shadeOutputs.values.forEach { assertEquals(ShadeOutput(0.0, 0.0, combined = true), it) }
+        scan(.1, 0.0)
+        assertEquals(100.0, p.shadeOutputs["PoolSideDoor"]?.position)
+    }
+
+    @Test fun indexedLoopAndLiteralCompletion() {
+        val p = PlcProgram("""
+            var data = [10, 20, 30];
+            var sum = 0;
+            for (let i = 0; i < data.length; i++) { sum = sum + data[i]; }
+            setShadePosition("Test", sum);
+        """)
+        p.scan(DoubleArray(CHANNELS))
+        assertEquals(60.0, p.shadeOutputs["Test"]?.position)
+        fun members(s: String) = PlcCompletion(s, s.length).choices.map { it.name }
+        assertEquals(listOf("Foo"), members("var data = { Foo: 0 }; data."))
+        assertEquals(listOf("length"), members("var data = [1]; data."))
+        assertEquals(listOf("ab"), members("var steps = [{ab: 0}]; for (var s of steps) { s."))
+    }
+
+    @Test fun reassignLocalShadeTargets() {
+        val p = PlcProgram("""
+            function steuern(licht) {
+                var position = 0;
+                var winkel = 0;
+                if (licht > 0.4) {
+                    position = 100;
+                    winkel = 20;
+                }
+                setShadePositionAndAngle("West", position, winkel);
+            }
+            tick { steuern(getWirelessChannel("Daylight")); }
+        """)
+        p.scan(DoubleArray(CHANNELS), mapOf("Daylight" to .5))
+        assertEquals(ShadeOutput(100.0, 20.0, combined = true), p.shadeOutputs["West"])
+        p.scan(DoubleArray(CHANNELS), mapOf("Daylight" to .4))
+        assertEquals(ShadeOutput(0.0, 0.0, combined = true), p.shadeOutputs["West"])
+    }
+
+    @Test fun proportionalShadeExample() {
+        checkShadeExample("docs/advanced-plc-markisen.js")
+        checkShadeExample("docs/advanced-plc-markisen-legacy.js")
+    }
+
+    private fun checkShadeExample(path: String) {
+        val p = PlcProgram(java.io.File(path).readText())
+        fun scan(light: Double, weather: Double) {
+            p.scan(DoubleArray(CHANNELS), mapOf("Daylight" to light, "Weather" to weather))
+        }
+        scan(.4, 0.0)
+        assertEquals(ShadeOutput(0.0, 0.0, combined = true), p.shadeOutputs["PoolRoof"])
+        scan(.55, 0.0)
+        assertEquals(100.0, p.shadeOutputs.getValue("PoolRoof").position)
+        assertEquals(40.0, p.shadeOutputs.getValue("PoolRoof").angle!!, 1e-6)
+        assertEquals(100.0, p.shadeOutputs.getValue("M1").position)
+        assertEquals(6.0, p.shadeOutputs.getValue("M1").angle!!, 1e-6)
+        scan(.55, .5)
+        assertEquals(ShadeOutput(100.0, 80.0, combined = true), p.shadeOutputs["PoolRoof"])
+        scan(.55, 1.0)
+        scan(.2, 1.0)
+        assertEquals(5, p.shadeOutputs.size)
+        p.shadeOutputs.values.forEach { assertEquals(ShadeOutput(0.0, 0.0, combined = true), it) }
+        scan(.2, 0.0)
+        assertEquals(100.0, p.shadeOutputs.getValue("PoolSideDoor").position)
+        scan(.7, 0.0)
+        assertEquals(100.0, p.shadeOutputs.getValue("PoolRoof").position)
+    }
+
     @Test fun boundsAndTravel() {
         val p = PlcProgram("""tick { setShadePosition("A", -1); setShadeAngle("B", 110); setShadeAngle("C", -95); }""")
         p.scan(DoubleArray(CHANNELS))

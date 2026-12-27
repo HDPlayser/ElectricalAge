@@ -5,6 +5,45 @@ import kotlin.test.*
 class TravelTest {
     private val doors=(1..6).map { Landing(it*5,0,1,2,if(it==1)4 else 2) }
     private fun lift()=Travel().apply { configure(doors,35); level=10.0; shown=10 }
+    @Test fun gongOnlyAtActualStops() {
+        val t=lift()
+        t.calls.addAll(listOf(10,20,30))
+        val stops=mutableListOf<Double>()
+        repeat(700) {
+            val previous=t.level
+            t.step(true,true,false)
+            if(t.arrivedFrom(previous)) stops.add(t.level)
+        }
+        assertEquals(listOf(20.0,30.0),stops)
+    }
+    @Test fun musicFollowsCabinInteriorEvenWithOpenDoors() {
+        val tile=LiftTile()
+        tile.east=3; tile.south=3
+        tile.travel.level=10.0
+        tile.travel.opening=30
+        assertTrue(tile.insideCabin(2.0,10.9,2.0))
+        assertFalse(tile.insideCabin(2.0,10.9,0.99))
+        assertFalse(tile.insideCabin(3.0,10.9,2.0))
+        assertFalse(tile.insideCabin(2.0,tile.roof,2.0))
+        tile.travel.opening=0
+        tile.travel.speed=0.1
+        tile.travel.level=15.5
+        assertFalse(tile.insideCabin(2.0,10.9,2.0))
+        assertTrue(tile.insideCabin(2.0,16.4,2.0))
+    }
+    @Test fun cabinDisplayIsAboveButtonHitArea() {
+        val tile=LiftTile()
+        tile.east=3; tile.south=3
+        tile.travel.configure(doors,35)
+        tile.travel.level=10.0
+        for(height in 2..3) {
+            tile.travel.height=height
+            val top=10.45+tile.keyHeight
+            assertTrue(top+0.32<tile.roof-0.08)
+            assertNotNull(tile.keyAt(2.7,top-0.05,2.7))
+            assertNull(tile.keyAt(2.7,top+0.1,2.7))
+        }
+    }
     @Test fun heights() {
         val t=lift()
         assertEquals(4,t.height)
@@ -101,5 +140,71 @@ class TravelTest {
         t.travel.level+=1.0
         assertEquals(67,t.lightY())
         assertEquals(15,t.emission)
+    }
+
+    @Test fun upperRingAboveThreeBlockDoorPreservesFullHeightOnLoad() {
+        val n=net.minecraft.nbt.NBTTagCompound()
+        n.setInteger("top",75)
+        n.setInteger("east",3)
+        n.setInteger("south",3)
+        n.setIntArray("doors",intArrayOf(64,0,1,2,3,72,0,1,2,3))
+        n.setDouble("level",72.0)
+        n.setInteger("opening",30)
+        val t=LiftTile()
+        t.readFromNBT(n)
+        assertEquals(3,t.travel.height)
+        assertEquals(75.0,t.roof)
+        val panels=mutableListOf<net.minecraft.util.AxisAlignedBB>()
+        t.panelsAt(t.doors.last()) { panels.add(it) }
+        assertTrue(panels.all { it.maxY<=72.01 })
+    }
+
+    @Test fun callButtonsKeepLocalFloorWhenCabinMoves() {
+        val t=LiftTile()
+        val ground=Landing(64,0,1,2,3)
+        val upper=Landing(72,0,1,2,3)
+        t.labels[64]=Label("EG","Lobby")
+        t.labels[72]=Label("OG","Bureau")
+        for (shown in listOf(64,72)) {
+            t.travel.shown=shown
+            assertEquals("EG",t.buttonLabel(ground))
+            assertEquals("OG",t.buttonLabel(upper))
+        }
+    }
+
+    @Test fun passengersStayFlushAtEveryTickAndLanding() {
+        for((from,to) in listOf(64 to 76,76 to 64)) {
+            val t=Travel()
+            t.configure(listOf(Landing(64,0,1,2,3),Landing(76,0,1,2,3)),80)
+            t.level=from.toDouble()
+            t.calls.add(to)
+            var feet=t.level-0.12
+            repeat(140) {
+                val old=t.level
+                t.step(true,true,false)
+                feet=Ride.feet(feet,old,t.level,true,-0.0784)
+                assertEquals(t.level,feet)
+            }
+            assertEquals(to.toDouble(),feet)
+        }
+    }
+
+    @Test fun jumpAndDelayedPositions() {
+        assertEquals(65.25,Ride.feet(65.07,64.0,64.18,false,0.21),1e-8)
+        assertEquals(64.18,Ride.feet(63.82,64.0,64.18,true,-0.08))
+        assertEquals(63.82,Ride.feet(64.18,64.0,63.82,true,-0.08))
+        assertEquals(64.0,Ride.feet(63.92,64.0,64.0,false,-0.08))
+    }
+
+    @Test fun cabinAndSillHaveIdenticalTopSurface() {
+        val t=LiftTile()
+        t.east=3; t.south=3; t.top=80
+        t.travel.level=64.0
+        val faces=mutableListOf<Double>()
+        t.cabin { faces.add(it.maxY) }
+        assertEquals(64.0,faces.first())
+        faces.clear()
+        t.panelsAt(Landing(64,0,1,2,3)) { faces.add(it.maxY) }
+        assertEquals(64.0,faces.first())
     }
 }

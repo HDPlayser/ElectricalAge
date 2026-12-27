@@ -16,7 +16,7 @@ internal class LampShadowCache {
     fun append(out: FloatBuffer, lamp: ShaderLamp, now: Long, solid: (Int, Int, Int) -> Boolean) {
         val old = previous
         if (now >= refreshAt || old == null || lamp.x != old.x || lamp.y != old.y || lamp.z != old.z ||
-            lamp.reach != old.reach || lamp.slope != old.slope || !lamp.axis.contentEquals(old.axis)) {
+            lamp.reach != old.reach || !lamp.panels.contentEquals(old.panels) || lamp.slope != old.slope || !lamp.axis.contentEquals(old.axis)) {
             data.clear()
             lamp.writeShadows(data, solid)
             previous = lamp
@@ -30,8 +30,10 @@ internal fun ShaderLamp.writeShadows(out: FloatBuffer, solid: (Int, Int, Int) ->
     val origin = doubleArrayOf(x, y, z)
     val cell = IntArray(3)
     val start = out.position()
+    out.put(panels)
     val direction = DoubleArray(3)
     for (probe in 0 until LAMP_FACES) {
+        if (out.position() >= start + LAMP_FACES * 8) break
         if (probe == 0) {
             if (slope == 0f) continue
             axis.copyInto(direction)

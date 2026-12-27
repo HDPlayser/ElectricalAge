@@ -28,16 +28,21 @@ class ShadePress(var x: Int = 0, var y: Int = 0, var z: Int = 0,
     }
 }
 
-class ShadeConfig(var window: Int = 0, var channel: String = "", var supply: String = "") : IMessage {
+class ShadeConfig(var window: Int = 0, var channel: String = "", var supply: String = "",
+                  var length: Int = 0, var pitch: Int = 0, var fabric: Int = -2) : IMessage {
     override fun toBytes(buf: ByteBuf) {
         buf.writeInt(window)
         ByteBufUtils.writeUTF8String(buf, channel)
         ByteBufUtils.writeUTF8String(buf, supply)
+        buf.writeByte(length).writeByte(pitch).writeByte(fabric)
     }
     override fun fromBytes(buf: ByteBuf) {
         window = buf.readInt()
         channel = ByteBufUtils.readUTF8String(buf)
         supply = ByteBufUtils.readUTF8String(buf)
+        length = buf.readByte().toInt()
+        pitch = buf.readByte().toInt()
+        fabric = buf.readByte().toInt()
     }
 }
 
@@ -72,9 +77,24 @@ object ShadeNetwork : IMessageHandler<ShadePress, IMessage> {
     internal fun applyPending(player: EntityPlayerMP, menu: ShadeContainer?) {
         val msg = configs.remove(player) ?: return
         if (menu == null || menu.windowId != msg.window || !menu.canInteractWith(player)) return
+        val settings = if (!menu.panel && menu.tile.kind == AWNING) {
+            val old = menu.tile.awning
+            val color = when (msg.fabric) {
+                -2 -> old.color
+                -1 -> -1
+                else -> {
+                    val inv = player.inventory
+                    if (fabricColor(inv.itemStack) != msg.fabric &&
+                        inv.mainInventory.none { fabricColor(it) == msg.fabric }) return
+                    msg.fabric
+                }
+            }
+            AwningSettings(msg.length, msg.pitch, color).takeIf { it.valid() } ?: return
+        } else null
         for (part in menu.tile.row()) {
             part.channel = channelName(msg.channel)
             if (!menu.panel) part.supply = channelName(msg.supply)
+            if (settings != null) part.configureAwning(settings)
             part.changed()
         }
     }

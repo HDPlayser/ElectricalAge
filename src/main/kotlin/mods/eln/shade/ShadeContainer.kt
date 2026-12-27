@@ -13,7 +13,7 @@ import net.minecraft.world.World
 class ShadeContainer private constructor(player: EntityPlayer, val tile: ShadeTile, val panel: Boolean) :
     BasicContainer(player, if (panel) InventoryBasic("eln.shadeSwitch", false, 0) else tile.inventory,
         if (panel) emptyArray() else arrayOf(object : SlotWithSkin(tile.inventory, 0, 144, 32, SlotSkin.big) {
-            override fun isItemValid(stack: ItemStack) = stack.item === Shades.roller || stack.item === Shades.slats
+            override fun isItemValid(stack: ItemStack) = stack.item === Shades.roller || stack.item === Shades.slats || stack.item === Shades.awning
         })) {
     private val initialKind = tile.kind
 

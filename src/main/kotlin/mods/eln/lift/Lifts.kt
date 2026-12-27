@@ -91,6 +91,22 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
     override fun setBlockBoundsForItemRender() {
         if(kind<=1) setBlockBounds(.35f,0f,.35f,.65f,1f,.65f)
     }
+    // WorldRenderer forces all faces for the camera cell, bypassing shouldSideBeRendered.
+    // Keep the construction icon in the inventory and let LiftView draw assembled doors.
+    private var hiddenDoorIcon:IIcon?=null
+
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    override fun registerBlockIcons(reg:net.minecraft.client.renderer.texture.IIconRegister) {
+        super.registerBlockIcons(reg)
+        if(kind==2) hiddenDoorIcon=reg.registerIcon("eln:lift_door_empty")
+    }
+
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    override fun getIcon(w:IBlockAccess,x:Int,y:Int,z:Int,side:Int):IIcon {
+        if(kind==2 && w.getBlockMetadata(x,y,z)==1) hiddenDoorIcon?.let { return it }
+        return super.getIcon(w,x,y,z,side)
+    }
+
     override fun shouldSideBeRendered(w:IBlockAccess,x:Int,y:Int,z:Int,s:Int):Boolean {
         if(kind==2 && w.getBlockMetadata(x-Facing.offsetsXForSide[s],y-Facing.offsetsYForSide[s],z-Facing.offsetsZForSide[s])==1) return false
         return super.shouldSideBeRendered(w,x,y,z,s)
@@ -107,7 +123,7 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
     override fun getLightValue(w:IBlockAccess,x:Int,y:Int,z:Int):Int {
         if(kind!=3) return 0
         val t=Lifts.find(w,x,y,z) ?: return 0
-        return if(x==t.lampX && z==t.lampZ && y==t.lightY()) t.emission else 0
+        return if(x==t.lampX && z==t.lampZ && y==t.lightY()) t.spillLight else 0
     }
     override fun getCollisionBoundingBoxFromPool(w:World,x:Int,y:Int,z:Int):AxisAlignedBB? =
         if(kind==3) null else {
@@ -119,9 +135,20 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
     override fun addCollisionBoxesToList(w:World,x:Int,y:Int,z:Int,mask:AxisAlignedBB,list:MutableList<*>,e:Entity?) {
         val t=if(kind>=2) Lifts.find(w,x,y,z) else null
         if(t==null) { super.addCollisionBoxesToList(w,x,y,z,mask,list,e); return }
-        val cell=box(x.toDouble(),y.toDouble(),z.toDouble(),x+1.0,y+1.0,z+1.0)
+        if(kind==3 && (y+1< t.travel.level-0.1 || y>t.roof+0.1 ||
+            mask.maxY<t.travel.level-0.1 || mask.minY>t.roof+0.1)) return
+        // The sill and the floor end exactly at the cell boundary. Include that face
+        // even at the bottom of the shaft where no lift cell exists underneath.
+        val cell=box(x.toDouble(),y-0.00001,z.toDouble(),x+1.0,y+1.0,z+1.0)
         t.shapes(kind,x,y,z,false) { b ->
-            if(b.intersectsWith(mask) && b.intersectsWith(cell)) (list as MutableList<AxisAlignedBB>).add(b)
+            if(b.intersectsWith(mask) && b.intersectsWith(cell)) {
+                // During ascent a late player packet can still describe the previous
+                // floor. Let the moving platform lift those feet out of the floor.
+                val feet=e?.boundingBox?.minY
+                val lifting=kind==3 && b.maxY==t.travel.level && t.travel.speed>0 &&
+                    feet!=null && feet<b.maxY && feet>=b.maxY-Ride.contact
+                if(!lifting) (list as MutableList<AxisAlignedBB>).add(b)
+            }
         }
     }
 
@@ -131,6 +158,13 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
             if(frame!=null && (x==frame.xCoord || x==frame.east) && (z==frame.zCoord || z==frame.south)) {
                 val hit=box(x+.08,y.toDouble(),z+.08,x+.92,y+1.0,z+.92).calculateIntercept(a,b)
                 if(hit!=null) return MovingObjectPosition(x,y,z,hit.sideHit,hit.hitVec)
+            }
+        }
+        if(kind<=1) {
+            val tile=w.getTileEntity(x,y,z) as? LiftTile
+            if(tile!=null && tile.decor.faces.isNotEmpty()) {
+                val hit=box(x.toDouble(),y.toDouble(),z.toDouble(),x+1.0,y+1.0,z+1.0).calculateIntercept(a,b)
+                if(hit!=null && hit.sideHit in tile.decor.faces) return MovingObjectPosition(x,y,z,hit.sideHit,hit.hitVec)
             }
         }
         if(kind!=3) return super.collisionRayTrace(w,x,y,z,a,b)
@@ -146,6 +180,10 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
         }
         return hit
     }
+    private fun decorated(w:World,x:Int,y:Int,z:Int):LiftTile? {
+        if(kind==1 && w.getBlockMetadata(x,y,z)!=1) w.setBlockMetadataWithNotify(x,y,z,1,3)
+        return w.getTileEntity(x,y,z) as? LiftTile
+    }
     override fun onBlockActivated(w:World,x:Int,y:Int,z:Int,p:EntityPlayer,side:Int,hx:Float,hy:Float,hz:Float):Boolean {
         val wrench=p.heldItem?.let { Utils.isWrench(it) }==true
         val t=Lifts.find(w,x,y,z)
@@ -154,12 +192,33 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
             else if(t==null) Lifts.activate(w,x,y,z,p)
             return true
         }
+        if(kind<=1 && side in 0..5 && !p.isSneaking) {
+            val skin=Finish.from(p.heldItem)
+            val existing=w.getTileEntity(x,y,z) as? LiftTile
+            val erase=p.heldItem==null && existing?.decor?.faces?.containsKey(side)==true
+            if(skin!=null || erase) {
+                if(!w.isRemote && p.canPlayerEdit(x,y,z,side,p.heldItem)) {
+                    val tile=decorated(w,x,y,z) ?: return false
+                    if(skin==null) tile.decor.faces.remove(side) else tile.decor.faces[side]=skin
+                    tile.sync()
+                }
+                return true
+            }
+        }
         if(t==null) return false
         if(!w.isRemote && t.built) t.press(p,kind,x,y,z,x+hx.toDouble(),y+hy.toDouble(),z+hz.toDouble())
         return kind>=2
     }
     override fun onBlockAdded(w:World,x:Int,y:Int,z:Int) {
         super.onBlockAdded(w,x,y,z)
+        if(kind<=1 && !w.isRemote) {
+            val old=RemovedLiftDecor.of(w).take("$x,$y,$z")
+            if(old!=null) decorated(w,x,y,z)?.let {
+                it.decor.read(old)
+                it.style=old.getInteger("style")
+                it.sync()
+            }
+        }
         if(kind==2 && !w.isRemote) Lifts.find(w,x,y,z)?.rescanTicks=12
     }
     override fun removedByPlayer(w:World,p:EntityPlayer,x:Int,y:Int,z:Int,willHarvest:Boolean):Boolean {
@@ -168,7 +227,13 @@ class LiftPart(val kind:Int):Block(if(kind==3) Material.circuits else Material.i
     }
     override fun breakBlock(w:World,x:Int,y:Int,z:Int,b:Block,meta:Int) {
         if(!w.isRemote && kind!=3) {
-            val t=Lifts.find(w,x,y,z) ?: (w.getTileEntity(x,y,z) as? LiftTile)
+            val own=w.getTileEntity(x,y,z) as? LiftTile
+            if(kind<=1 && own!=null && (!own.decor.empty() || own.style!=0)) {
+                val data=own.decor.write()
+                data.setInteger("style",own.style)
+                RemovedLiftDecor.of(w).remember("$x,$y,$z",data)
+            }
+            val t=Lifts.find(w,x,y,z) ?: own
             if(t!=null && t.built) t.dismantle()
         }
         super.breakBlock(w,x,y,z,b,meta)

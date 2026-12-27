@@ -22,7 +22,7 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
         if (!force && !property && word.isEmpty()) return emptyList()
         val candidates = when {
             color -> colors
-            property -> monitorMembers() ?: meterFields
+            property -> literalMembers() ?: monitorMembers() ?: meterFields
             portArgument.containsMatchIn(context) -> if (context.substringBeforeLast('(').trimEnd().endsWith("AttachEventHandler"))
                 ports + wireless + meter else ports
             else -> {
@@ -35,6 +35,32 @@ internal class PlcCompletion(private val text: String, cursor: Int, force: Boole
             }
         }
         return candidates.filter { it.name.startsWith(word, ignoreCase = true) && (force || it.name != word || it.template != word) }
+    }
+
+    private fun literalMembers(): List<Suggestion>? {
+        val source = comments.replace(context.dropLast(1), "").trimEnd()
+        val ref = Regex("""(\w+)(\[[^]]+])?$""").find(source) ?: return null
+        val name = ref.groupValues[1]
+        val loop = Regex("""\bfor\s*\(\s*(?:let|var|const)\s+$name\s+of\s+(\w+)""")
+            .findAll(source).lastOrNull()
+        val target = loop?.groupValues?.get(1) ?: name
+        val assignment = Regex("""\b$target\s*=\s*([\[{])""").findAll(source).lastOrNull() ?: return null
+        val array = assignment.groupValues[1] == "["
+        if (array && loop == null && ref.groupValues[2].isEmpty()) return listOf(Suggestion("length"))
+        val fields = linkedSetOf<String>()
+        var depth = 0
+        val tokens = Regex(""""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\w+|[{}\[\]:,]""")
+        var previous = ""
+        for (match in tokens.findAll(source, assignment.range.last)) {
+            val token = match.value
+            when (token) {
+                "{", "[" -> depth++
+                "}", "]" -> if (--depth == 0) break
+                ":" -> if (depth == (if (array) 2 else 1)) fields.add(previous.trim('"', '\''))
+            }
+            previous = token
+        }
+        return fields.map { Suggestion(it) }
     }
 
     private fun monitorMembers(): List<Suggestion>? {

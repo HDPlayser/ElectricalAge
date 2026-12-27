@@ -13,6 +13,21 @@ class ShadeShadowPassTest {
         }
     }
 
+    @Test fun extendedAwningUsesShadowBoundsAndLongerRange() {
+        val tile = ShadeTile()
+        val normal = tile.maxRenderDistanceSquared
+        tile.kind = AWNING
+        assertFalse(needsShadowBounds(tile.kind, tile.drop))
+        assertTrue(tile.maxRenderDistanceSquared == normal)
+        tile.drop = .05
+        assertTrue(needsShadowBounds(tile.kind, tile.drop))
+        assertTrue(tile.maxRenderDistanceSquared == 256.0 * 256.0)
+        tile.kind = 2
+        assertTrue(needsShadowBounds(tile.kind, tile.drop))
+        assertTrue(tile.maxRenderDistanceSquared == normal)
+        assertFalse(needsShadowBounds(1, tile.drop))
+    }
+
     @Test fun noShaders() {
         assertNull(findShadowFlag { throw ClassNotFoundException(it) })
     }

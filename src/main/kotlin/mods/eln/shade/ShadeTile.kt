@@ -147,6 +147,7 @@ class ShadeTile : TileEntity() {
             val type = when (getStackInSlot(0)?.item) {
                 Shades.roller -> 1
                 Shades.slats -> 2
+                Shades.awning -> AWNING
                 else -> 0
             }
             if (type == kind) return
@@ -154,6 +155,26 @@ class ShadeTile : TileEntity() {
             if (type != 0) insert(type)
         }
     }
+    internal var rowWidth = 1
+        private set
+    internal var weather = AwningWeather()
+        private set
+    internal val fabricPitch get() = if (weather.broken) 76 else awning.pitch
+
+    internal var awning = AwningSettings()
+        private set
+
+    internal fun configureAwning(settings: AwningSettings) {
+        if (kind != AWNING || !settings.valid()) return
+        awning = settings
+        if (!settings.hasFabric) {
+            weather = weather.second(false, false, false)
+            moving = false
+            running = false
+            powered = false
+        }
+    }
+
     var kind = 0
     var channel = ""
     var supply = ""
@@ -239,6 +260,11 @@ class ShadeTile : TileEntity() {
         // Extending the row at its leading end must preserve the configured channels.
         val existing = neighbor(-1) ?: neighbor(1)
         if (existing != null) {
+            if (type == AWNING) {
+                awning = existing.awning
+                weather = existing.weather
+                drop = existing.drop
+            }
             channel = existing.channel
             supply = existing.supply
             target = existing.target
@@ -249,13 +275,14 @@ class ShadeTile : TileEntity() {
     }
 
     fun command(rotate: Boolean, value: Double?, relative: Boolean, finalAngle: Double? = null) {
+        if (kind == AWNING && (rotate || !awning.hasFabric || weather.broken)) return
         if (rotate) {
             if (kind != 2 || value == null) return
             finalTilt = null
             tilt = slatAngle(if (relative) tilt + value else value)
         } else {
             finalTilt = if (kind == 2 && value != null) finalAngle?.let(::slatAngle) else null
-            target = value ?: drop * 100 / (height + HOUSING_BOTTOM)
+            target = value ?: drop * 100 / (if (kind == AWNING) awning.length.toDouble() else height + HOUSING_BOTTOM)
             if (value == null) tilt = angle
         }
         markDirty()
@@ -264,7 +291,7 @@ class ShadeTile : TileEntity() {
     internal fun obstacles(): List<ShadeObstacle> {
         val dir = getBlockMetadata()
         val mount = ShadeMount.fromMeta(dir)
-        if (kind == 0 || height >= (if (mount.horizontal) ROOF_REACH else yCoord)) return emptyList()
+        if (kind == AWNING || kind == 0 || height >= (if (mount.horizontal) ROOF_REACH else yCoord)) return emptyList()
         return row().mapNotNull { part ->
             val x = part.xCoord + mount.dx * (height + 1)
             val y = part.yCoord + mount.dy * (height + 1)
@@ -298,6 +325,7 @@ class ShadeTile : TileEntity() {
 
     private fun collision(old: Double, next: Double, orientation: Int = getBlockMetadata(), rotation: Double = angle) {
         val mount = ShadeMount.fromMeta(orientation)
+        if (kind == AWNING) return
         val cell = when {
             !mount.horizontal -> if (orientation and 2 == 0) Shades.curtain else Shades.closedCurtain
             blocksRain(kind, rotation) -> Shades.roof
@@ -324,6 +352,9 @@ class ShadeTile : TileEntity() {
         detach()
         powered = false
         collision(drop, 0.0, orientation)
+        awning = AwningSettings()
+        weather = AwningWeather()
+        rowWidth = 1
         kind = 0
         height = 0
         drop = 0.0
@@ -336,8 +367,71 @@ class ShadeTile : TileEntity() {
         changed()
     }
 
+    // Sample the projected cloth, including the leading edge, without loading chunks.
+    private fun catchesRain(): Boolean {
+        val dir = ShadeMount.fromMeta(getBlockMetadata() or 4)
+        val radians = Math.toRadians(fabricPitch.toDouble())
+        val reach = cos(radians)
+        val descent = sin(radians)
+        for (i in 0..ceil(drop * 2).toInt()) {
+            val distance = min(drop, i * .5)
+            val offset = kotlin.math.floor(distance * reach + .4).toInt()
+            val x = xCoord + dir.dx * offset
+            val z = zCoord + dir.dz * offset
+            val y = yCoord + kotlin.math.floor(.84 - distance * descent).toInt()
+            if (worldObj.blockExists(x, y, z) && worldObj.canLightningStrikeAt(x, y, z)) return true
+        }
+        return false
+    }
+
+    private fun drip() {
+        if (weather.wet == 0 || !awning.hasFabric || worldObj.rand.nextInt(480) >= weather.wet) return
+        val dir = ShadeMount.fromMeta(getBlockMetadata() or 4)
+        val radians = Math.toRadians(fabricPitch.toDouble())
+        val distance = if (worldObj.rand.nextBoolean()) drop else drop * worldObj.rand.nextDouble()
+        val out = distance * cos(radians) - .1
+        val lateral = worldObj.rand.nextDouble() - .5
+        worldObj.spawnParticle("dripWater",
+            xCoord + .5 + dir.dx * out + dir.dz * lateral,
+            yCoord + (if (drop == 0.0) .56 else .67) - distance * sin(radians),
+            zCoord + .5 + dir.dz * out - dir.dx * lateral, 0.0, 0.0, 0.0)
+    }
+
+    internal fun repairAwning() {
+        for (part in row()) {
+            part.weather = part.weather.copy(storm = 0)
+            part.drop = 0.0
+            part.target = 0.0
+            part.moving = false
+            part.running = false
+            part.changed()
+        }
+        worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "random.anvil_use", .5f, 1.3f)
+    }
+
+    private fun updateWeather(row: List<ShadeTile>) {
+        val previous = weather
+        val exposed = drop > 0 && awning.hasFabric && worldObj.isRaining && row.any { it.catchesRain() }
+        val next = previous.second(exposed, worldObj.isThundering, awning.hasFabric)
+        if (next == previous) return
+        if (!previous.broken && next.broken) {
+            for (end in listOf(row.first(), row.last()).distinct()) {
+                worldObj.playSoundEffect(end.xCoord + .5, yCoord + .5, end.zCoord + .5, "random.break", 1.5f, .65f)
+            }
+        } else if (next.storm in 1 until STORM_SECONDS && next.storm % 5 == 0) {
+            worldObj.playSoundEffect(xCoord + .5, yCoord + .5, zCoord + .5, "random.door_open", .7f, .55f)
+        }
+        for (part in row) {
+            part.weather = next
+            part.changed()
+        }
+    }
+
     override fun updateEntity() {
-        if (worldObj.isRemote) return
+        if (worldObj.isRemote) {
+            if (kind == AWNING) drip()
+            return
+        }
         if (kind == 0) {
             if (getBlockType() === Shades.switch) ShadeRadio.loaded.add(this)
             return
@@ -352,7 +446,14 @@ class ShadeTile : TileEntity() {
             return
         }
         val row = row()
-        val limit = row.minOf {
+        if (kind == AWNING) {
+            if (!weather.broken && row.any { it.weather.broken }) {
+                weather = weather.copy(storm = STORM_SECONDS)
+                changed()
+            }
+            if (worldObj.totalWorldTime % 20L == 0L) updateWeather(row)
+        }
+        val limit = if (kind == AWNING) awning.length else row.minOf {
             it.clearance() ?: run {
                 moving = false
                 if (running) {
@@ -362,24 +463,35 @@ class ShadeTile : TileEntity() {
                 return
             }
         }
-        val goal = (limit + HOUSING_BOTTOM) * target / 100.0
+        advanceRow(row, limit, powered) { it.changed() }
+    }
+
+    internal fun advanceRow(row: List<ShadeTile>, limit: Int, powered: Boolean, notify: (ShadeTile) -> Unit) {
+        val maximum = if (kind == AWNING) limit.toDouble() else limit + HOUSING_BOTTOM
+        val goal = if (kind == AWNING) awning.goal(drop, target) else maximum * target / 100.0
         if (kind == 2) {
             tilt = travelTilt(drop, goal, finalTilt ?: tilt)
             if (abs(drop - goal) <= 1e-8) finalTilt = null
         }
-        moving = abs(drop - goal) > 1e-8 || angle != tilt
+        moving = !weather.broken && (abs(drop - goal) > 1e-8 || angle != tilt)
         val drive = moving && powered
-        val next = min(limit + HOUSING_BOTTOM, if (drive && angle == tilt) approach(drop, goal, 0.05) else drop)
+        val travel = if (drive && angle == tilt) approach(drop, goal, 0.05) else drop
+        val next = if (kind == AWNING) travel else min(maximum, travel)
+        if (next == 0.0 && weather.storm in 1 until STORM_SECONDS) weather = weather.copy(storm = 0)
         val rotation = if (moving && powered) approach(angle, tilt, 4.5) else angle
         for ((i, part) in row.withIndex()) {
             val left = i == 0
             val right = i == row.lastIndex
             if (!part.needsCollisionSync && part.running == (left && drive) && part.height == limit && part.drop == next && part.angle == rotation &&
                 part.first == left && part.last == right && part.channel == channel &&
-                part.supply == supply && part.target == target && part.tilt == tilt && part.finalTilt == finalTilt) continue
-            part.collision(part.drop, next, rotation = rotation)
+                part.weather == weather && part.rowWidth == row.size &&
+                part.awning == awning && part.supply == supply && part.target == target && part.tilt == tilt && part.finalTilt == finalTilt) continue
+            if (kind != AWNING) part.collision(part.drop, next, rotation = rotation)
             part.needsCollisionSync = false
             part.running = left && drive
+            part.weather = weather
+            part.rowWidth = row.size
+            part.awning = awning
             part.height = limit
             part.first = left
             part.last = right
@@ -390,13 +502,19 @@ class ShadeTile : TileEntity() {
             part.finalTilt = finalTilt
             part.channel = channel
             part.supply = supply
-            part.changed()
+            notify(part)
         }
     }
 
     override fun writeToNBT(n: NBTTagCompound) {
         super.writeToNBT(n)
         n.setInteger("kind", kind)
+        if (kind == AWNING) {
+            awning.save(n)
+            n.setInteger("awningWidth", rowWidth)
+            n.setInteger("wet", weather.wet)
+            n.setInteger("storm", weather.storm)
+        }
         inventory.getStackInSlot(0)?.let { n.setTag("insert", it.writeToNBT(NBTTagCompound())) }
         n.setString("channel", channel)
         n.setString("supply", supply)
@@ -414,11 +532,16 @@ class ShadeTile : TileEntity() {
     override fun readFromNBT(n: NBTTagCompound) {
         super.readFromNBT(n)
         kind = n.getInteger("kind")
+        awning = if (kind == AWNING) AwningSettings.load(n) else AwningSettings()
+        rowWidth = n.getInteger("awningWidth").coerceAtLeast(1)
+        weather = if (kind == AWNING) AwningWeather(n.getInteger("wet").coerceIn(0, DRY_SECONDS),
+            n.getInteger("storm").coerceIn(0, STORM_SECONDS)) else AwningWeather()
         restoring = true
         inventory.setInventorySlotContents(0, if (n.hasKey("insert")) ItemStack.loadItemStackFromNBT(n.getCompoundTag("insert"))
             else when (kind) {
                 1 -> ItemStack(Shades.roller)
                 2 -> ItemStack(Shades.slats)
+                AWNING -> ItemStack(Shades.awning)
                 else -> null
             })
         restoring = false
@@ -449,10 +572,22 @@ class ShadeTile : TileEntity() {
         if (running && !wasRunning) ShadeClient.startMotor(this)
     }
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    override fun getMaxRenderDistanceSquared(): Double =
+        if (kind == AWNING && drop > 0.0) 256.0 * 256.0 else super.getMaxRenderDistanceSquared()
+
     override fun getRenderBoundingBox(): AxisAlignedBB {
         // FastCraft 1.25 skips its camera-based occlusion test for Forge's infinite box.
-        if (kind == 2 && drop > 0.0 && ShadeShadowPass.active()) return INFINITE_EXTENT_AABB
+        if (needsShadowBounds(kind, drop) && ShadeShadowPass.active()) return INFINITE_EXTENT_AABB
         val mount = ShadeMount.fromMeta(getBlockMetadata())
+        if (kind == AWNING) {
+            val direction = ShadeMount.fromMeta(getBlockMetadata() or 4)
+            val length = max(drop, awning.length.toDouble()) + .2
+            return AxisAlignedBB.getBoundingBox(xCoord.toDouble(), yCoord.toDouble(), zCoord.toDouble(),
+                xCoord + 1.0, yCoord + 1.0, zCoord + 1.0)
+                .addCoord(direction.dx * length, -length, direction.dz * length)
+                .expand(if (!alongZ) rowWidth * .5 else .0, .0, if (alongZ) rowWidth * .5 else .0)
+        }
         val length = height.toDouble()
         return AxisAlignedBB.getBoundingBox(xCoord.toDouble(), yCoord.toDouble(), zCoord.toDouble(),
             xCoord + 1.0, yCoord + 1.0, zCoord + 1.0)

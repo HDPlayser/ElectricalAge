@@ -154,6 +154,7 @@ Relative_humidity=Σχετική υγρασία
 Reset=Επαναφορά
 Resistance=Αντίσταση
 Resistance\:_%1$Ω=Αντίσταση: %1$Ω
+Right-click_to_clear=Right-click to clear
 Secondary=Secondary
 Secondary_winding=Secondary winding
 Serial_resistance\:_%1$Ω=Αντίσταση σειράς: %1$Ω
@@ -1020,6 +1021,39 @@ led=led
 Click_for_cooler_white,_Shift-click_for_warmer_white.=Click for cooler white, Shift-click for warmer white.
 Click_to_brighten,_Shift-click_to_dim.=Click to brighten, Shift-click to dim.
 
+# src/main/kotlin/mods/eln/lift/LiftScreen.kt
+Add_a_sliding_door_to_create_a_floor.=Add a sliding door to create a floor.
+Cabin_default=Cabin default
+Ceiling=Ceiling
+Click_a_record_in_your_inventory.=Click a record in your inventory.
+Click_a_surface_to_copy_the_block.=Click a surface to copy the block.
+Code=Code
+D=D
+E=E
+East_wall=East wall
+F=F
+Floor=Floor
+Floor_name=Floor name
+Freight_platform=Freight platform
+Industrial_cabin=Industrial cabin
+Landing_door=Landing door
+Landing_sill=Landing sill
+Landing_surround=Landing surround
+N=N
+North_wall=North wall
+Panorama_cabin=Panorama cabin
+Release_safety_brake=Release safety brake
+Ride_music=Ride music
+Right-click_to_eject.=Right-click to eject.
+S=S
+Save=Save
+Select_a_block_from_your_inventory.=Select a block from your inventory.
+Sill=Sill
+South_wall=South wall
+Stainless_steel=Stainless steel
+W=W
+West_wall=West wall
+
 # src/main/kotlin/mods/eln/lift/LiftTile.kt
 Clear_the_inside_of_the_lift_shaft.=Clear the inside of the lift shaft.
 Clear_the_lift_shaft_and_close_all_doors.=Clear the lift shaft and close all doors.
@@ -1028,19 +1062,6 @@ Lift_frame_recognized.=Lift frame recognized.
 Lift_released.=Lift released.
 Move_the_cabin_down_before_rebuilding.=Move the cabin down before rebuilding.
 No_usable_lift_landing._Leave_room_for_the_cabin_and_roof.=No usable lift landing. Leave room for the cabin and roof.
-
-# src/main/kotlin/mods/eln/lift/LiftView.kt
-Add_a_sliding_door_to_create_a_floor.=Add a sliding door to create a floor.
-Code=Code
-Floor_at_Y_%1$=Floor at Y %1$
-Floor_name=Floor name
-Freight_platform=Freight platform
-Industrial_cabin=Industrial cabin
-Lift_settings=Lift settings
-Panorama_cabin=Panorama cabin
-Release_safety_brake=Release safety brake
-Save=Save
-Shaft_%1$_×_%2$_×_%3$=Shaft %1$ × %2$ × %3$
 
 # src/main/kotlin/mods/eln/lift/Lifts.kt
 Complete_both_lift_frame_rings_and_all_four_corner_posts.=Complete both lift frame rings and all four corner posts.
@@ -1844,14 +1865,23 @@ Usage\:_/eln_probe_<dimension>_<x>_<y>_<z>=Usage: /eln probe <dimension> <x> <y>
 # src/main/kotlin/mods/eln/shade/ShadeGui.kt
 Apply=Apply
 Block_ID_%1$_at_X_%2$,_Y_%3$,_Z_%4$=Block ID %1$ at X %2$, Y %3$, Z %4$
+Broken_arms._Use_a_wrench_on_the_housing_to_repair_them.=Broken arms. Use a wrench on the housing to repair them.
+Click_with_wool_or_carpet_to_copy_its_color.=Click with wool or carpet to copy its color.
+Downward_slope_(0_to_45_degrees)=Downward slope (0 to 45 degrees)
 Enter_a_channel_name=Enter a channel name
+Fabric_length_(1_to_16_blocks)=Fabric length (1 to 16 blocks)
 Highlight_blocking_blocks_in_red_for_15_seconds.=Highlight blocking blocks in red for 15 seconds.
 No_obstacle_detected=No obstacle detected
 Power_channel=Power channel
+Retract_now!_Storm_damage_in_%1$_seconds.=Retract now! Storm damage in %1$ seconds.
+Retract_the_awning_during_thunderstorms.=Retract the awning during thunderstorms.
 Show_collisions=Show collisions
 Shutter_channel=Shutter channel
+m=m
+°=°
 
 # src/main/kotlin/mods/eln/shade/Shades.kt
+item.Awning insert.name=Awning insert
 item.Roller shutter insert.name=Roller shutter insert
 item.Venetian blind insert.name=Venetian blind insert
 tile.Shade canopy.name=Shade canopy

@@ -30,6 +30,7 @@ internal object ShadePlacement {
         val wanted = when (saved.getInteger("kind")) {
             1 -> Shades.roller
             2 -> Shades.slats
+            AWNING -> Shades.awning
             else -> return
         }
         val free = player.capabilities.isCreativeMode &&

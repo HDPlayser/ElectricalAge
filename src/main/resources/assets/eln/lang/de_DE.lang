@@ -154,6 +154,7 @@ Relative_humidity=Relative Luftfeuchtigkeit
 Reset=Zurücksetzen
 Resistance=Widerstand
 Resistance\:_%1$Ω=Widerstand: %1$Ω
+Right-click_to_clear=Rechtsklick zum Leeren
 Secondary=Secondary
 Secondary_winding=Secondary winding
 Serial_resistance\:_%1$Ω=Reihenwiderstand: %1$Ω
@@ -1020,6 +1021,39 @@ led=LED
 Click_for_cooler_white,_Shift-click_for_warmer_white.=Click for cooler white, Shift-click for warmer white.
 Click_to_brighten,_Shift-click_to_dim.=Click to brighten, Shift-click to dim.
 
+# src/main/kotlin/mods/eln/lift/LiftScreen.kt
+Add_a_sliding_door_to_create_a_floor.=Schiebetür für eine Etage einbauen.
+Cabin_default=Kabinenstandard
+Ceiling=Decke
+Click_a_record_in_your_inventory.=Klicke im Inventar auf eine Schallplatte.
+Click_a_surface_to_copy_the_block.=Vorlage auf Fläche anwenden
+Code=Code
+D=T
+E=O
+East_wall=Ostwand
+F=R
+Floor=Boden
+Floor_name=Etagenname
+Freight_platform=Lastenplattform
+Industrial_cabin=Industriekabine
+Landing_door=Schiebetür dieser Etage
+Landing_sill=Türboden dieser Etage
+Landing_surround=Türrahmen dieser Etage
+N=N
+North_wall=Nordwand
+Panorama_cabin=Panoramakabine
+Release_safety_brake=Sicherheitsbremse lösen
+Ride_music=Fahrmusik
+Right-click_to_eject.=Rechtsklick zum Auswerfen.
+S=S
+Save=Speichern
+Select_a_block_from_your_inventory.=Block aus Inventar wählen
+Sill=B
+South_wall=Südwand
+Stainless_steel=Edelstahl
+W=W
+West_wall=Westwand
+
 # src/main/kotlin/mods/eln/lift/LiftTile.kt
 Clear_the_inside_of_the_lift_shaft.=Räume das Innere des Aufzugsschachts frei.
 Clear_the_lift_shaft_and_close_all_doors.=Räume den Schacht frei und schließe alle Türen.
@@ -1028,19 +1062,6 @@ Lift_frame_recognized.=Aufzugsrahmen erkannt.
 Lift_released.=Aufzug freigegeben.
 Move_the_cabin_down_before_rebuilding.=Fahre die Kabine vor dem Umbau nach unten.
 No_usable_lift_landing._Leave_room_for_the_cabin_and_roof.=Keine nutzbare Haltestelle. Lass Platz für Kabine und Dach.
-
-# src/main/kotlin/mods/eln/lift/LiftView.kt
-Add_a_sliding_door_to_create_a_floor.=Schiebetür für eine Etage einbauen.
-Code=Code
-Floor_at_Y_%1$=Etage auf Y %1$
-Floor_name=Etagenname
-Freight_platform=Lastenplattform
-Industrial_cabin=Industriekabine
-Lift_settings=Aufzugseinstellungen
-Panorama_cabin=Panoramakabine
-Release_safety_brake=Sicherheitsbremse lösen
-Save=Speichern
-Shaft_%1$_×_%2$_×_%3$=Schacht %1$ × %2$ × %3$
 
 # src/main/kotlin/mods/eln/lift/Lifts.kt
 Complete_both_lift_frame_rings_and_all_four_corner_posts.=Vervollständige beide Rahmenringe und alle vier Eckpfosten.
@@ -1844,14 +1865,23 @@ Usage\:_/eln_probe_<dimension>_<x>_<y>_<z>=Usage: /eln probe <dimension> <x> <y>
 # src/main/kotlin/mods/eln/shade/ShadeGui.kt
 Apply=Apply
 Block_ID_%1$_at_X_%2$,_Y_%3$,_Z_%4$=Block ID %1$ at X %2$, Y %3$, Z %4$
+Broken_arms._Use_a_wrench_on_the_housing_to_repair_them.=Broken arms. Use a wrench on the housing to repair them.
+Click_with_wool_or_carpet_to_copy_its_color.=Click with wool or carpet to copy its color.
+Downward_slope_(0_to_45_degrees)=Downward slope (0 to 45 degrees)
 Enter_a_channel_name=Enter a channel name
+Fabric_length_(1_to_16_blocks)=Fabric length (1 to 16 blocks)
 Highlight_blocking_blocks_in_red_for_15_seconds.=Highlight blocking blocks in red for 15 seconds.
 No_obstacle_detected=No obstacle detected
 Power_channel=Power channel
+Retract_now!_Storm_damage_in_%1$_seconds.=Retract now! Storm damage in %1$ seconds.
+Retract_the_awning_during_thunderstorms.=Retract the awning during thunderstorms.
 Show_collisions=Show collisions
 Shutter_channel=Shutter channel
+m=m
+°=°
 
 # src/main/kotlin/mods/eln/shade/Shades.kt
+item.Awning insert.name=Awning insert
 item.Roller shutter insert.name=Roller shutter insert
 item.Venetian blind insert.name=Venetian blind insert
 tile.Shade canopy.name=Shade canopy

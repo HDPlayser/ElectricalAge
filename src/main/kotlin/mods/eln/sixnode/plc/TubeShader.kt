@@ -18,6 +18,7 @@ internal const val LIGHT_DISTANCE_SQUARED = 96 * 96
 
 /** Optional OptiFine E7 bridge. No GL program switch, no dependency on shader classes. */
 object TubeShader {
+    private val cabinLights=java.util.WeakHashMap<mods.eln.lift.LiftTile,CabinLightCache>()
     private val programs by lazy {
         sequenceOf("shadersmod.client.Shaders", "shadersmodcore.client.Shaders").mapNotNull { name ->
             runCatching {
@@ -36,7 +37,7 @@ object TubeShader {
     private var disabled = false
     private var reported = false
 
-    @JvmStatic fun update(world: World?, now: Long) {
+    @JvmStatic fun update(world: World?, now: Long, partial: Float) {
         if (world == null || disabled || now < nextUpdate) return
         nextUpdate = now + 50_000_000L
         try {
@@ -77,6 +78,15 @@ object TubeShader {
                 if (mods.eln.client.RenderChunks.ready(tile)) parts.add(led.clippedLight(light, now))
             }
             if (lampCount >= 0) {
+                for (lift in mods.eln.lift.Lifts.nearby(world)) {
+                    val dx=lift.east-.235-camera.posX
+                    val dy=lift.roof+lift.renderOffset(partial)-.10-camera.posY
+                    val dz=(lift.north+lift.south)*.5-camera.posZ
+                    if(dx*dx+dy*dy+dz*dz>LIGHT_DISTANCE_SQUARED) continue
+                    val lamp = cabinLights.getOrPut(lift) { CabinLightCache() }.get(lift,partial)
+                    if (lamp.distanceSquared(camera.posX, camera.posY, camera.posZ) <= LIGHT_DISTANCE_SQUARED)
+                        lamps.add(lamp)
+                }
                 lamps.sortBy { it.distanceSquared(camera.posX, camera.posY, camera.posZ) }
                 lampBuffer.clear()
                 val size = minOf(MAX_LAMPS, lamps.size)

@@ -14,7 +14,7 @@ internal const val CHANNELS = 64
 internal class PlcError(val line: Int) : IllegalArgumentException()
 
 private object JsNull
-private class JsObject {
+private class JsObject(val length: Int? = null) {
     val fields = mutableMapOf<String, Any>()
 }
 private fun Any.truthy() = this !== JsNull && this != 0.0 && this != ""
@@ -32,6 +32,7 @@ private class PlcState {
     var fieldCount = 0
     fun putField(obj: Any, key: String, data: Any) {
         val fields = obj.fields()
+        if (obj is JsObject && obj.length != null && (key == "length" || key !in fields)) throw ArithmeticException()
         if (key !in fields && ++fieldCount > 4096) throw ArithmeticException()
         fields[key] = data
     }
@@ -137,6 +138,7 @@ internal class PlcProgram(source: String) {
     private val references = mutableMapOf<String, Int>()
     private var inCallback = false
     private var parameters = emptySet<String>()
+    private var mutableLocals = emptySet<String>()
     private val handlers = mutableListOf<Action>()
     private val startup = mutableListOf<Action>()
     private val timers = mutableListOf<Action>()
@@ -201,16 +203,19 @@ internal class PlcProgram(source: String) {
         return name
     }
 
-    private fun dynamicRadio(input: Boolean): PlcState.() -> String {
+    private fun dynamicRadio(input: Boolean, shade: Boolean = false): PlcState.() -> String {
         if (peek()?.first() in listOf('\'', '"')) {
             val name = radioName(input)
+            if (shade && mods.eln.shade.channelName(name) != name) fail()
             return { name }
         }
         val channel = valueExpression()
         return {
             val name = channel() as? String ?: throw ArithmeticException()
             if (name.isBlank() || name.length > CHANNEL_LIMIT) throw ArithmeticException()
-            if (radioNames.add(name) && radioNames.size > 64) throw ArithmeticException()
+            if (shade && mods.eln.shade.channelName(name) != name) throw ArithmeticException()
+            if (name !in radioNames && radioNames.size >= 64) throw ArithmeticException()
+            radioNames.add(name)
             if (input) wirelessInputs.add(name)
             name
         }
@@ -278,10 +283,13 @@ internal class PlcProgram(source: String) {
         val enclosingCallback = inCallback
         inCallback = true
         val outer = parameters
+        val outerLocals = mutableLocals
+        mutableLocals = emptySet()
         parameters = outer + args
         val body = if (classic || peek() == "{") block(depth + 1)
             else block(depth + 1, single = true, concise = true)
         parameters = outer
+        mutableLocals = outerLocals
         inCallback = enclosingCallback
         return {
             val saved = locals
@@ -602,12 +610,59 @@ internal class PlcProgram(source: String) {
         }
     }
 
+    private fun forLoop(depth: Int): Action {
+        expect("(")
+        if (next() !in listOf("let", "var", "const")) fail()
+        val index = next()
+        if (!index.matches(Regex("[a-zA-Z_]\\w*"))) fail()
+        val each = take("of")
+        if (!each) expect("=")
+        val initial = valueExpression()
+        val outer = parameters
+        val writable = mutableLocals
+        parameters = outer + index
+        mutableLocals = writable - index
+        val condition = if (each) null else {
+            expect(";")
+            val test = expression()
+            expect(";")
+            expect(index)
+            expect("+")
+            expect("+")
+            test
+        }
+        expect(")")
+        val body = block(depth + 1)
+        parameters = outer
+        mutableLocals = writable
+        return {
+            val saved = locals
+            val start = initial()
+            val array = if (each) start as? JsObject ?: throw ArithmeticException() else null
+            val size = if (each) array?.length ?: throw ArithmeticException() else 0
+            var i = if (each) 0.0 else start.numeric()
+            while (!returning) {
+                if (--budget < 0) throw ArithmeticException()
+                if (array != null && i >= size) break
+                locals = locals + (index to (array?.fields?.get(i.toString()) ?: i))
+                if (condition != null && condition() == 0.0) break
+                body()
+                i++
+            }
+            locals = if (index in saved) locals + (index to saved.getValue(index)) else locals - index
+        }
+    }
+
     private fun block(depth: Int, single: Boolean = false, concise: Boolean = false): Action {
         if (depth > 16) fail()
         if (!single) expect("{")
         val statements = mutableListOf<Action>()
         while (if (single) statements.isEmpty() else !take("}")) {
             when (val name = next()) {
+                "for" -> {
+                    statements.add(forLoop(depth))
+                    continue
+                }
                 "return" -> statements.add { returning = true }
                 "log" -> statements.add(logAction())
                 "renderMonitor" -> {
@@ -658,8 +713,7 @@ internal class PlcProgram(source: String) {
                 }
                 "setShadePosition", "setShadeAngle", "setShadePositionAndAngle" -> {
                     expect("(")
-                    val channel = radioName(false)
-                    if (mods.eln.shade.channelName(channel) != channel) fail()
+                    val resolveChannel = dynamicRadio(false, shade = true)
                     expect(",")
                     val value = expression()
                     val finish = if (name == "setShadePositionAndAngle") {
@@ -672,6 +726,7 @@ internal class PlcProgram(source: String) {
                         val target = value()
                         val degrees = finish?.invoke(this)
                         if (target.isFinite() && degrees?.isFinite() != false) {
+                            val channel = resolveChannel()
                             val old = shades[channel] ?: ShadeOutput()
                             shades[channel] = when {
                                 degrees != null -> ShadeOutput(target.coerceIn(0.0, 100.0), mods.eln.shade.slatAngle(degrees), combined = true)
@@ -746,9 +801,11 @@ internal class PlcProgram(source: String) {
                     val variable = if (declaration) next() else name
                     if (!variable.matches(Regex("[a-zA-Z_][a-zA-Z_0-9]*")) ||
                         variable in listOf("true","false","value","previous","ticks","read","let","if","digital","analog","release")) fail()
-                    if (name == "var" && inCallback) {
+                    if ((name == "var" && inCallback) || (!declaration && variable in mutableLocals)) {
+                        if (!declaration && peek() != "=") fail()
                         val init: ValueExpr = if (take("=")) valueExpression() else ({ JsNull })
                         parameters = parameters + variable
+                        mutableLocals = mutableLocals + variable
                         statements.add { locals = locals + (variable to init()) }
                         if (!concise) expect(";")
                         continue
@@ -862,8 +919,7 @@ internal class PlcProgram(source: String) {
             val math: Expr = { if (method == "min") minOf(a(), b()) else maxOf(a(), b()) }
             math
         } else if (token == "getMeterData" || (peek() == "." && !token.first().isDigit() &&
-            (token in state.meterVariables || token in listOf("value", "previous") ||
-                token in parameters && tokens.getOrNull(pos + 1)?.value in PlcMeterData.fields))) {
+            (token in state.meterVariables || token in listOf("value", "previous") && token !in parameters))) {
             val ref = meterReference(token)
             if (!take(".")) ref else {
                 val field = next()
@@ -874,6 +930,22 @@ internal class PlcProgram(source: String) {
             }
         } else when (token) {
             "null" -> { -> JsNull }
+            "[" -> {
+                val items = mutableListOf<ValueExpr>()
+                while (!take("]")) {
+                    items.add(valueExpression(1, depth + 1, pos))
+                    if (!take(",")) { expect("]"); break }
+                }
+                val create: ValueExpr = {
+                    val array = JsObject(items.size)
+                    fieldCount += items.size + 1
+                    if (fieldCount > 4096) throw ArithmeticException()
+                    array.fields["length"] = items.size.toDouble()
+                    items.forEachIndexed { i, item -> array.fields[i.toDouble().toString()] = item() }
+                    array
+                }
+                create
+            }
             "{" -> {
                 val entries = mutableListOf<Pair<String, ValueExpr>>()
                 while (!take("}")) {
@@ -945,7 +1017,13 @@ internal class PlcProgram(source: String) {
             if (peek() == "[" || peek() == ".") {
                 val base = left
                 val key = propertyKey(depth, begin)
-                left = { base().fields()[key()] ?: JsNull }
+                left = {
+                    val obj = base()
+                    val field = key()
+                    if (obj is PlcMeterData) {
+                        if (field in PlcMeterData.numbers && field != "meterId") obj.number(field) else obj.text(field)
+                    } else obj.fields()[field] ?: JsNull
+                }
                 continue
             }
             val op = peek() ?: break

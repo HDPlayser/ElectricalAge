@@ -1,5 +1,6 @@
 package mods.eln.shade
 
+import cpw.mods.fml.common.registry.GameRegistry
 import mods.eln.Eln
 import mods.eln.node.six.SixNode
 import mods.eln.node.six.SixNodeDescriptor
@@ -18,6 +19,9 @@ import net.minecraft.util.AxisAlignedBB
 import net.minecraft.world.World
 
 internal data class ShadeObstacle(val x: Int, val y: Int, val z: Int, val id: Int)
+
+// Resolve after mod registration. Railcraft is optional and numeric IDs vary by save.
+private val residualHeat: Block? by lazy { GameRegistry.findBlock("Railcraft", "residual.heat") }
 
 private fun cable(d: SixNodeDescriptor) = when (d) {
     is ElectricalCableDescriptor, is CurrentCableDescriptor, is GroundCableDescriptor,
@@ -47,11 +51,11 @@ internal fun World.shadeCable(x: Int, y: Int, z: Int): Boolean {
 }
 
 internal fun World.shadePassage(x: Int, y: Int, z: Int, block: Block, orientation: Int): Boolean {
-    if (block === Blocks.air) return true
+    if (block === Blocks.air || block === Eln.lightBlock || block === residualHeat) return true
     if (block === Eln.sixNodeBlock) return shadeCable(x, y, z)
     return if (ShadeMount.fromMeta(orientation).horizontal)
         Shades.isRoof(block) && (getBlockMetadata(x, y, z) and 3) == (orientation and 3)
-    else block === Eln.lightBlock || Shades.isCurtain(block)
+    else Shades.isCurtain(block)
 }
 
 // A cable or light occupies its own block, so the shade cannot install a collision block there.
@@ -72,10 +76,10 @@ internal fun World.sharedShadeBox(x: Int, y: Int, z: Int): AxisAlignedBB? {
                 if (mount.horizontal) return roofBox(x, y, z, roofMeta(distance, i, dir) ?: break)
                 return curtainBox(x, y, z, dir, curtainMeta(distance, i, dir) ?: break)
             }
-            if (block === Eln.sixNodeBlock) continue
+            if (block === Eln.sixNodeBlock || block === Eln.lightBlock || block === residualHeat) continue
             if (mount.horizontal) {
                 if (!Shades.isRoof(block)) break
-            } else if (block !== Eln.lightBlock && !Shades.isCurtain(block)) break
+            } else if (!Shades.isCurtain(block)) break
         }
     }
     return null

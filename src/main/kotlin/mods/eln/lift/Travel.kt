@@ -37,6 +37,12 @@ class Travel {
         return true
     }
 
+    fun needsClearance(power:Boolean)=power && !locked && !hatch && manual<0 && floors.isNotEmpty() &&
+        opening==0 && waitTicks==0 && calls.isNotEmpty() &&
+        !(speed==0.0 && level==level.toInt().toDouble() && level.toInt() in calls)
+
+    fun arrivedFrom(previous:Double)=previous!=level && speed==0.0 && waitTicks>0
+
     fun step(power:Boolean, clear:Boolean, beam:Boolean) {
         if (!power || locked || hatch || manual >= 0 || floors.isEmpty()) {
             speed = 0.0
@@ -73,4 +79,14 @@ class Travel {
     }
 
     companion object { const val ACCEL = 0.009 }
+}
+
+internal object Ride {
+    // Two ticks of travel at maximum speed, plus a small rounding allowance.
+    const val contact=0.38
+    fun feet(feet:Double,old:Double,floor:Double,grounded:Boolean,velocity:Double):Double {
+        val relative=feet-old
+        if(relative<=0.0 || (velocity<=0.0 && relative<=if(grounded) contact else 0.015)) return floor
+        return floor+relative
+    }
 }

@@ -71,7 +71,7 @@ public class FrameTime {
         Iterator<NodeBlockEntity> i = NodeBlockEntity.clientList.iterator();
         World w = Minecraft.getMinecraft().theWorld;
         SectionModels.begin(w);
-        mods.eln.sixnode.plc.TubeShader.update(w, nanoTime);
+        mods.eln.sixnode.plc.TubeShader.update(w, nanoTime, event.renderTickTime);
         if (profile.getAdvanced()) {
             profile.sample("tubeUpdateNs", System.nanoTime() - nanoTime);
             profile.sample("clientNodes", NodeBlockEntity.clientList.size());

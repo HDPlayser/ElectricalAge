@@ -21,6 +21,14 @@ Jede Haltestelle erhält automatisch eine Edelstahlverkleidung. Sie deckt neben 
 
 Die Deckenleuchte fährt mit der Kabine. Bei Stromversorgung hat sie Lichtstärke 15, beim Stromausfall wechselt sie auf rotes Notlicht mit Lichtstärke 8. Das rote Licht ist an der Leuchte sichtbar. Die Lichtausbreitung in der Welt folgt Minecrafts Blocklicht.
 
+## Fassaden und Blockvorlagen
+
+Klicke mit einem Block auf die gewünschte Seite eines Rahmenblocks. Nur diese Fläche erhält die Fassade. Mit leerer Hand entfernst du sie per Rechtsklick. Mit gedrückter Umschalttaste kannst du normal weiterbauen. Die Fassaden und Vorlagen bleiben beim Abbau erhalten, wenn du den Rahmen am selben Ort in derselben Dimension wieder aufbaust.
+
+Öffne mit der Wrench das Bedienfeld. Die linke Seite zeigt die Etagen von oben nach unten. Der türkise Marker folgt der Kabine. Wähle eine Zeile direkt, mit den Pfeilen oder dem Mausrad. Die Zahl rechts ist die Y-Höhe.
+
+Wähle unten einen Block im Inventar und klicke dann auf eine oder mehrere Flächen. N, S, W und O bezeichnen die Kabinenwände. Der Pfeil nach unten bezeichnet den Boden, der Pfeil nach oben die Decke. Glas erzeugt eine durchsichtige Scheibe. Das abgesetzte Feld „Etage“ gilt für alle Türverkleidungen der ausgewählten Höhe. Die Vorlagen werden sofort kopiert, der Gegenstand bleibt im Inventar. Leere ein Feld per Rechtsklick, um die Standardoberfläche wiederherzustellen. Ohne Etagenvorlage wird Edelstahl verwendet.
+
 ## Maße und Fahrverhalten
 
 Die Kabine ist so hoch wie die höchste aktive Tür, üblicherweise mindestens drei Blöcke. Der obere Rahmen begrenzt die Höhe. Bleiben weniger als zwei Blöcke Innenhöhe, fällt die betroffene Etage aus. Bei einer höheren Tür bleibt der Bereich über der Kabinendecke verschlossen.

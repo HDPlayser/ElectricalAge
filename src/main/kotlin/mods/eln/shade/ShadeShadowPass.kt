@@ -1,16 +1,15 @@
 package mods.eln.shade
 
-import cpw.mods.fml.common.Loader
 import java.lang.reflect.Field
 
 internal object ShadeShadowPass {
     // OptiFine E7 bundles ShadersMod under a different package than the standalone mod.
-    private val flag = if (Loader.isModLoaded("FastCraft")) {
-        findShadowFlag { Class.forName(it, false, ShadeShadowPass::class.java.classLoader) }
-    } else null
+    private val flag = findShadowFlag { Class.forName(it, false, ShadeShadowPass::class.java.classLoader) }
 
     fun active(): Boolean = flag?.getBoolean(null) == true
 }
+
+internal fun needsShadowBounds(kind: Int, drop: Double) = drop > 0.0 && (kind == 2 || kind == AWNING)
 
 internal fun findShadowFlag(load: (String) -> Class<*>): Field? {
     for (name in listOf("shadersmod.client.Shaders", "shadersmodcore.client.Shaders")) {

@@ -34,6 +34,10 @@ object Shades {
     fun isRoof(block: Block) = block === roof || block === openRoof
     fun isCurtain(block: Block) = block === curtain || block === closedCurtain
     val roller = Item().setUnlocalizedName(TR_NAME(Type.ITEM, "Roller shutter insert")).setTextureName("eln:shade_roller")
+    val awning = object : Item() {
+        @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+        override fun getColorFromItemStack(stack: ItemStack, pass: Int) = 0xffaa62
+    }.setUnlocalizedName(TR_NAME(Type.ITEM, "Awning insert")).setTextureName("eln:shade_roller")
     val slats = Item().setUnlocalizedName(TR_NAME(Type.ITEM, "Venetian blind insert")).setTextureName("eln:shade_slats")
 
     @JvmStatic fun register(client: Boolean) {
@@ -53,10 +57,12 @@ object Shades {
         GameRegistry.registerBlock(closedCurtain, null, "Eln.closedShadeCurtain")
         GameRegistry.registerItem(roller.setCreativeTab(Eln.creativeTabLighting), "Eln.shadeRoller")
         GameRegistry.registerItem(slats.setCreativeTab(Eln.creativeTabLighting), "Eln.shadeSlats")
+        GameRegistry.registerItem(awning.setCreativeTab(Eln.creativeTabLighting), "Eln.shadeAwning")
         GameRegistry.registerTileEntity(ShadeTile::class.java, "eln.shade")
         GameRegistry.addRecipe(ItemStack(housing), "III", "RPI", 'I', Items.iron_ingot, 'R', Items.redstone, 'P', Blocks.piston)
         GameRegistry.addRecipe(ItemStack(switch), " B ", "IRI", " B ", 'B', Blocks.stone_button, 'I', Items.iron_ingot, 'R', Items.redstone)
         GameRegistry.addRecipe(ItemStack(roller), "III", "SSS", 'I', Items.iron_ingot, 'S', Items.string)
+        GameRegistry.addRecipe(ItemStack(awning), "III", "S S", "I I", 'I', Items.iron_ingot, 'S', Items.string)
         GameRegistry.addRecipe(ItemStack(slats), "SIS", "SIS", "SIS", 'I', Items.iron_ingot, 'S', Items.string)
         ShadeNetwork.register()
         if (client) ShadeClient.register()
@@ -121,7 +127,7 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
         setBlockBoundsBasedOnState(w, x, y, z)
         val box = super.getCollisionBoundingBoxFromPool(w, x, y, z)
         if (!panel) {
-            val drop = (w.getTileEntity(x, y, z) as? ShadeTile)?.drop ?: 0.0
+            val drop = (w.getTileEntity(x, y, z) as? ShadeTile)?.takeUnless { it.kind == AWNING }?.drop ?: 0.0
             val gap = (HOUSING_BOTTOM - drop).coerceAtLeast(0.0)
             when (w.getBlockMetadata(x, y, z)) {
                 4 -> box.minZ = z + gap
@@ -137,12 +143,15 @@ class ShadeBlock(private val panel: Boolean) : BlockContainer(Material.iron) {
     override fun onBlockActivated(w: World, x: Int, y: Int, z: Int, p: EntityPlayer,
                                   face: Int, hx: Float, hy: Float, hz: Float): Boolean {
         val wrench = p.heldItem?.let { Utils.isWrench(it) } == true
-        if (!panel && wrench && w.getBlockMetadata(x, y, z) in 0..3) {
+        val tile = w.getTileEntity(x, y, z) as? ShadeTile
+        if (!panel && wrench && tile?.weather?.broken == true) {
+            if (!w.isRemote) tile.repairAwning()
+        } else if (!panel && wrench && w.getBlockMetadata(x, y, z) in 0..3) {
             if (!w.isRemote) (w.getTileEntity(x, y, z) as? ShadeTile)?.flipWallSide()
         } else if (!panel || wrench) {
             if (!w.isRemote) p.openGui(Eln.instance, GuiHandler.shadeOpen, w, x, y, z)
         } else if (w.isRemote) {
-            val tile = w.getTileEntity(x, y, z) as? ShadeTile ?: return false
+            if (tile == null) return false
             ShadeClient.press(tile, if (hy > .6f) 1 else if (hy < .4f) -1 else 0)
         }
         return true

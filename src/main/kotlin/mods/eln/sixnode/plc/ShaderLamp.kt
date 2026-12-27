@@ -14,7 +14,8 @@ internal const val MAX_LAMPS = 16
 internal class ShaderLamp(
     val x: Double, val y: Double, val z: Double, val level: Int, val technology: String,
     val axis: DoubleArray = DoubleArray(3), val slope: Float = 0f, val reach: Float = 7f, val tint: Int? = null,
-    val emission: Float = level.toFloat()
+    val emission: Float = level.toFloat(),
+    val panels: FloatArray = FloatArray(0)
 ) {
     fun distanceSquared(a: Double, b: Double, c: Double) =
         (a-x)*(a-x) + (b-y)*(b-y) + (c-z)*(c-z)
@@ -78,4 +79,66 @@ internal fun socketLight(x: Int, y: Int, z: Int, side: Direction, front: LRDU, f
     }
     return ShaderLamp(x + .5 + offset[0], y + .5 + offset[1], z + .5 + offset[2],
         level, technology, axis, slope, reach, tint, emission)
+}
+
+// The shaft contains invisible space blocks. Supply the moving opaque surfaces
+// in KUDA's lamp-relative plane format before probing the surrounding world.
+internal fun mods.eln.lift.LiftTile.cabinLamp(partial: Float): ShaderLamp {
+    val offset = renderOffset(partial)
+    val x = east - .235
+    val y = roof + offset - .10
+    val z = (north + south) * .5
+    val faces = FloatBuffer.allocate(LAMP_FACES * 8)
+    fun plane(axis: Int, distance: Double, u: Double, v: Double, endU: Double, endV: Double) {
+        if (faces.remaining() < 8) return
+        faces.put(axis.toFloat()).put(distance.toFloat()).put(if (distance < 0) -1f else 1f).put(0f)
+        faces.put(u.toFloat()).put(v.toFloat()).put(endU.toFloat()).put(endV.toFloat())
+    }
+    // A closed landing door also shields a panoramic or open freight cabin.
+    for (d in doors) {
+        if (d.y >= roof || d.y+d.height <= travel.level || open(d)>0 || decor.doors[d.y]?.glass==true) continue
+        val low=d.y-y
+        val high=low+d.height
+        if (d.side<2) plane(2, (if(d.side==0) north-.41 else south+.41)-z,
+            d.start-x, low, d.start+d.width-x, high)
+        else plane(0, (if(d.side==2) west-.41 else east+.41)-x,
+            low, d.start-z, high, d.start+d.width-z)
+    }
+    cabin { q ->
+        val low = q.minY + offset - y
+        val high = q.maxY + offset - y
+        if (q.maxY <= travel.level) {
+            if (decor.cabin[4]?.glass != true)
+                plane(1, high, q.minZ-z, q.minX-x, q.maxZ-z, q.maxX-x)
+        } else if (q.minY < roof - .01) {
+            val side = if (q.maxX-q.minX > q.maxZ-q.minZ) {
+                if (q.minZ == north.toDouble()) 0 else 1
+            } else if (q.minX == west.toDouble()) 2 else 3
+            val finish = decor.cabin[side]
+            if (finish?.glass == true || (finish == null && style != 0)) return@cabin
+            if (side < 2) plane(2, (if (side == 0) q.maxZ else q.minZ)-z, q.minX-x, low, q.maxX-x, high)
+            else plane(0, (if (side == 2) q.maxX else q.minX)-x, low, q.minZ-z, high, q.maxZ-z)
+        }
+    }
+    return ShaderLamp(x, y, z, emission, "led", doubleArrayOf(0.0, -1.0, 0.0), 1.65f,
+        (travel.height + 3f).coerceIn(5f, 12f), if (power) 0xfff9d1 else 0xff4420,
+        panels = faces.array().copyOf(faces.position()))
+}
+
+// Client layout changes arrive as full packets. Motion packets only affect these dynamic inputs.
+internal class CabinLightCache {
+    private var revision=-1
+    private var opening=-1
+    private var level=Double.NaN
+    private var lamp:ShaderLamp?=null
+    fun get(tile:mods.eln.lift.LiftTile,partial:Float):ShaderLamp {
+        val old=lamp
+        if(old!=null && revision==tile.layoutRevision && opening==tile.travel.opening &&
+            level==tile.travel.level && old.level==tile.emission &&
+            old.y==tile.roof+tile.renderOffset(partial)-.10) return old
+        revision=tile.layoutRevision
+        opening=tile.travel.opening
+        level=tile.travel.level
+        return tile.cabinLamp(partial).also { lamp=it }
+    }
 }
