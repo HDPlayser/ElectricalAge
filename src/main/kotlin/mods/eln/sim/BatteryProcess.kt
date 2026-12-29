@@ -17,8 +17,9 @@ open class BatteryProcess(
     // TODO: Change these to charge, and change the charge getter/setter to reflect
     @JvmField
     var Q = 0.0
+    var fixedCapacity = false
     var QNominal = 0.0
-        get() = field * mods.eln.config.LiveBalance.current.battery
+        get() = if (fixedCapacity) field else field * mods.eln.config.LiveBalance.current.battery
     var uNominal = 0.0
     @JvmField
     var life = 1.0

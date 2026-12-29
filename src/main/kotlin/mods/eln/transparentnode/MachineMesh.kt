@@ -23,11 +23,11 @@ internal object MachineMesh {
         prism(x, y, z - d / 2, w / 2, h / 2, d, color, 'z', squareRing)
 
     fun part(x: Double, y: Double, z: Double, radius: Float, length: Float, color: Int,
-             axis: Char = 'y', square: Boolean = false) {
+             axis: Char = 'y', square: Boolean = false, round: Boolean = false) {
         // Original square parts specify the corner radius. Pipes use the outside half-width.
         val r = if (square) radius * 0.70710678 else radius.toDouble()
         prism(x, y, z, r, r, length.toDouble(), color, axis,
-            if (square || radius < .2f) squareRing else octagon)
+            if (square || (!round && radius < .2f)) squareRing else octagon)
     }
 
     private fun prism(x: Double, y: Double, z: Double, u: Double, v: Double, length: Double,

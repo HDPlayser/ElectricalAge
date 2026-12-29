@@ -9,6 +9,19 @@ import mods.eln.sim.mna.state.VoltageState
 
 class BatteryProcessTest {
     @Test
+    fun liPoStoresFiveKilowattHoursAtFullCharge() {
+        val pack = mods.eln.transparentnode.battery.liPoBattery("LiPo")
+        val process = BatteryProcess(null, null, pack.UfCharge, 0.0, VoltageSource("pack"), ThermalLoad())
+        pack.applyTo(process)
+        process.charge = 1.0
+        assertEquals(2500.0, pack.electricalStdP)
+        assertEquals(48.0, process.uNominal)
+        assertEquals(18_000_000.0, process.energy, 1e-5)
+        assertEquals(pack.electricalStdEnergy, process.energyMax, 1e-5)
+        assertTrue(process.isRechargeable)
+    }
+
+    @Test
     fun processUpdatesVoltageAndWasteHeatOnRecharge() {
         val voltageFunction = FunctionTable(doubleArrayOf(1.0, 1.0), 1.0)
         val source = VoltageSource("batt")

@@ -698,6 +698,12 @@ object CraftingRecipes {
             findItemStack("One-way Buck vDC/DC Converter"), "D", "r", 'D', findItemStack("Variable DC-DC Converter"), 'r',
             Eln.config.getStringOrElse("runtime.dictionary.cheapChip", "circuitElnBasic")
         )
+        addRecipe(findItemStack("LiPo Battery"), "CBC", "CBC", "CBC",
+            'B', findItemStack("Capacity Oriented Battery"), 'C', ItemStack(Items.iron_ingot))
+        addRecipe(findItemStack("Hybrid Inverter"), " T ", "CBC", 'T', findItemStack("Copper Thermal Cable"),
+            'C', findItemStack("Constant Buck Boost Converter"), 'B', "circuitElnBasic")
+        addRecipe(findItemStack("Inverter String Module"), "C", "T", "C",
+            'T', findItemStack("Copper Thermal Cable"), 'C', findItemStack("Constant Buck Boost Converter"))
         addRecipe(
             findItemStack("Constant Buck Boost Converter"), " B ", "TCT", 'C',
             findItemStack("One-way Boost/Buck vDC/DC Converter"), 'T', findItemStack("Copper Thermal Cable"),
@@ -766,6 +772,21 @@ object CraftingRecipes {
         addRecipe(findItemStack("Safety Door"), "FS", "FC",
             'F', findItemStack("Industrial Fence"), 'S', findItemStack("Signal Cable"),
             'C', findItemStack("Copper Cable"))
+        addRecipe(findItemStack("Water Supply"), " C ", "IHI", " P ",
+            'C', findItemStack("Copper Cable"), 'I', ItemStack(Items.iron_ingot),
+            'H', findItemStack("Machine Block"), 'P', ItemStack(Items.bucket))
+        addRecipe(findItemStack("Pop-up Sprinkler"), " C ", "IHI", " P ",
+            'C', findItemStack("Copper Cable"), 'I', ItemStack(Items.iron_ingot),
+            'H', ItemStack(Blocks.piston), 'P', ItemStack(Items.bucket))
+        addRecipe(findItemStack("Impact Sprinkler"), " C ", "IHI", " P ",
+            'C', findItemStack("Copper Cable"), 'I', ItemStack(Items.iron_ingot),
+            'H', ItemStack(Blocks.tripwire_hook), 'P', ItemStack(Items.bucket))
+        addRecipe(findItemStack("Oscillating Sprinkler"), " C ", "IHI", " P ",
+            'C', findItemStack("Copper Cable"), 'I', ItemStack(Items.iron_ingot),
+            'H', findItemStack("Electrical Motor"), 'P', ItemStack(Items.bucket))
+        addRecipe(findItemStack("Fire Sprinkler"), " C ", "IHI", " P ",
+            'C', findItemStack("Copper Cable"), 'I', ItemStack(Items.iron_ingot),
+            'H', ItemStack(Blocks.iron_bars), 'P', ItemStack(Items.bucket))
         addRecipe(findItemStack("Submersible Pump"), "ICI", "IMI", "PBP",
             'I', firstExistingOre("ingotSteel", "ingotIron"), 'C', findItemStack("Medium Voltage Cable"),
             'M', findItemStack("Electrical Motor"), 'P', findItemStack("Copper Cable"),

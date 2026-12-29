@@ -16,7 +16,7 @@ public class ElectricalEntitySensorContainer extends BasicContainer {
 
     public ElectricalEntitySensorContainer(EntityPlayer player, IInventory inventory) {
         super(player, inventory, new Slot[]{
-            new GenericItemUsingDamageSlot(inventory, filterId, 184 / 2 - 12, 8, 1,
+            new GenericItemUsingDamageSlot(inventory, filterId, 8, 8, 1,
                 EntitySensorFilterDescriptor.class,
                 SlotSkin.medium,
                 new String[]{tr("Entity filter slot")}),

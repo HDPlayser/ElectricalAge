@@ -20,6 +20,16 @@ import net.minecraft.nbt.NBTTagCompound
 import net.minecraftforge.client.IItemRenderer.ItemRenderType
 import net.minecraftforge.client.IItemRenderer.ItemRendererHelper
 
+internal fun liPoBattery(name: String): BatteryDescriptor {
+    val curve = FunctionTable(doubleArrayOf(0.0, 0.93, 0.98, 1.0, 1.04, 1.12, 2.0), 1.2)
+    // Size cooling for 1.5 times rated current. Two hours at nominal power store 18 MJ.
+    return BatteryDescriptor(
+        name, "LiPo", 0.5, true, false, curve, NominalVoltage.V48,
+        3750.0, 0.0, 2500.0, 7200.0, 0.98, Double.POSITIVE_INFINITY,
+        30.0, 60.0, -100.0, isLiPo = true
+    )
+}
+
 class BatteryDescriptor(
     name: String,
     modelName: String,
@@ -36,9 +46,11 @@ class BatteryDescriptor(
     var electricalStdHalfLife: Double,
     var thermalHeatTime: Double,
     var thermalWarmLimit: Double,
-    var thermalCoolLimit: Double
+    var thermalCoolLimit: Double,
+    val isLiPo: Boolean = false
 ) : TransparentNodeDescriptor(name, BatteryElement::class.java, BatteryRender::class.java) {
-    val electricalStdEnergy get() = electricalStdDischargeTime * electricalStdP * mods.eln.config.LiveBalance.current.battery
+    private val capacityFactor get() = if (isLiPo) 1.0 else mods.eln.config.LiveBalance.current.battery
+    val electricalStdEnergy get() = electricalStdDischargeTime * electricalStdP * capacityFactor
     var electricalStdI: Double
     var electricalQ: Double
     @JvmField
@@ -91,6 +103,7 @@ class BatteryDescriptor(
 
     fun applyTo(battery: BatteryProcess) {
         battery.uNominal = electricalU
+        battery.fixedCapacity = isLiPo
         battery.QNominal = electricalQ
         battery.voltageFunction = UfCharge
         battery.isRechargeable = isRechargable
@@ -127,7 +140,8 @@ class BatteryDescriptor(
         super.addInformation(itemStack, entityPlayer, list, par4)
         list.add(Utils.plotVolt(tr("Nominal voltage: "), electricalU))
         list.add(Utils.plotPower(tr("Nominal power: "), electricalStdP))
-        list.add(Utils.plotEnergy(tr("Energy capacity: "), electricalStdEnergy))
+        if (isLiPo) list.add(tr("Energy capacity: 5 kWh"))
+        else list.add(Utils.plotEnergy(tr("Energy capacity: "), electricalStdEnergy))
         list.add(Utils.plotOhm(tr("Internal resistance: "), electricalRs * 2))
         list.add("")
         list.add(Utils.plotPercent(tr("Actual charge: "), getChargeInTag(itemStack)))
@@ -165,7 +179,7 @@ class BatteryDescriptor(
         val chargeStep = charge / stepNbr
         var chargeIntegrator = 0.0
         var energy = 0.0
-        val QperStep = electricalQ * mods.eln.config.LiveBalance.current.battery * life * charge / stepNbr
+        val QperStep = electricalQ * capacityFactor * life * charge / stepNbr
         for (step in 0 until stepNbr) {
             val voltage = UfCharge.getValue(chargeIntegrator) * electricalU
             energy += voltage * QperStep
@@ -186,7 +200,7 @@ class BatteryDescriptor(
         if (type == ItemRenderType.INVENTORY) {
             super.renderItem(type, item, *data)
         } else {
-            draw(true, true)
+            if (isLiPo) drawLiPo(0.5, true) else draw(true, true)
         }
     }
 
@@ -231,7 +245,7 @@ class BatteryDescriptor(
         thermalC = Math.pow(electricalPMax / electricalU, 2.0) * electricalRs * thermalHeatTime / thermalWarmLimit
         thermalRp = thermalWarmLimit / thermalPMax
         IMax = electricalStdI * 3
-        obj = Eln.obj.getObj(modelName)
+        obj = if (isLiPo) null else Eln.obj.getObj(modelName)
         if (obj != null) {
             if (obj!!.getString("type") == "A") renderType = 0
             if (obj!!.getString("type") == "B") renderType = 1

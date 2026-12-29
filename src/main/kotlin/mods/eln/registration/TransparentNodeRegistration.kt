@@ -420,6 +420,12 @@ object TransparentNodeRegistration {
             desc.setDefaultIcon("onewayboostbuckvdcdcconverter")
             transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
+        val master = HybridDescriptor(TR_NAME(I18N.Type.NONE, "Hybrid Inverter"), true)
+        val string = HybridDescriptor(TR_NAME(I18N.Type.NONE, "Inverter String Module"), false)
+        master.setDefaultIcon("hybridinverter")
+        string.setDefaultIcon("inverterstringmodule")
+        transparentNodeItem.addDescriptor(9 + (id shl 6), master)
+        transparentNodeItem.addDescriptor(10 + (id shl 6), string)
     }
 
     private fun registerHeatFurnace(id: Int) {
@@ -766,6 +772,16 @@ object TransparentNodeRegistration {
         transparentNodeItem.doubleEntry(boilerId, 30 + (id shl 6))
         transparentNodeItem.addDescriptor(32 + (id shl 6), mods.eln.transparentnode.SubmersiblePumpDescriptor(
             TR_NAME(I18N.Type.NONE, "Submersible Pump")))
+        transparentNodeItem.addDescriptor(33 + (id shl 6), mods.eln.transparentnode.SprinklerDescriptor(mods.eln.transparentnode.Sprayer.SUPPLY,
+            TR_NAME(I18N.Type.NONE, "Water Supply")))
+        transparentNodeItem.addDescriptor(34 + (id shl 6), mods.eln.transparentnode.SprinklerDescriptor(mods.eln.transparentnode.Sprayer.POPUP,
+            TR_NAME(I18N.Type.NONE, "Pop-up Sprinkler")))
+        transparentNodeItem.addDescriptor(35 + (id shl 6), mods.eln.transparentnode.SprinklerDescriptor(mods.eln.transparentnode.Sprayer.IMPACT,
+            TR_NAME(I18N.Type.NONE, "Impact Sprinkler")))
+        transparentNodeItem.addDescriptor(36 + (id shl 6), mods.eln.transparentnode.SprinklerDescriptor(mods.eln.transparentnode.Sprayer.OSCILLATING,
+            TR_NAME(I18N.Type.NONE, "Oscillating Sprinkler")))
+        transparentNodeItem.addDescriptor(37 + (id shl 6), mods.eln.transparentnode.SprinklerDescriptor(mods.eln.transparentnode.Sprayer.CEILING,
+            TR_NAME(I18N.Type.NONE, "Fire Sprinkler")))
 
         run {
             subId = 31
@@ -1243,6 +1259,15 @@ object TransparentNodeRegistration {
             )
             desc.setRenderSpec("highvoltage")
             desc.setCurrentDrop(desc.electricalU * 1.2, desc.electricalStdP * 1.0)
+            transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
+        }
+        run {
+            subId = 7
+            name = TR_NAME(I18N.Type.NONE, "LiPo Battery")
+            val desc = mods.eln.transparentnode.battery.liPoBattery(name)
+            desc.ghostGroup = GhostGroup().apply { addElement(0, 1, 0) }
+            desc.setDefaultIcon("lipobattery")
+            desc.setCurrentDrop(desc.electricalU * 1.2, desc.electricalStdP)
             transparentNodeItem.addDescriptor(subId + (id shl 6), desc)
         }
     }

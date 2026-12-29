@@ -118,7 +118,7 @@ abstract class TransparentNodeElement(@JvmField var node: TransparentNode?, @Jvm
         needPublish()
     }
 
-    fun networkUnserialize(stream: DataInputStream, @Suppress("UNUSED_PARAMETER") player: EntityPlayerMP?): Byte {
+    open fun networkUnserialize(stream: DataInputStream, @Suppress("UNUSED_PARAMETER") player: EntityPlayerMP?): Byte {
         return networkUnserialize(stream)
     }
 

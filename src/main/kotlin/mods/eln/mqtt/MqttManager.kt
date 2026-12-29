@@ -80,6 +80,7 @@ object MqttManager {
 
     @JvmStatic
     fun shutdown() {
+        MqttMeterRegistry.clearWorld()
         clients.values.forEach { client ->
             try {
                 client.shutdown()

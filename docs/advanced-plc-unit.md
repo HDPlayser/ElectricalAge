@@ -300,6 +300,61 @@ Das Beispiel schaltet den Zähler bereits beim ersten Messwert von A. Wer nur be
 
 Weitere Feldnamen sind `currentAmps`, `powerWatts`, `name` und `level`. Nach einem Punkt zeigt der Editor die verfügbaren Felder an. Pro Programm sind bis zu 64 feste Zähler-IDs möglich.
 
+## Hybridwechselrichter
+
+Montiere den **Hybrid Inverter** links an einer Wand. Schließe links das Netz, oben das Kupferkabel zur Kühlung und unten die Verbraucher an. Setze **Inverter String Module** direkt rechts daneben an dieselbe Wand. Jedes Modul kann oben einen PV-String und unten einen Batteriestring aufnehmen. Beide Anschlüsse sind optional.
+
+Öffne den Master, um die Ausgangsspannung (0 bis 3.200 V) und die Entladegrenze in Prozent einzustellen. Der Master zeigt die Summen an. Öffne ein einzelnes Modul für dessen PV-Nennleistung und Speicherkapazität.
+
+Der blaue Balken am Master zeigt den nach Kapazität gewichteten Ladestand aller Speicher. Am Modul zählt nur der angeschlossene Batteriestring. Der zwei Blöcke hohe LiPo-Akku liefert bei 48 V eine Nennleistung von 2,5 kW und speichert 5 kWh. Lass bei der Platzierung den Block darüber frei. Über die seitlichen Pole lassen sich mehrere Akkus in Reihe oder parallel verbinden.
+
+Die Netzeinspeisung ist anfangs ausgeschaltet. Ist sie aktiv, versorgt die PV zuerst die Verbraucher und lädt dann die Akkus. Verbleibende Leistung fließt bei verfügbarem Netz über den linken Anschluss zurück. Der Master begrenzt die Spannungsanhebung auf 5 % der gemessenen Leerlaufspannung. Der Wirkungsgrad des Wechselrichters beträgt 98 %.
+
+Klicke beim Master oder einem verbundenen Stringmodul ins ID-Feld. Mit **Strg+A** und **Strg+C** kopierst du die Master-ID. Im Master kannst du die ID ändern und mit Enter bestätigen. Erlaubt sind 4 bis 24 Zeichen aus A–Z, a–z, 0–9, Bindestrich und Unterstrich. Ist die ID ungültig oder bereits vergeben, bleibt die bisherige ID erhalten. Aktualisiere nach einer Änderung die ID in deinen PLC-Programmen.
+
+Ersetze die Beispiel-ID durch die ID aus dem Master. Dieses Programm schaltet D bei Netzausfall ein und schreibt die Messwerte einmal pro Sekunde ins Log.
+
+```js
+every(20) {
+    let pv = getMeterData("PV-12345678-abc");
+    digital(D, pv.available && pv.emergency);
+    if (pv.available) log(pv.gridWatts, pv.pvWatts, pv.batterySoc);
+}
+```
+
+| Feld | Inhalt |
+| --- | --- |
+| `available` | 1, wenn der Master geladen und erreichbar ist |
+| `exportEnabled` | 1, wenn der Schalter die Einspeisung erlaubt |
+| `exporting` | 1, solange tatsächlich Leistung ins Netz fließt |
+| `gridDirection` | 1 bei Bezug, 0 ohne Netzleistung, −1 bei Einspeisung |
+| `gridWatts` | Netzleistung in W, positiv bei Bezug und negativ bei Einspeisung |
+| `gridImportWatts`, `gridExportWatts` | Getrennte, jeweils positive Leistungen für Bezug und Einspeisung |
+| `pvWatts` | Genutzte PV-Leistung in W vor Wandlungsverlusten |
+| `batteryWatts` | Akkuleistung in W, positiv beim Entladen und negativ beim Laden |
+| `batteryChargeWatts`, `batteryDischargeWatts` | Getrennte Leistungen für Laden und Entladen am Akku in W |
+| `pvToLoadWatts`, `batteryToLoadWatts`, `gridToLoadWatts` | Anteile von PV, Akku und Netz an der Ausgangsleistung nach Wandlung in W |
+| `pvToBatteryWatts`, `pvToGridWatts` | PV-Leistung, die am Akku oder im Netz ankommt, in W |
+| `lossWatts` | Wandlungsverluste des Masters in W |
+| `batterySoc` | Nach Kapazität gewichteter Ladestand in Prozent |
+| `power` | Ausgangsleistung in W |
+| `emergency` | 1, wenn keine nutzbare Netzquelle anliegt, auch bei leerem Speicher |
+
+Die PLC hat Lesezugriff. Bei vorhandenem Netz bleibt `emergency` auch dann 0, wenn die PV den Verbrauch vollständig deckt.
+
+Mit diesem Beispiel zeigt A die Freigabe und B die tatsächliche Einspeisung an. C signalisiert Netzbezug. Die Freigabe kann auch bei Netzbezug oder Netzausfall aktiv bleiben.
+
+```js
+tick {
+    let pv = getMeterData("PV-Haus");
+    digital(A, pv.available && pv.exportEnabled);
+    digital(B, pv.available && pv.exporting);
+    digital(C, pv.available && pv.gridDirection > 0);
+}
+```
+
+Bei 3.000 W PV-Leistung können beispielsweise je 980 W an Verbraucher, Akku und Netz gehen. Die restlichen 60 W werden zu Wärme. In diesem Fall zeigt `gridWatts` −980 W und `gridExportWatts` 980 W. Beide Felder beschreiben denselben Stromfluss.
+
 ## Funkkanäle
 
 Die PLC verwendet die vorhandenen Funksender, Empfänger und Repeater. Ein Signal kann von einer anderen PLC oder einem normalen Funksender kommen. Der Kanalname muss exakt übereinstimmen.

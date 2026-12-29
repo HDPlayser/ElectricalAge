@@ -19,6 +19,8 @@ If you learn things about making the Gradle build work in the sandbox, document 
 
 # Sandbox
 
+* With a running Gradle Minecraft client on Windows, the sandboxed build timed out on `.gradle/caches/journal-1/journal-1.lock`. An offline build outside the sandbox with `--project-cache-dir .gradle/pv-project-cache` and the same local Gradle home allowed both processes to run without stopping the client or deleting locks.
+
 * If Gradle's Git version lookup fails with "dubious ownership", setting `$env:VERSION="0.0.0-local"` for the local test process bypasses Git version inference without changing Git trust settings. A fresh offline build with `--no-daemon --no-configuration-cache` worked with the populated project-local cache.
 
 * The GTNH settings plugin requires Java 25 to launch Gradle. In PowerShell, for in-process Kotlin compilation, pass `"-Pkotlin.compiler.execution.strategy=in-process" "-Dorg.gradle.jvmargs=-Xmx2048m"` to the wrapper. The default 512 MiB heap can cause Gradle to stop due to garbage collector thrashing. These flags apply only to that invocation.

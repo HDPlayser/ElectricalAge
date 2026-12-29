@@ -24,6 +24,7 @@ public class ElectricalEntitySensorRender extends SixNodeElementRender {
 
     ElectricalEntitySensorDescriptor descriptor;
 
+    String channel = "";
     boolean state = false;
     EntitySensorFilterDescriptor filter = null;
 
@@ -47,6 +48,7 @@ public class ElectricalEntitySensorRender extends SixNodeElementRender {
         super.publishUnserialize(stream);
         try {
             state = stream.readBoolean();
+            channel = stream.readUTF();
             ItemStack filterStack = Utils.unserialiseItemStack(stream);
             filter = (EntitySensorFilterDescriptor) GenericItemUsingDamageDescriptor.getDescriptor(
                 filterStack, EntitySensorFilterDescriptor.class);

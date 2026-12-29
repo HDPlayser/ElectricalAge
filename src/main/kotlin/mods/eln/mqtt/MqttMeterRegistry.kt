@@ -1,6 +1,7 @@
 package mods.eln.mqtt
 
 import mods.eln.misc.Coordinate
+import mods.eln.sixnode.mqttmeter.PlcMeterData
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.nbt.NBTTagList
 import java.security.SecureRandom
@@ -11,6 +12,33 @@ import java.util.Locale
  */
 object MqttMeterRegistry {
     private data class RegistryEntry(val coordinate: Coordinate, val meterId: String)
+
+    // The world's saved MQTT table can be restored after the inverter nodes connect.
+    // Keep live PLC sources separate from reservations for unloaded devices.
+    private class Inverter(val at: Coordinate, val read: () -> PlcMeterData)
+    private val inverters = mutableMapOf<String, Inverter>()
+
+    @Synchronized
+    internal fun clearWorld() {
+        inverters.clear()
+        assignments.clear()
+        byId.clear()
+    }
+
+    @Synchronized
+    internal fun connectInverter(at: Coordinate, requested: String, read: () -> PlcMeterData): String {
+        val id = ensureMeterId(at, requested)
+        inverters[id] = Inverter(Coordinate(at), read)
+        return id
+    }
+
+    @Synchronized
+    internal fun disconnectInverter(at: Coordinate, id: String) {
+        if (inverters[id]?.at == at) inverters.remove(id)
+    }
+
+    @Synchronized
+    internal fun inverterSample(id: String): PlcMeterData? = inverters[id]?.read?.invoke()
 
     private val assignments = mutableMapOf<String, RegistryEntry>()
     private val byId = mutableMapOf<String, Coordinate>()
@@ -41,6 +69,18 @@ object MqttMeterRegistry {
         return candidate
     }
 
+    /** Replace a reservation only if its owner still holds the old ID. */
+    @Synchronized
+    internal fun rename(coordinate: Coordinate, old: String, replacement: String): Boolean {
+        val key = keyOf(coordinate)
+        if (assignments[key]?.meterId != old || replacement in byId) return false
+        byId.remove(old)
+        inverters.remove(old)?.let { inverters[replacement] = it }
+        assignments[key] = RegistryEntry(Coordinate(coordinate), replacement)
+        byId[replacement] = Coordinate(coordinate)
+        return true
+    }
+
     @JvmStatic
     @Synchronized
     fun release(coordinate: Coordinate?) {
@@ -48,6 +88,7 @@ object MqttMeterRegistry {
         val key = keyOf(coordinate)
         val entry = assignments.remove(key) ?: return
         byId.remove(entry.meterId)
+        disconnectInverter(coordinate, entry.meterId)
     }
 
     @JvmStatic
@@ -56,6 +97,10 @@ object MqttMeterRegistry {
         if (tag == null || !tag.getBoolean("present")) return
         assignments.clear()
         byId.clear()
+        for ((id, inverter) in inverters) {
+            assignments[keyOf(inverter.at)] = RegistryEntry(inverter.at, id)
+            byId[id] = inverter.at
+        }
         val list = tag.getTagList("entries", 10)
         for (i in 0 until list.tagCount()) {
             val entryTag = list.getCompoundTagAt(i)
@@ -64,6 +109,7 @@ object MqttMeterRegistry {
             val id = entryTag.getString("id")
             if (id.isNullOrEmpty()) continue
             val key = keyOf(coord)
+            if (id in byId || key in assignments) continue
             assignments[key] = RegistryEntry(coord, id)
             byId[id] = coord
         }

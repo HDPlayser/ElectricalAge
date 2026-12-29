@@ -159,7 +159,10 @@ class TransparentNode : Node() {
             val metadata = itemStack!!.itemDamage
             elementId = metadata
             element = descriptor!!.ElementClass.getConstructor(TransparentNode::class.java, TransparentNodeDescriptor::class.java).newInstance(this, descriptor) as TransparentNodeElement
-            if (entityLiving is EntityPlayer) (element as? FloodlightElement)?.restorePlacement(entityLiving)
+            if (entityLiving is EntityPlayer) {
+                (element as? FloodlightElement)?.restorePlacement(entityLiving)
+                (element as? mods.eln.transparentnode.SprinklerElement)?.restorePlacement(entityLiving)
+            }
             element!!.initializeFromThat(front, entityLiving, itemStack.tagCompound)
         } catch (e: InstantiationException) {
             e.printStackTrace()

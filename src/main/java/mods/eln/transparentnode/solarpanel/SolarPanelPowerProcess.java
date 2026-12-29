@@ -49,6 +49,11 @@ public class SolarPanelPowerProcess implements IRootSystemPreStepProcess, INBTTR
         return lightFactor;
     }
 
+    public double getTrackingVoltage() {
+        double factor = 0.92 + 0.08 * lightFactor;
+        return Math.min(optimumVoltage, openCircuitVoltage * 0.98) * factor;
+    }
+
     public double getPower() {
         double voltage = Math.max(0.0, aPin.state - bPin.state);
         return voltage * getGeneratedCurrent(voltage);

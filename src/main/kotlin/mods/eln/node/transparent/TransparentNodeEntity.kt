@@ -150,7 +150,9 @@ open class TransparentNodeEntity : NodeBlockEntity(), ISidedInventory {
         val first = updateEntityFirst
         super.updateEntity()
         if (worldObj.isRemote) return
-        val element = ((if (first) node else internalNode) as? TransparentNode)?.element as? FenceElement ?: return
+        val current = ((if (first) node else internalNode) as? TransparentNode)?.element
+        if (current is mods.eln.transparentnode.SprinklerElement) current.serverTick(worldObj)
+        val element = current as? FenceElement ?: return
         if (first || (worldObj.totalWorldTime + xCoord + zCoord) % 10 == 0L) syncFenceTop(element)
     }
 

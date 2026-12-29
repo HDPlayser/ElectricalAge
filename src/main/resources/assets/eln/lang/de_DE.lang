@@ -8,6 +8,7 @@
 %1$_V=%1$ V
 %1$_W=%1$ W
 %1$_is_not_in_range!=%1$ ist außerhalb des Bereichs!
+%1$_°C=%1$ °C
 %1$°=%1$°
 (Increases_capacity)=(Erhöht Kapazität)
 (Increases_inductance)=(Erhöht Induktivität)
@@ -16,6 +17,7 @@ A_relay_is_an_electrical\ncontact_that_conducts\ncurrent_when_a_signal\nvoltage_
 Accepted_lamp_types\:_%1$=Akzeptierte Lampentypen: %1$
 Acts_like_a\npush_button.=Verhält sich wie\nein Taster.
 Acts_like_a\ntoggle_switch.=Verhält sich wie\nein Kippschalter.
+Apply=Apply
 Bad=Schlecht
 Battery_level=Batteriestand
 Biggest=Größter
@@ -99,6 +101,8 @@ Measured_value\ncorresponding\nto_0%_output=Gemessener Wert\nentsprechend\n0% Au
 Measured_value\ncorresponding\nto_100%_output=Gemessener Wert\nentsprechend\n100% Ausgang
 Melted_%1$_requires_replacement=Melted %1$ requires replacement
 Mode=Modus
+Mount_this_device_on_a_wall.=Montiere dieses Gerät an einer Wand.
+N=N
 Needs_%1$_Winding=Needs %1$ Winding
 Needs_Core=Needs Core
 New=Neu
@@ -1039,7 +1043,6 @@ Industrial_cabin=Industriekabine
 Landing_door=Schiebetür dieser Etage
 Landing_sill=Türboden dieser Etage
 Landing_surround=Türrahmen dieser Etage
-N=N
 North_wall=Nordwand
 Panorama_cabin=Panoramakabine
 Release_safety_brake=Sicherheitsbremse lösen
@@ -1788,6 +1791,7 @@ Electrical_Furnace.name=Elektro-Ofen
 Experimental_Battery.name=Experimentelle Batterie
 Experimental_Transporter.name=Experimenteller Transporter
 Fabricator.name=Fabrikator
+Fire_Sprinkler.name=Fire Sprinkler
 Fixed_Shaft.name=Feste Welle
 Flywheel.name=Schwungrad
 Fuel_Heat_Furnace.name=Brennstoff-Wärmeofen
@@ -1798,10 +1802,13 @@ Grid_Switch.name=Netzschalter
 High_Power_Receiver_Antenna.name=Hochleistungs-Empfangsantenne
 High_Power_Transmitter_Antenna.name=Hochleistungs-Sendeantenne
 Holiday_Candle.name=Feiertagskerze
+Hybrid_Inverter.name=Hybridwechselrichter
+Impact_Sprinkler.name=Impact Sprinkler
 Industrial_Fence.name=Industrial Fence
 Industrial_Stairs.name=Industrial Stairs
 Industrial_Support.name=Industrial Support
 Industrial_Walkway.name=Industrial Walkway
+Inverter_String_Module.name=Wechselrichter-Stringmodul
 Isolation_Transformer.name=Isolation Transformer
 Joint.name=Gelenk
 Joint_hub.name=Gelenkhub
@@ -1813,6 +1820,7 @@ Large_Shaft_Motor.name=Großer Wellenmotor
 Large_Steam_Turbine.name=Große Dampfturbine
 Large_Tachometer.name=Großer Drehzahlmesser
 Legacy_DC-DC_Converter.name=DC-DC-Wandler (Veraltet)
+LiPo_Battery.name=LiPo-Akku
 Life_Oriented_Battery.name=Lebensdauerorientierte Batterie
 Low_Power_Receiver_Antenna.name=Niedrigleistungs-Empfangsantenne
 Low_Power_Transmitter_Antenna.name=Niedrigleistungs-Sendeantenne
@@ -1824,9 +1832,11 @@ One-way_Boost/Buck_vDC/DC_Converter.name=One-way Boost/Buck vDC/DC Converter
 One-way_Boost_vDC/DC_Converter.name=One-way Boost vDC/DC Converter
 One-way_Buck_vDC/DC_Converter.name=One-way Buck vDC/DC Converter
 One-way_DC-DC_Converter.name=One-way DC-DC Converter
+Oscillating_Sprinkler.name=Oscillating Sprinkler
 Overhead_Lines.name=Freileitungen
 Polarized_Shaft_Generator.name=Polarisierter Wellengenerator
 Polarized_Shaft_Motor.name=Polarisierter Wellenmotor
+Pop-up_Sprinkler.name=Pop-up Sprinkler
 Power_capacitor.name=Leistungskondensator
 Power_inductor.name=Leistungsspule
 Radial_Motor.name=Radialmotor
@@ -1850,6 +1860,7 @@ Utility_Pole.name=T1-Strommast
 Utility_Pole_w/DC-DC_Converter.name=T1-Strommast mit Transformator
 Variable_DC-DC_Converter.name=Variabler DC-DC-Wandler
 Voltage_Oriented_Battery.name=Spannungsorientierte Batterie
+Water_Supply.name=Water Supply
 Water_Turbine.name=Wasserturbine
 Wind_Turbine.name=Windturbine
 Wire_Combiner.name=Drahtkombinierer
@@ -1863,7 +1874,6 @@ Network_saved_to_eln-probes/latest.json_(%1$_electrical_states,_%2$_components,_
 Usage\:_/eln_probe_<dimension>_<x>_<y>_<z>=Usage: /eln probe <dimension> <x> <y> <z>
 
 # src/main/kotlin/mods/eln/shade/ShadeGui.kt
-Apply=Apply
 Block_ID_%1$_at_X_%2$,_Y_%3$,_Z_%4$=Block ID %1$ at X %2$, Y %3$, Z %4$
 Broken_arms._Use_a_wrench_on_the_housing_to_repair_them.=Broken arms. Use a wrench on the housing to repair them.
 Click_with_wool_or_carpet_to_copy_its_color.=Click with wool or carpet to copy its color.
@@ -2154,7 +2164,6 @@ Biome_temperature=Biomtemperatur
 
 # src/main/kotlin/mods/eln/transparentnode/BoilerGui.kt
 %1$_mB/s=%1$ mB/s
-%1$_°C=%1$ °C
 Flow_rates_(5_s_average)=Durchsatz (5-Sekunden-Mittel)
 Heater_limit=Max. Heizleistung
 Insert_heating_element=Heizelement einsetzen
@@ -2191,6 +2200,30 @@ Furnace_is_off=Ofen ist aus
 Furnace_is_on=Ofen ist an
 Heat_Power\:_=Wärmeleistung:
 Set_point\:_=Sollwert:
+
+# src/main/kotlin/mods/eln/transparentnode/HybridRender.kt
+Backup=Notstrom
+Battery\:_%1$_kWh=Akku: %1$ kWh
+Battery_idle=Akku inaktiv
+Battery_to_load\:_%1$_W=Akku an Last: %1$ W
+Charging\:_%1$_W=Laden: %1$ W
+Discharging\:_%1$_W=Entladen: %1$ W
+Export\:_%1$_W=Einspeisung: %1$ W
+Feed-in\:_off=Strom einspeisen: Aus
+Feed-in\:_on=Strom einspeisen: Ein
+Grid\:_0_W=Netz: 0 W
+Grid_to_load\:_%1$_W=Netz an Last: %1$ W
+Import\:_%1$_W=Netzbezug: %1$ W
+Loss\:_%1$_W=Verlust: %1$ W
+Min_SOC_(%)=Min. SOC (%)
+Output\:_%1$_W=Ausgang: %1$ W
+Output_(V)=Ausgang (V)
+PV\:_%1$_W=PV: %1$ W
+PV\:_%1$_kWp=PV: %1$ kWp
+PV_to_battery\:_%1$_W=PV an Akku: %1$ W
+PV_to_load\:_%1$_W=PV an Last: %1$ W
+SOC\:_%1$_%=SOC: %1$ %
+Unique_ID\:_4-24_letters,_digits,_-_or__=Eindeutige ID mit 4–24 Zeichen aus A–Z, a–z, 0–9, - oder _
 
 # src/main/kotlin/mods/eln/transparentnode/LargeRheostat.kt
 Control_resistance_with_signal=Widerstand mit Signal steuern
@@ -2235,6 +2268,14 @@ No_water_below_pump=Kein Wasser unter der Pumpe
 Pumped_water=Fördermenge
 Required_power=Leistungsbedarf
 Target_flow=Soll-Fördermenge
+
+# src/main/kotlin/mods/eln/transparentnode/SprayGui.kt
+%1$_/_%2$_mB/t=%1$ / %2$ mB/t
+Bottom\:_%1$_m=Bottom: %1$ m
+Left\:_%1$_m=Left: %1$ m
+Range\:_%1$_m=Range: %1$ m
+Right\:_%1$_m=Right: %1$ m
+Top\:_%1$_m=Top: %1$ m
 
 # src/main/kotlin/mods/eln/transparentnode/SteamBoiler.kt
 Copper_thermal_cables_on_either_side_can_supplement_or_replace_electricity.=Kupfer-Wärmeleitungen links und rechts können die Elektroheizung unterstützen oder ersetzen.
@@ -2294,6 +2335,7 @@ Actual_charge\:_=Aktuelle Ladung:
 Batteries_are_based_in_realistic_battery_designs_that_someone_might_implement_realistically\:=Batterien basieren auf realistischen Batteriedesigns, die jemand realistisch implementieren könnte:
 Battery_could_be_realistic_in_the_future=Batterie könnte in Zukunft realistisch sein
 Energy_capacity\:_=Energiekapazität:
+Energy_capacity\:_5_kWh=Kapazität: 5 kWh
 Internal_resistance\:_=Innenwiderstand:
 Life\:_=Lebensdauer:
 Nominal_power\:_=Nennleistung:

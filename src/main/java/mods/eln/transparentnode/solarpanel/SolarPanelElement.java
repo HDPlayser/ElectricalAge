@@ -9,6 +9,7 @@ import mods.eln.misc.LRDU;
 import mods.eln.misc.Utils;
 import mods.eln.node.AutoAcceptInventoryProxy;
 import mods.eln.node.NodeBase;
+import mods.eln.node.NodeBase;
 import mods.eln.node.transparent.TransparentNode;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
 import mods.eln.node.transparent.TransparentNodeElement;
@@ -42,6 +43,23 @@ public class SolarPanelElement extends TransparentNodeElement {
     //ElectricalCurrentSource currentSource;
     DiodeProcess diode;
     SolarPanelPowerProcess powerSource;
+
+    // Multi-block panels route their negative lead through a different block.
+    public NodeBase getNegativeTerminalNode() {
+        return groundNode != null ? groundNode : node;
+    }
+
+    public ElectricalLoad getPositiveTerminal() {
+        return positiveLoad;
+    }
+
+    public ElectricalLoad getNegativeTerminal() {
+        return negativeLoad;
+    }
+
+    public double getTrackingVoltage() {
+        return powerSource.getTrackingVoltage();
+    }
 
     SolarPannelSlowProcess slowProcess = new SolarPannelSlowProcess(this);
 

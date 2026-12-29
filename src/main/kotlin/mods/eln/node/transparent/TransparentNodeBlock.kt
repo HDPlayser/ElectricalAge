@@ -4,6 +4,8 @@ import mods.eln.Eln
 import mods.eln.node.NodeBase
 import mods.eln.node.NodeBlock
 import mods.eln.node.NodeBlockEntity
+import mods.eln.transparentnode.hybridBounds
+import mods.eln.transparentnode.supplyBounds
 import mods.eln.transparentnode.fence.fenceView
 import mods.eln.transparentnode.fence.traceFence
 import mods.eln.transparentnode.fence.walkBoxes
@@ -89,9 +91,18 @@ class TransparentNodeBlock(material: Material?, tileEntityClass: Class<*>?) : No
         return true
     }
 
+    @cpw.mods.fml.relauncher.SideOnly(cpw.mods.fml.relauncher.Side.CLIENT)
+    override fun getSelectedBoundingBoxFromPool(world: World, x: Int, y: Int, z: Int): AxisAlignedBB =
+        (world.getTileEntity(x,y,z) as? TransparentNodeEntity)?.supplyBounds()
+            ?: super.getSelectedBoundingBoxFromPool(world,x,y,z)
+
     override fun collisionRayTrace(world: World, x: Int, y: Int, z: Int, start: Vec3, end: Vec3): MovingObjectPosition? {
         val tile = world.getTileEntity(x, y, z) as? TransparentNodeEntity
         if (tile != null && tile.fenceView() != null) return traceFence(tile, y, start, end)
+        (tile?.hybridBounds() ?: tile?.supplyBounds())?.let { box ->
+            val hit = box.calculateIntercept(start, end) ?: return null
+            return MovingObjectPosition(x, y, z, hit.sideHit, hit.hitVec)
+        }
         tile?.walkView()?.let { view ->
             var nearest: MovingObjectPosition? = null
             var distance = Double.POSITIVE_INFINITY

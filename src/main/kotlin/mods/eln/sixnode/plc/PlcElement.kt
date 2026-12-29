@@ -161,9 +161,7 @@ class PlcElement(node: SixNode, side: Direction, descriptor: SixNodeDescriptor) 
             shadeSender.transmit(sixNode!!.coordinate, engine.shadeOutputs)
             val received = radio?.update(engine.wirelessOutputs, engine.wirelessInputs).orEmpty()
             val meters = engine.meterIds.associateWith { id ->
-                val meter = PlcMeterData.resolve(id)
-                engine.meterOutputs[id]?.let { meter?.setEnabledState(it) }
-                meter?.readForPlc() ?: PlcMeterData(id)
+                PlcMeterData.read(id, engine.meterOutputs[id])
             }
             PlcInputs(DoubleArray(CHANNELS) { pins[it].inputNormalized }, received, frames, meters, monitors, clicks.toList()).also { clicks.clear() }
         }

@@ -3,6 +3,8 @@ package mods.eln.sixnode.electricalentitysensor;
 import mods.eln.Eln;
 import mods.eln.i18n.I18N;
 import mods.eln.item.EntitySensorFilterDescriptor;
+import mods.eln.item.IConfigurable;
+import mods.eln.misc.Coordinate;
 import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
 import mods.eln.misc.Utils;
@@ -16,18 +18,29 @@ import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.ThermalLoad;
 import mods.eln.sim.nbt.NbtElectricalGateOutput;
 import mods.eln.sim.nbt.NbtElectricalGateOutputProcess;
+import mods.eln.sixnode.wirelesssignal.IWirelessSignalTx;
+import mods.eln.sixnode.wirelesssignal.tx.WirelessSignalTxElement;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.nbt.NBTTagString;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ElectricalEntitySensorElement extends SixNodeElement {
+public class ElectricalEntitySensorElement extends SixNodeElement implements IWirelessSignalTx, IConfigurable {
+
+    static final byte SET_CHANNEL = 1;
+    private String channel = "";
+    private final WirelessSignalTxElement.LightningGlitchProcess lightning;
 
     ElectricalEntitySensorDescriptor descriptor;
 
@@ -46,6 +59,10 @@ public class ElectricalEntitySensorElement extends SixNodeElement {
         electricalLoadList.add(outputGate);
         electricalComponentList.add(outputGateProcess);
         slowProcessList.add(slowProcess);
+        lightning = new WirelessSignalTxElement.LightningGlitchProcess(getCoordinate());
+        slowProcessList.add(time -> {
+            if (!channel.isEmpty()) lightning.process(time);
+        });
         this.descriptor = (ElectricalEntitySensorDescriptor) descriptor;
     }
 
@@ -81,6 +98,7 @@ public class ElectricalEntitySensorElement extends SixNodeElement {
     public Map<String, String> getWaila() {
         Map<String, String> info = new HashMap<String, String>();
         info.put(I18N.tr("Entity present"), slowProcess.state ? I18N.tr("Yes") : I18N.tr("No"));
+        if (!channel.isEmpty()) info.put(I18N.tr("Channel"), channel);
         if (Eln.config.getBooleanOrElse("ui.waila.easyMode", false)) {
             info.put(I18N.tr("Output voltage"), Utils.plotVolt("", outputGate.getVoltage()));
         }
@@ -128,11 +146,93 @@ public class ElectricalEntitySensorElement extends SixNodeElement {
         needPublish();
     }
 
+    private void setChannel(String name) {
+        if (name.trim().isEmpty()) name = "";
+        if (channel.equals(name)) return;
+        if (!channel.isEmpty()) WirelessSignalTxElement.channelRemove(this);
+        channel = name;
+        if (!channel.isEmpty()) WirelessSignalTxElement.channelRegister(this);
+    }
+
+    @Override
+    public Coordinate getCoordinate() {
+        return sixNode.coordinate;
+    }
+
+    @Override
+    public int getRange() {
+        return Eln.config.getIntOrElse("wireless.transmitter.maxRangeBlocks", 32);
+    }
+
+    @Override
+    public String getChannel() {
+        return channel;
+    }
+
+    @Override
+    public double getValue() {
+        return outputGateProcess.getOutputNormalized() + lightning.glitchOffset;
+    }
+
+    @Override
+    public void destroy(EntityPlayerMP player) {
+        WirelessSignalTxElement.channelRemove(this);
+        super.destroy(player);
+    }
+
+    @Override
+    public void unload() {
+        super.unload();
+        WirelessSignalTxElement.channelRemove(this);
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound nbt) {
+        super.writeToNBT(nbt);
+        nbt.setString("channel", channel);
+    }
+
+    @Override
+    public void readFromNBT(@NotNull NBTTagCompound nbt) {
+        super.readFromNBT(nbt);
+        setChannel(nbt.getString("channel"));
+    }
+
+    @Override
+    public void readConfigTool(NBTTagCompound compound, EntityPlayer invoker) {
+        NBTTagList channels = compound.getTagList("wirelessChannels", 8);
+        if (channels.tagCount() > 0) {
+            setChannel(channels.getStringTagAt(0));
+            needPublish();
+        }
+    }
+
+    @Override
+    public void writeConfigTool(NBTTagCompound compound, EntityPlayer invoker) {
+        NBTTagList channels = new NBTTagList();
+        if (!channel.isEmpty()) channels.appendTag(new NBTTagString(channel));
+        compound.setTag("wirelessChannels", channels);
+    }
+
+    @Override
+    public void networkUnserialize(DataInputStream stream) {
+        super.networkUnserialize(stream);
+        try {
+            if (stream.readByte() == SET_CHANNEL) {
+                setChannel(stream.readUTF());
+                needPublish();
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public void networkSerialize(DataOutputStream stream) {
         super.networkSerialize(stream);
         try {
             stream.writeBoolean(slowProcess.state);
+            stream.writeUTF(channel);
             Utils.serialiseItemStack(stream, getInventory().getStackInSlot(ElectricalEntitySensorContainer.filterId));
         } catch (IOException e) {
 
